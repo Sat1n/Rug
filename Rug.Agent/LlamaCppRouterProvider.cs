@@ -10,21 +10,26 @@ namespace Rug.Agent;
 /// <summary>Host-only configuration. BaseUri is an origin, never supplied by model/plugin output.</summary>
 public sealed record LlamaCppRouterOptions(Uri BaseUri, IReadOnlyList<VlmModel> Models,
     string ProviderId = "llama.cpp", string? ApiKey = null, double Temperature = 0.2,
-    VlmLimits? Limits = null)
+    VlmLimits? Limits = null, bool? EnableThinking = null)
 {
     public override string ToString() => "LlamaCppRouterOptions (host configuration; credentials redacted)";
 }
 
 /// <summary>Nonstreaming, no redirects, retries, model management or tool execution.</summary>
-public sealed class LlamaCppRouterProvider : IVlmProvider, IDisposable
+public sealed partial class LlamaCppRouterProvider : IVlmProvider, IDisposable
 {
     private readonly HttpClient _http;
     private readonly Uri _completion;
     private readonly string? _key;
     private readonly double _temperature;
     private readonly VlmLimits _limits;
+    private readonly Uri _origin;
+    private readonly bool? _enableThinking;
+    private readonly VlmProbePermit? _probe;
     public string Id { get; }
     public IReadOnlyList<VlmModel> Models { get; }
+    // Validation-only lifecycle observation; contains no request body or response content.
+    internal Action<Guid, Task>? HttpStarted { get; set; }
     public LlamaCppRouterProvider(LlamaCppRouterOptions options) : this(options, new SocketsHttpHandler
     {
         AllowAutoRedirect = false, UseCookies = false, MaxResponseHeadersLength = 16,
@@ -32,7 +37,10 @@ public sealed class LlamaCppRouterProvider : IVlmProvider, IDisposable
     }) { }
 
     // Only offline tests can supply a handler. Production always owns redirect-disabled transport.
-    internal LlamaCppRouterProvider(LlamaCppRouterOptions options, HttpMessageHandler handler)
+    internal LlamaCppRouterProvider(LlamaCppRouterOptions options, VlmProbePermit probe)
+        : this(options, new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false,
+            MaxResponseHeadersLength = 16, MaxConnectionsPerServer = 8 }, probe) { }
+    internal LlamaCppRouterProvider(LlamaCppRouterOptions options, HttpMessageHandler handler, VlmProbePermit? probe = null)
     {
         if (!options.BaseUri.IsAbsoluteUri || options.BaseUri.Scheme is not ("http" or "https") ||
             options.BaseUri.UserInfo.Length != 0 || options.BaseUri.Query.Length != 0 || options.BaseUri.Fragment.Length != 0 ||
@@ -48,6 +56,7 @@ public sealed class LlamaCppRouterProvider : IVlmProvider, IDisposable
             _limits.MaxImageBytes is < 1 or > VlmImage.AbsoluteMaxBytes || _limits.MaxOutputTokens is < 1 or > 8192)
             throw new ArgumentException("Invalid host transport limits.");
         Id = options.ProviderId; _key = options.ApiKey; _temperature = options.Temperature;
+        _origin = options.BaseUri; _enableThinking = options.EnableThinking; _probe = probe;
         _completion = new(options.BaseUri, "v1/chat/completions");
         _http = new(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
     }
@@ -62,9 +71,10 @@ public sealed class LlamaCppRouterProvider : IVlmProvider, IDisposable
             !Enum.IsDefined(request.Format)) return new(Error: VlmError.InvalidRequest);
         var model = Models.SingleOrDefault(m => m.Id == request.ModelId);
         if (model is null) return new(Error: VlmError.UnknownModel);
-        if (request.Image is not null && model.Capabilities.Images != VlmCapabilityState.Verified)
+        bool probing = _probe?.TryUse(request) == true;
+        if (!probing && request.Image is not null && model.Capabilities.Images != VlmCapabilityState.Verified)
             return new(Error: model.Capabilities.Images == VlmCapabilityState.Unsupported ? VlmError.CapabilityUnsupported : VlmError.CapabilityUnknown);
-        if (request.Format != VlmOutputFormat.Text && model.Capabilities.StructuredOutput != VlmCapabilityState.Verified)
+        if (!probing && request.Format != VlmOutputFormat.Text && model.Capabilities.StructuredOutput != VlmCapabilityState.Verified)
             return new(Error: model.Capabilities.StructuredOutput == VlmCapabilityState.Unsupported ? VlmError.CapabilityUnsupported : VlmError.CapabilityUnknown);
         try
         {
@@ -73,8 +83,9 @@ public sealed class LlamaCppRouterProvider : IVlmProvider, IDisposable
             if (!string.IsNullOrEmpty(_key)) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _key);
             message.Content = new ByteArrayContent(BuildBody(request));
             message.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-            using HttpResponseMessage response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken).ConfigureAwait(false);
+            Task<HttpResponseMessage> sending = _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            try { HttpStarted?.Invoke(request.RequestId, sending); } catch { /* Observation cannot alter HTTP decisions. */ }
+            using HttpResponseMessage response = await sending.ConfigureAwait(false);
             if ((int)response.StatusCode is >= 300 and < 400) return new(Error: VlmError.RedirectRejected);
             if (!response.IsSuccessStatusCode)
             {
@@ -120,6 +131,8 @@ public sealed class LlamaCppRouterProvider : IVlmProvider, IDisposable
         {
             json.WriteStartObject(); json.WriteString("model", r.ModelId); json.WriteBoolean("stream", false);
             json.WriteNumber("n", 1); json.WriteNumber("max_tokens", r.MaxOutputTokens); json.WriteNumber("temperature", _temperature);
+            if (_enableThinking is { } thinking)
+            { json.WriteStartObject("chat_template_kwargs"); json.WriteBoolean("enable_thinking", thinking); json.WriteEndObject(); }
             if (r.Format == VlmOutputFormat.JsonObject)
             { json.WriteStartObject("response_format"); json.WriteString("type", "json_object"); json.WriteEndObject(); }
             json.WriteStartArray("messages"); json.WriteStartObject(); json.WriteString("role", "user");
@@ -157,7 +170,7 @@ public sealed class LlamaCppRouterProvider : IVlmProvider, IDisposable
                 !Count(u, "completion_tokens", out var output) || !Count(u, "total_tokens", out var total)) return new(Error: VlmError.InvalidResponse);
             usage = new(input, output, total); // No documented cost contract: unknown, never zero-filled.
         }
-        if (finish.GetString() == "length") return new(ActualModel: model, Usage: usage, Error: VlmError.OutputTruncated);
+        if (finish.GetString() == "length") return new(ActualModel: model, Usage: usage, Error: VlmError.OutputTruncated, FinishReason: "length");
         if (finish.GetString() is not ("stop" or "tool_calls")) return new(Error: VlmError.InvalidResponse);
         string? text = null, tools = null;
         if (message.TryGetProperty("content", out var content) && content.ValueKind != JsonValueKind.Null)
@@ -173,7 +186,7 @@ public sealed class LlamaCppRouterProvider : IVlmProvider, IDisposable
             if (json.RootElement.ValueKind != JsonValueKind.Object) return new(Error: VlmError.InvalidResponse);
             structured = text;
         }
-        return new(text, structured, model, usage, ToolSuggestionsJson: tools);
+        return new(text, structured, model, usage, ToolSuggestionsJson: tools, FinishReason: finish.GetString());
     }
     private static bool Count(JsonElement u, string key, out long? result)
     {

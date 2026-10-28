@@ -33,7 +33,7 @@ permission, automatic input, Lua resume or production model registration occurs.
   untrusted entry points must resolve identities from the actual host context.
 - `VlmResult`: same host ID and source plus provider result. `ActualModel` is
   reported separately from requested model; missing actual identity stays null.
-  Text, structured JSON and inert tool suggestions are data, never commands.
+  Text, structured JSON, reported FinishReason and inert tool suggestions are data, never commands.
   JsonObject results retain the exact JSON string, not a `double` conversion.
 - `VlmUsage`: nullable input/output/total tokens and cost/currency. Missing/null
   usage is unknown; zero is only retained when explicitly reported. llama.cpp
@@ -120,3 +120,23 @@ archiving semantics are changed.
 
 Implementation, protocol assumptions and validation:
 [Rug.Agent index](../Rug.Agent/README.md), [4A-01 evidence](../docs/phase4/4A-01.md).
+
+## 4A-02 discovery and live evidence
+
+[IVlmModelDiscovery](Abstractions/IVlmModelDiscovery.cs#class:IVlmModelDiscovery)
+returns bounded immutable [discovery/runtime shapes](Models/VlmDiscovery.cs#class:VlmDiscoveredModel).
+Model visibility and declared modalities are not Verified. Declared context,
+listed launch parameters and actual runtime properties are independent nullable
+facts; filenames and opaque path fingerprints are summaries, never trusted paths.
+Same basenames in changed directories do not preserve configuration identity.
+New snapshots do not mutate
+existing inference registries. Discovery closes/drains under the same logical vs
+actual-work contract, with its own zero-queue metadata owner.
+
+Only the opt-in validation assembly/tests can obtain an internal fixture-bound
+probe permit; this is not part of IVlmRequestService's public API. It does not set
+Verified before inference or relax ownership/limits. A new formal registry is
+created only after semantic checks on this run's model/configuration. No cached
+capability evidence crosses runs; production composition remains disabled.
+See [4A-02 results and limits](../docs/phase4/4A-02.md). Recovery defaults, ordinary
+image/JSON gates, observation action eligibility and source-frame age are unchanged.

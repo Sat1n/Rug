@@ -80,7 +80,15 @@ public sealed class VlmRequestService : IVlmRequestService
 
     /// <summary>@shape submission: bounded immutable text/image/provenance; return: one host-ID result.
     /// @source contract: Rug.UI.Core/Abstractions/IVlmProvider.cs#class:IVlmRequestService</summary>
-    public async Task<VlmResult> ExecuteAsync(VlmSubmission submission, CancellationToken cancellationToken = default)
+    public Task<VlmResult> ExecuteAsync(VlmSubmission submission, CancellationToken cancellationToken = default)
+        => ExecuteCoreAsync(submission, cancellationToken, null);
+
+    // Only the explicitly invoked validation assembly/tests can obtain a one-shot probe permit.
+    internal Task<VlmResult> ExecuteProbeAsync(VlmSubmission submission, VlmProbePermit permit,
+        CancellationToken cancellationToken = default) => ExecuteCoreAsync(submission, cancellationToken, permit);
+
+    private async Task<VlmResult> ExecuteCoreAsync(VlmSubmission submission, CancellationToken cancellationToken,
+        VlmProbePermit? probe)
     {
         Guid id = Guid.NewGuid(); long started = _clock.GetTimestamp();
         DateTimeOffset admittedAt = _clock.GetUtcNow();
@@ -92,7 +100,9 @@ public sealed class VlmRequestService : IVlmRequestService
             return new(id, providerId, modelId, response, submission.Source);
         }
         if (Health.Closed) return Finish(new(Error: VlmError.Closed));
-        VlmError error = Validate(submission);
+        bool probing = probe is not null && probe.TryBind(submission, id);
+        if (probe is not null && !probing) return Finish(new(Error: VlmError.InvalidRequest));
+        VlmError error = Validate(submission, probing);
         if (error != VlmError.None) return Finish(new(Error: error));
         DateTimeOffset deadline = admittedAt + _limits.Timeout;
         if (submission.Deadline is { } earlier && earlier < deadline) deadline = earlier;
@@ -168,7 +178,7 @@ public sealed class VlmRequestService : IVlmRequestService
     }
     public async ValueTask DisposeAsync() { await CloseAsync().ConfigureAwait(false); }
 
-    private VlmError Validate(VlmSubmission s)
+    private VlmError Validate(VlmSubmission s, bool probing)
     {
         if (!ValidId(s.ProviderId) || !ValidId(s.ModelId) || string.IsNullOrWhiteSpace(s.Text) ||
             Encoding.UTF8.GetByteCount(s.Text) > _limits.MaxTextBytes || !Enum.IsDefined(s.Format) ||
@@ -181,19 +191,20 @@ public sealed class VlmRequestService : IVlmRequestService
         if (!_providers.ContainsKey(s.ProviderId)) return VlmError.UnknownProvider;
         VlmModel? model = _models[s.ProviderId].SingleOrDefault(m => m.Id == s.ModelId);
         if (model is null) return VlmError.UnknownModel;
-        if (s.Image is not null && model.Capabilities.Images != VlmCapabilityState.Verified)
+        if (!probing && s.Image is not null && model.Capabilities.Images != VlmCapabilityState.Verified)
             return model.Capabilities.Images == VlmCapabilityState.Unsupported ? VlmError.CapabilityUnsupported : VlmError.CapabilityUnknown;
-        if (s.Format != VlmOutputFormat.Text && model.Capabilities.StructuredOutput != VlmCapabilityState.Verified)
+        if (!probing && s.Format != VlmOutputFormat.Text && model.Capabilities.StructuredOutput != VlmCapabilityState.Verified)
             return model.Capabilities.StructuredOutput == VlmCapabilityState.Unsupported ? VlmError.CapabilityUnsupported : VlmError.CapabilityUnknown;
         return VlmError.None;
     }
     private VlmProviderResult CheckResponse(VlmProviderResult r, VlmOutputFormat format)
     {
         if (r is null || !Enum.IsDefined(r.Error)) return new(Error: VlmError.InvalidResponse);
-        if (r.ActualModel?.Length > 256 || r.Usage?.Currency?.Length > 16 ||
+        if (r.ActualModel?.Length > 256 || r.FinishReason?.Length > 32 || r.Usage?.Currency?.Length > 16 ||
             r.Usage is { } usage && (usage.InputTokens < 0 || usage.OutputTokens < 0 || usage.TotalTokens < 0 || usage.Cost < 0)) return new(Error: VlmError.InvalidResponse);
         if (r.Error != VlmError.None) return new(ActualModel: r.ActualModel, Usage: r.Usage, Error: r.Error,
-            Retryable: r.Retryable, RetryAfter: r.RetryAfter is { } retry && retry >= TimeSpan.Zero && retry <= TimeSpan.FromDays(1) ? retry : null);
+            Retryable: r.Retryable, RetryAfter: r.RetryAfter is { } retry && retry >= TimeSpan.Zero && retry <= TimeSpan.FromDays(1) ? retry : null,
+            FinishReason: r.FinishReason);
         if (r.Usage?.OutputTokens > _limits.MaxOutputTokens) return new(ActualModel: r.ActualModel, Usage: r.Usage, Error: VlmError.OutputTruncated);
         if (Encoding.UTF8.GetByteCount(r.Text ?? "") + Encoding.UTF8.GetByteCount(r.StructuredJson ?? "") +
             Encoding.UTF8.GetByteCount(r.ToolSuggestionsJson ?? "") > _limits.MaxResponseBytes) return new(Error: VlmError.ResponseTooLarge);

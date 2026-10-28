@@ -7,6 +7,7 @@ using Rug.UI.Core.Abstractions;
 using Rug.UI.Core.Models;
 
 await OfflineSuite.RunAsync();
+await DiscoveryTests.RunAsync();
 
 static class OfflineSuite
 {

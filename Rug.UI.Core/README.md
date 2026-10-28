@@ -12,6 +12,10 @@ tags: [host, logic, interop, vision, lua, plugins]
 [Rug.Agent](../Rug.Agent/README.md). Core has no Agent reference; the new API is
 host-only, not a Lua API, recovery executor or input capability.
 
+4A-02 adds host-only bounded discovery/runtime facts and an explicit live harness;
+see [VLM contract extension](Vlm.md) and [real evidence](../docs/phase4/4A-02.md).
+Ordinary feature gates and recovery/input state contracts remain unchanged.
+
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later
 production integration, user acceptance and still-open limitations.

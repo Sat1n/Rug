@@ -8,6 +8,13 @@ tags: [vlm, tests, offline]
 
 # 4A-01 offline tests
 
+4A-02 adds `DiscoveryTests`: Fake HTTP metadata parsing, missing/unknown/failed
+states, declaration vs runtime context, immutable refresh, path/args exclusion,
+capacity/cancel/deadline/close, one-shot exact-fixture permits and independent JSON
+format/content checks. Referencing the validation assembly calls pure fixture
+judges only; the executable's live entry is never invoked by this suite. Current
+results: [4A-02](../docs/phase4/4A-02.md).
+
 Console assertions use the actual VlmRequestService and llama.cpp adapter with
 in-memory HttpMessageHandler / Fake Provider; no server, model, desktop, keyboard
 or mouse needed. Tests do not replace the adapter's parser with success injection.

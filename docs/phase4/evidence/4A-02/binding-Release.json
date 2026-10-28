@@ -1,0 +1,561 @@
+{
+  "schemaVersion": 1,
+  "phase": "binding",
+  "configuration": "Release",
+  "status": "PASS",
+  "originalReportSha256": "7F4D699AD54EA7AA1CEEE32DB35A160407B712BF6B89F019846033C735F4315E",
+  "matrixRevision": 3,
+  "baseUri": "http://127.0.0.1:9090/",
+  "model": "Qwen3.8-27B-UD-Q4_K_XL",
+  "formalTimeoutSeconds": 20,
+  "warmupTimeoutSeconds": 120,
+  "maxOutputTokens": 128,
+  "thinking": false,
+  "environment": {
+    "cliVersion": "version: 0.7.0-dev (build 11706, commit f74e2fa6a)\r\nbuilt with Clang 20.1.8 for Windows x86_64",
+    "listener": {
+      "pid": 126304,
+      "name": "llama.exe",
+      "creationUtc": "2026-10-28T16:28:22.8270760Z",
+      "listedNumericArguments": {
+        "ctx-size": 8192,
+        "parallel": 1,
+        "models-max": 1,
+        "port": 9090
+      }
+    },
+    "serviceVersionSource": "Model runtime /props build_info; CLI launch is separate evidence"
+  },
+  "identities": [
+    {
+      "Name": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "Length": 17559178144,
+      "LastWriteUtc": "2026-08-31T14:39:48.2942243Z",
+      "Sha256First1MiB": "177AE5E70EF0D340FDF2D1D75539CF992D69EECDD8D244E36E33456CDCB07CFA"
+    },
+    {
+      "Name": "mmproj-BF16.gguf",
+      "Length": 931146432,
+      "LastWriteUtc": "2026-08-31T14:23:35.2039217Z",
+      "Sha256First1MiB": "7D7AB7F57FCE0332EABE54A87F9A36DCD3CF98F03BD3A7BD19D844458DD8DCDE"
+    }
+  ],
+  "syntheticSamples": [
+    {
+      "Id": "sample-a",
+      "Seed": 1729,
+      "Width": 512,
+      "Height": 512,
+      "Sha256": "A731D6065FA247840AF25DE4BC9BCC922F7D86C6E594D7D3AAB2DD6732A6AF8A",
+      "expected": {
+        "Color": "red",
+        "Shape": "circle"
+      },
+      "generator": "RGBA8 PNG; seed1729+index; colored disk/square on white; Fixtures.cs"
+    },
+    {
+      "Id": "sample-b",
+      "Seed": 1730,
+      "Width": 512,
+      "Height": 512,
+      "Sha256": "FBD82DBF9D6D09AAA4DB0260B5E8F93C8B49EA29A56D3209DDBF5B792F33F01E",
+      "expected": {
+        "Color": "blue",
+        "Shape": "square"
+      },
+      "generator": "RGBA8 PNG; seed1729+index; colored disk/square on white; Fixtures.cs"
+    }
+  ],
+  "discoveryRequestIds": {
+    "beforeFormal": "d9240541-3a9b-42d1-a48a-22a6bc80bfcd",
+    "before": "dca56c71-602f-43f4-b166-c438a7792668",
+    "after": "eb157d4c-a765-4560-92f4-5b828f91c2cd"
+  },
+  "discoveredBefore": [
+    {
+      "Id": "Qwen3.8-27B-UD-Q4_K_XL",
+      "LoadState": "Loaded",
+      "ReportedState": "loaded",
+      "InputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "OutputModalities": [
+        "text"
+      ],
+      "DeclaredContextLength": 262144,
+      "ListedContextSize": 8192,
+      "ListedParallelism": 1,
+      "ModelFileName": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "ProjectorFileName": "mmproj-BF16.gguf",
+      "ModelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C",
+      "ProjectorPathFingerprint": "002009667D3D68EDF81D81CAE759BFF59DBD3EF7319DE27BB51EDE08AAD8AC93"
+    }
+  ],
+  "discoveredBeforeFormal": [
+    {
+      "Id": "Qwen3.8-27B-UD-Q4_K_XL",
+      "LoadState": "Loaded",
+      "ReportedState": "loaded",
+      "InputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "OutputModalities": [
+        "text"
+      ],
+      "DeclaredContextLength": 262144,
+      "ListedContextSize": 8192,
+      "ListedParallelism": 1,
+      "ModelFileName": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "ProjectorFileName": "mmproj-BF16.gguf",
+      "ModelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C",
+      "ProjectorPathFingerprint": "002009667D3D68EDF81D81CAE759BFF59DBD3EF7319DE27BB51EDE08AAD8AC93"
+    }
+  ],
+  "discoveredAfter": [
+    {
+      "Id": "Qwen3.8-27B-UD-Q4_K_XL",
+      "LoadState": "Loaded",
+      "ReportedState": "loaded",
+      "InputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "OutputModalities": [
+        "text"
+      ],
+      "DeclaredContextLength": 262144,
+      "ListedContextSize": 8192,
+      "ListedParallelism": 1,
+      "ModelFileName": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "ProjectorFileName": "mmproj-BF16.gguf",
+      "ModelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C",
+      "ProjectorPathFingerprint": "002009667D3D68EDF81D81CAE759BFF59DBD3EF7319DE27BB51EDE08AAD8AC93"
+    }
+  ],
+  "runtime": {
+    "RequestId": "b33dbf48-3bd0-4bbf-8aed-855805c0faab",
+    "Error": "None",
+    "Info": {
+      "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+      "BuildInfo": "b11706-f74e2fa6a",
+      "RuntimeContextSize": 8192,
+      "RuntimeSlots": 1,
+      "ModelFileName": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "ModelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C"
+    }
+  },
+  "runtimeBeforeFormal": {
+    "RequestId": "476e59a5-d04b-44ed-956e-1d17afdadf86",
+    "Error": "None",
+    "Info": {
+      "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+      "BuildInfo": "b11706-f74e2fa6a",
+      "RuntimeContextSize": 8192,
+      "RuntimeSlots": 1,
+      "ModelFileName": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "ModelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C"
+    }
+  },
+  "afterRuntime": {
+    "RequestId": "2afc37b5-857f-41cc-a242-81944edce624",
+    "Error": "None",
+    "Info": {
+      "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+      "BuildInfo": "b11706-f74e2fa6a",
+      "RuntimeContextSize": 8192,
+      "RuntimeSlots": 1,
+      "ModelFileName": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "ModelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C"
+    }
+  },
+  "gatePassed": true,
+  "configFingerprint": "9399A85CDF52528BEA393888D920D0EC6809164E12176F3C34CC03AACB965F27",
+  "configStable": true,
+  "evidence": {
+    "Images": {
+      "State": "Verified",
+      "Probes": [
+        "f22c99c8-0df8-445e-b712-b844b54ce5c7",
+        "f8f66ea5-5af7-4c1d-883b-79972a40d0f8"
+      ],
+      "Samples": [
+        "A731D6065FA247840AF25DE4BC9BCC922F7D86C6E594D7D3AAB2DD6732A6AF8A",
+        "FBD82DBF9D6D09AAA4DB0260B5E8F93C8B49EA29A56D3209DDBF5B792F33F01E"
+      ],
+      "AtUtc": "2026-10-28T17:19:22.152618+00:00"
+    },
+    "StructuredOutput": {
+      "State": "Verified",
+      "Probe": "2b541be2-2a4d-45d5-973d-c7888231b2e2",
+      "AtUtc": "2026-10-28T17:19:22.6763376+00:00"
+    },
+    "Tools": "Unknown / NOT RUN",
+    "scope": "this run/configuration only; no persistent cache"
+  },
+  "cases": [
+    {
+      "Id": "W00",
+      "Kind": "explicit-warmup",
+      "Prompt": "Reply with exactly READY.",
+      "SampleId": null,
+      "SampleSha256": null,
+      "TimeoutSeconds": 120,
+      "MaxTokens": 128,
+      "RequestId": "19d07692-02c9-48aa-b6fb-413db76ba3c4",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 17,
+        "OutputTokens": 2,
+        "TotalTokens": 19,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "READY",
+      "JsonValid": null,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:21.079172+00:00",
+      "CallerMs": 213.6584,
+      "ActualWorkMs": 213.4555,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "F01",
+      "Kind": "formal-text",
+      "Prompt": "Return only the decimal result of 17 + 25.",
+      "SampleId": null,
+      "SampleSha256": null,
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "bbfbd2fe-be5d-4a3e-93e5-00fa0d2be99f",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 26,
+        "OutputTokens": 3,
+        "TotalTokens": 29,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "42",
+      "JsonValid": null,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:21.311758+00:00",
+      "CallerMs": 343.3011,
+      "ActualWorkMs": 343.2812,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "P02",
+      "Kind": "probe-image",
+      "Prompt": "Identify the prominent nonwhite shape. Reply with exactly two lowercase English words: its color then its shape. No explanation.",
+      "SampleId": "sample-a",
+      "SampleSha256": "A731D6065FA247840AF25DE4BC9BCC922F7D86C6E594D7D3AAB2DD6732A6AF8A",
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "f22c99c8-0df8-445e-b712-b844b54ce5c7",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 295,
+        "OutputTokens": 3,
+        "TotalTokens": 298,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "red circle",
+      "JsonValid": null,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:21.6558101+00:00",
+      "CallerMs": 244.6243,
+      "ActualWorkMs": 244.5792,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "P03",
+      "Kind": "probe-image",
+      "Prompt": "Identify the prominent nonwhite shape. Reply with exactly two lowercase English words: its color then its shape. No explanation.",
+      "SampleId": "sample-b",
+      "SampleSha256": "FBD82DBF9D6D09AAA4DB0260B5E8F93C8B49EA29A56D3209DDBF5B792F33F01E",
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "f8f66ea5-5af7-4c1d-883b-79972a40d0f8",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 295,
+        "OutputTokens": 3,
+        "TotalTokens": 298,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "blue square",
+      "JsonValid": null,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:21.9085782+00:00",
+      "CallerMs": 240.8137,
+      "ActualWorkMs": 240.7943,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "P04",
+      "Kind": "probe-json",
+      "Prompt": "Return a JSON object with exactly keys answer (integer result of 17 + 25) and unit (string count). No other text.",
+      "SampleId": null,
+      "SampleSha256": null,
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "2b541be2-2a4d-45d5-973d-c7888231b2e2",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 42,
+        "OutputTokens": 14,
+        "TotalTokens": 56,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "{\"answer\": 42, \"unit\": \"count\"}",
+      "JsonValid": true,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:22.152691+00:00",
+      "CallerMs": 522.3182,
+      "ActualWorkMs": 522.2994,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "F05",
+      "Kind": "formal-image",
+      "Prompt": "Identify the prominent nonwhite shape. Reply with exactly two lowercase English words: its color then its shape. No explanation.",
+      "SampleId": "sample-a",
+      "SampleSha256": "A731D6065FA247840AF25DE4BC9BCC922F7D86C6E594D7D3AAB2DD6732A6AF8A",
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "614f580d-7878-40f8-8db4-c6c6cf0b6a56",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 295,
+        "OutputTokens": 3,
+        "TotalTokens": 298,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "red circle",
+      "JsonValid": null,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:22.6811119+00:00",
+      "CallerMs": 230.8886,
+      "ActualWorkMs": 230.8716,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "F06",
+      "Kind": "formal-image",
+      "Prompt": "Identify the prominent nonwhite shape. Reply with exactly two lowercase English words: its color then its shape. No explanation.",
+      "SampleId": "sample-b",
+      "SampleSha256": "FBD82DBF9D6D09AAA4DB0260B5E8F93C8B49EA29A56D3209DDBF5B792F33F01E",
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "f5221b80-8623-494c-83af-50be90bac0b9",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 295,
+        "OutputTokens": 3,
+        "TotalTokens": 298,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "blue square",
+      "JsonValid": null,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:22.9209081+00:00",
+      "CallerMs": 242.9796,
+      "ActualWorkMs": 242.96,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "F07",
+      "Kind": "formal-json",
+      "Prompt": "Return a JSON object with exactly keys answer (integer result of 17 + 25) and unit (string count). No other text.",
+      "SampleId": null,
+      "SampleSha256": null,
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "1ef973e0-7659-472a-ab37-5a445c122190",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 42,
+        "OutputTokens": 14,
+        "TotalTokens": 56,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "{\"answer\": 42, \"unit\": \"count\"}",
+      "JsonValid": true,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:23.1712833+00:00",
+      "CallerMs": 524.2432,
+      "ActualWorkMs": 524.2195,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "F08",
+      "Kind": "formal-image-json",
+      "Prompt": "Describe the prominent nonwhite shape. Return a JSON object with exactly lowercase English string keys color and shape. No other text.",
+      "SampleId": "sample-b",
+      "SampleSha256": "FBD82DBF9D6D09AAA4DB0260B5E8F93C8B49EA29A56D3209DDBF5B792F33F01E",
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "75438fb2-f14c-488a-b03a-7ae091e35fa3",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 295,
+        "OutputTokens": 13,
+        "TotalTokens": 308,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "{\"color\": \"blue\", \"shape\": \"square\"}",
+      "JsonValid": true,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:23.6962436+00:00",
+      "CallerMs": 473.3284,
+      "ActualWorkMs": 473.3098,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "C09",
+      "Kind": "real-http-cancel",
+      "Prompt": "List all integers from 1 through 1000, separated by commas. No explanation.",
+      "SampleId": null,
+      "SampleSha256": null,
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "e54b8384-64da-4e11-b4cf-c87ff4057f76",
+      "Error": "Cancelled",
+      "ActualModel": null,
+      "FinishReason": null,
+      "Usage": null,
+      "FinalText": null,
+      "JsonValid": null,
+      "ContentCorrect": null,
+      "Passed": true,
+      "Verdict": "real local HTTP cancelled while pending; actual local work drained",
+      "StartedUtc": "2026-10-28T17:19:24.1701804+00:00",
+      "CallerMs": 5.4618,
+      "ActualWorkMs": 3.001,
+      "PendingImmediatelyBeforeCancel": true,
+      "HttpTaskCancelled": true,
+      "Drained": true,
+      "TransportDisposed": true
+    },
+    {
+      "Id": "F10",
+      "Kind": "formal-after-cancel",
+      "Prompt": "Return only the decimal result of 11 + 13.",
+      "SampleId": null,
+      "SampleSha256": null,
+      "TimeoutSeconds": 20,
+      "MaxTokens": 128,
+      "RequestId": "faec2043-d652-4034-8726-5a02c75c521b",
+      "Error": "None",
+      "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+      "FinishReason": "stop",
+      "Usage": {
+        "InputTokens": 26,
+        "OutputTokens": 3,
+        "TotalTokens": 29,
+        "Cost": null,
+        "Currency": null
+      },
+      "FinalText": "24",
+      "JsonValid": null,
+      "ContentCorrect": true,
+      "Passed": true,
+      "Verdict": "PASS: transport, identity and independent semantic check",
+      "StartedUtc": "2026-10-28T17:19:24.1760624+00:00",
+      "CallerMs": 248.5816,
+      "ActualWorkMs": 248.5636,
+      "PendingImmediatelyBeforeCancel": null,
+      "HttpTaskCancelled": null,
+      "Drained": true,
+      "TransportDisposed": true
+    }
+  ],
+  "cleanup": {
+    "metadataDrained": true,
+    "metadataTransportDisposed": true,
+    "retainedOwners": 0,
+    "allStartedCaseTransportsDisposed": true
+  },
+  "listenerAfter": {
+    "sameListenerProcess": true,
+    "harnessExitCode": 0,
+    "scope": "process identity sampled before/after, not proof of continuous internal configuration"
+  },
+  "remoteGpuStopped": "UNKNOWN - local HTTP cancellation is not remote GPU acknowledgement",
+  "scope": "Curated selected-model acceptance evidence; no full list, raw args/preset, pixel/base64, credentials or reasoning"
+}

@@ -13,6 +13,10 @@ Fake Provider/HTTP and no Native/model/desktop requirement. See its
 [validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred
 from that suite.
 
+4A-02 explicit local-router entry: [run_vlm_live_probe.ps1](run_vlm_live_probe.ps1)
+and [fixed matrix/evidence](../docs/phase4/4A-02.md). Default Agent tests remain
+offline; this opt-in entry uses synthetic PNGs, not desktop screenshots or input.
+
 Stage-wide evidence/configuration audit: [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md)
 and [evidence index](../docs/phase3.5/EVIDENCE.md). Historical and current Native
 configuration claims are kept separate.

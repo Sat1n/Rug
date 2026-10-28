@@ -1,0 +1,50 @@
+[
+  {
+    "sourceReport": "artifacts/4a02-first/Debug/router-4e9ac491fbac42cd9813b2c18a645357/report.json",
+    "phase": "first",
+    "status": "PASS",
+    "sourceSha256": "1FE26D21295F312BADB184048FBC8D7E74B00F56BAF164F4CAC9DDDEB63FB967",
+    "configuration": "Debug",
+    "file": "first-Debug.json"
+  },
+  {
+    "sourceReport": "artifacts/4a02-first/Release/router-3f3b924b869b4dd582095c317fb2c38b/report.json",
+    "phase": "first",
+    "status": "PASS",
+    "sourceSha256": "B68EA0DEC0D47FBF4F95AED7B2D8ABFD0836B05F1A41B437180FF0EA8C311857",
+    "configuration": "Release",
+    "file": "first-Release.json"
+  },
+  {
+    "sourceReport": "artifacts/4a02-final/Debug/router-22fed9e5138e4e7e847eb1f364249229/report.json",
+    "phase": "final",
+    "status": "PASS",
+    "sourceSha256": "15966371391C1017EAC46EFE7E97BCEF36AA15E9D97B74D964EB7104A5298628",
+    "configuration": "Debug",
+    "file": "final-Debug.json"
+  },
+  {
+    "sourceReport": "artifacts/4a02-final/Release/router-b90c766f36d14c04899623e1c40607c3/report.json",
+    "phase": "final",
+    "status": "PASS",
+    "sourceSha256": "6011F4151E18187A79BBE0BB1BB8F743AB00A10DC44D59394D97021DB76389D6",
+    "configuration": "Release",
+    "file": "final-Release.json"
+  },
+  {
+    "sourceReport": "artifacts/4a02-binding/Debug/router-115a90b5b05644fc872c0a1f171fb707/report.json",
+    "phase": "binding",
+    "status": "PASS",
+    "sourceSha256": "12D61293BD2D29ECA3E5CA3D1A5E4F5D8AFF8CE3407AB4DA4C733426B2B0FBA7",
+    "configuration": "Debug",
+    "file": "binding-Debug.json"
+  },
+  {
+    "sourceReport": "artifacts/4a02-binding/Release/router-110ed5fc42054fe589ca635a8dd4a947/report.json",
+    "phase": "binding",
+    "status": "PASS",
+    "sourceSha256": "7F4D699AD54EA7AA1CEEE32DB35A160407B712BF6B89F019846033C735F4315E",
+    "configuration": "Release",
+    "file": "binding-Release.json"
+  }
+]

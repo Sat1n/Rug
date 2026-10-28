@@ -6,19 +6,21 @@ outputs: [rug_ui]
 tags: [vlm, providers, http, phase4]
 ---
 
-# Rug.Agent — 4A-01 offline request foundation
+# Rug.Agent — VLM foundation and controlled router verification
 
 Dependencies: UI → Agent → UI.Core → Native Core. Agent has no direct Native,
 Lua, scheduler, recovery coordinator or Gateway dependency. The UI project only
 references this assembly; App's composition root does not create/register a model
 service/provider. No requests happen unless a trusted host explicitly configures
-and calls a service. No real model is required for this unit's acceptance.
+and calls a service. 4A-01/offline tests require no model; 4A-02 uses a separate
+explicit [live validation harness](../Rug.Agent.Validation/README.md).
 
 | Symbol | Responsibility |
 | --- | --- |
 | [VlmRequestService](VlmRequestService.cs#class:VlmRequestService) | Shared host capacity, fixed request/source IDs, deadlines, logical vs actual completion, bounded diagnostic snapshots |
 | [LlamaCppRouterProvider](LlamaCppRouterProvider.cs#class:LlamaCppRouterProvider) | Owned no-redirect HttpClient, one nonstreaming completion, bounded parser, typed/sanitized errors |
 | [LlamaCppRouterOptions](LlamaCppRouterProvider.cs#class:LlamaCppRouterOptions) | Trusted origin/model/credential/temperature/limits; ToString redacts credentials |
+| [LlamaCppModelDiscovery](LlamaCppDiscovery.cs#class:LlamaCppModelDiscovery) | Bounded immutable list/runtime facts; no automatic registry promotion |
 | [Shared interfaces](../Rug.UI.Core/Abstractions/IVlmProvider.cs#class:IVlmProvider) / [data](../Rug.UI.Core/Models/Vlm.cs#class:VlmRequest) | Provider-independent boundary in Core |
 
 Full [contract, limits and lifecycle](../Rug.UI.Core/Vlm.md);
@@ -40,10 +42,11 @@ one user message; verified image support adds an inline PNG/JPEG base64 data URI
 Verified structured support adds `response_format:{type:"json_object"}`. No
 server-side tools are enabled. Returned tool suggestions are bounded inert data.
 
-`Qwen3.8-27B-UD-Q4_K_XL` is the **user-supplied, unverified name**, also used as an
-offline routing fixture; it is not a hardcoded production default or verified
-router ID. Production capability descriptors default Unknown. No model-list
-query is implemented yet; discovery, when added, must not promote capabilities.
+`Qwen3.8-27B-UD-Q4_K_XL` was a user-supplied unverified name in 4A-01, never a
+hardcoded production default. 4A-02 verifies only the explicitly configured local
+installation on controlled samples; [evidence](../docs/phase4/4A-02.md) is per-run,
+not universal model support. Production descriptors still default Unknown.
+Read-only discovery never promotes an existing inference registry.
 
 Host `BaseUri` must be an HTTP(S) origin with root path, no embedded credentials,
 query or fragment. It is fixed at construction, not taken from model/plugin data.
@@ -70,8 +73,10 @@ input decision consumes a model's “resolved” assertion.
 - Text + inline image + JsonObject protocol construction/parsing: offline verified.
 - Registry/feature evidence gates, zero queue, defaults 1 concurrent/20s, actual
   work retained after cancellation: offline verified. Limits are in Core contract.
-- Real router/model vision quality, tool/structured support, latency, remote
-  cancellation and real credentials: **NOT RUN / unverified**.
+- 4A-02: real text, two-image semantics, JsonObject, image+JSON and local HTTP
+  cancellation pass on the recorded build/configuration; Tools remains Unknown.
+  Remote GPU cancellation, other models/configurations and real credentials are
+  unverified. Historical 4A-01 NOT RUN results remain in its evidence document.
 - Streaming, schema-constrained arbitrary schemas, tool execution, retries,
   model management, Ollama/other adapters, MCP/notifications: **not implemented**.
 - Observation qualification, frame age, arbitration and recovery/Lua contracts:
@@ -81,3 +86,24 @@ Transport lifetime belongs to the host: close request service first, inspect/dra
 actual tasks, only then Dispose the provider. Never dispose a transport still in
 use just to make shutdown appear complete. Optional diagnostic delivery does not
 block service close and does not persist images or prompts.
+
+## 4A-02 metadata and restricted probes
+
+`LlamaCppModelDiscovery` uses its own zero-queue, bounded request-service owner
+for GET /v1/models and exact-model /props?model=...&autoload=false, sharing the
+router's no-redirect transport. List cap128, modalities cap16, args cap256;
+unknown/missing fields stay unknown and malformed fields fail. Only model IDs,
+state, modality declarations, context numbers, filenames and opaque path-string
+fingerprints are exposed;
+args/preset/paths are not logged or executed. Runtime n_ctx/slots/build remain
+separate from declared context length and listed launch args. Metadata refresh
+does not mutate provider Models or any already-constructed service snapshot.
+
+Internal one-shot permits allow only fixture-bound image/JsonObject **probes**,
+not business bypasses: <=1MiB/1024px image, <=8KiB text, <=256 output tokens and
+<=2min, normal transport/admission/cancellation limits unchanged. Actual semantic
+checks, not 200/listing/mmproj presence, justify the new harness registry.
+`FinishReason` now preserves the reported finish marker. Optional host
+EnableThinking emits chat_template_kwargs only when explicitly set; default null
+preserves 4A-01 wire behavior. The harness explicitly uses off to isolate final
+answers; it never records reasoning_content.

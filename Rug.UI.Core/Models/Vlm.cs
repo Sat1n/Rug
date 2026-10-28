@@ -49,7 +49,8 @@ public sealed record VlmUsage(long? InputTokens = null, long? OutputTokens = nul
     decimal? Cost = null, string? Currency = null);
 public sealed record VlmProviderResult(string? Text = null, string? StructuredJson = null,
     string? ActualModel = null, VlmUsage? Usage = null, VlmError Error = VlmError.None,
-    bool Retryable = false, TimeSpan? RetryAfter = null, string? ToolSuggestionsJson = null);
+    bool Retryable = false, TimeSpan? RetryAfter = null, string? ToolSuggestionsJson = null,
+    string? FinishReason = null);
 public sealed record VlmResult(Guid RequestId, string ProviderId, string ModelId, VlmProviderResult Response,
     VlmSource? Source = null);
 public enum VlmCallPhase { CallerReturned, WorkCompleted }

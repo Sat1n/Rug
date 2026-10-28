@@ -1,0 +1,14 @@
+[
+  {
+    "matrixRevision": 3,
+    "configuration": "Debug",
+    "automaticRetry": false,
+    "exitCode": 0
+  },
+  {
+    "matrixRevision": 3,
+    "configuration": "Release",
+    "automaticRetry": false,
+    "exitCode": 0
+  }
+]
