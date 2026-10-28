@@ -1,12 +1,16 @@
 ---
 id: rug_ui
 type: logic_node
-inputs: [rug_core, rug_ui_core]
+inputs: [rug_core, rug_ui_core, rug_agent]
 outputs: []
 tags: [host, winui, ui]
 ---
 
 # Rug.UI Index (L2)
+
+4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
+only. No VLM provider/service is registered or enabled in App's composition root;
+existing recovery, observation and input behavior is unchanged.
 
 Stage scope, historical UI evidence and remaining limits:
 [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md).

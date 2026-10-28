@@ -33,6 +33,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Rug.UI.Core\Rug.UI.Core.csproj" />
+    <ProjectReference Include="..\Rug.Agent\Rug.Agent.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="appsettings.json">

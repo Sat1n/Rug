@@ -2,11 +2,15 @@
 id: rug_ui_core
 type: logic_node
 inputs: [rug_core]
-outputs: [rug_ui]
+outputs: [rug_agent, rug_ui]
 tags: [host, logic, interop, vision, lua, plugins]
 ---
 
 # Rug.UI.Core Index (L2)
+
+4A-01 adds detached [VLM contracts](Vlm.md), implemented by
+[Rug.Agent](../Rug.Agent/README.md). Core has no Agent reference; the new API is
+host-only, not a Lua API, recovery executor or input capability.
 
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later

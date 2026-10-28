@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "codeBase": "8b7f2c3",
+  "scope": "4A-01 offline Fake Provider/HTTP only",
+  "commands": [
+    {
+      "name": "restore-Rug.Agent.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "restore-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "restore-Rug.UI.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "restore-Rug.UI.Core.Script.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-build-Rug.Agent.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-build-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-build-Rug.UI.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-build-Rug.UI.Core.Script.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-offline",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-ui-core",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-recovery",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-lifecycle",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-checkpoint",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-observation",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-observed-click",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-plugin-update",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-runtime-switch",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-execution-trace",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-build-Rug.Agent.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-build-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-build-Rug.UI.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-build-Rug.UI.Core.Script.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-offline",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-ui-core",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-recovery",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-lifecycle",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-checkpoint",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-observation",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-observed-click",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-plugin-update",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-runtime-switch",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-execution-trace",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-final-Rug.Agent.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-final-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-final-offline",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-final-Rug.Agent.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-final-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-final-offline",
+      "exitCode": 0
+    }
+  ],
+  "buildChecks": [
+    {
+      "name": "Debug-build-Rug.Agent.Tests",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Debug-build-Rug.UI",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Debug-build-Rug.UI.Tests",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Debug-build-Rug.UI.Core.Script.Tests",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Release-build-Rug.Agent.Tests",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Release-build-Rug.UI",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Release-build-Rug.UI.Tests",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Release-build-Rug.UI.Core.Script.Tests",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Debug-final-Rug.Agent.Tests",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Debug-final-Rug.UI",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Release-final-Rug.Agent.Tests",
+      "zeroWarningsAndErrors": true
+    },
+    {
+      "name": "Release-final-Rug.UI",
+      "zeroWarningsAndErrors": true
+    }
+  ],
+  "newOfflineAssertionsPerConfiguration": 121,
+  "realModel": "NOT RUN",
+  "realDesktop": "NOT RUN",
+  "nugetVulnerabilityMetadata": "NOT RUN - source unreachable; restore-only NuGetAudit=false; no repository configuration change",
+  "actualProviderAndCallbackDrain": "Covered by deterministic service tests",
+  "remaining": "No production registration or recovery integration; stage3.5 limitations unchanged"
+}

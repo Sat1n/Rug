@@ -8,6 +8,11 @@ tags: [tests, native, cabi]
 
 # Rug.Core Native Tests
 
+Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
+Fake Provider/HTTP and no Native/model/desktop requirement. See its
+[validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred
+from that suite.
+
 Stage-wide evidence/configuration audit: [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md)
 and [evidence index](../docs/phase3.5/EVIDENCE.md). Historical and current Native
 configuration claims are kept separate.
