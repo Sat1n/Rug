@@ -8,6 +8,7 @@ using Rug.UI.Core.Models;
 
 await OfflineSuite.RunAsync();
 await DiscoveryTests.RunAsync();
+RecoveryAdviceTests.Run();
 
 static class OfflineSuite
 {

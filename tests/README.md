@@ -17,6 +17,10 @@ from that suite.
 and [fixed matrix/evidence](../docs/phase4/4A-02.md). Default Agent tests remain
 offline; this opt-in entry uses synthetic PNGs, not desktop screenshots or input.
 
+4A-03 [offline recovery integration](../docs/phase4/4A-03.md) runs via
+`--vlm-recovery-tests`: actual Lua/coordinator/shared VLM service, Fake evidence,
+provider/validator/input, real incident files; no desktop or model network.
+
 Stage-wide evidence/configuration audit: [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md)
 and [evidence index](../docs/phase3.5/EVIDENCE.md). Historical and current Native
 configuration claims are kept separate.

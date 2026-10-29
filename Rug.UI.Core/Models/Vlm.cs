@@ -19,7 +19,8 @@ public enum VlmError
 /// <summary>Detached host provenance; no handle, lease, execution authority or frozen frame age.</summary>
 public sealed record VlmSource(Guid InstanceId, long RunGeneration, Guid? RecoveryId,
     Guid TargetBindingId, Guid ObservationId, Guid FrameId, int OriginalWidth, int OriginalHeight,
-    PixelTransform? ImageToClient = null);
+    PixelTransform? ImageToClient = null, long? RecoveryGeneration = null, Guid? IncidentId = null,
+    Guid? TraceId = null, Guid? HostSessionId = null);
 
 /// <summary>Owned immutable encoded image. No path/URL input; callers/providers only receive copies.</summary>
 public sealed class VlmImage

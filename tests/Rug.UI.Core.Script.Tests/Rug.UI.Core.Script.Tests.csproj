@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Rug.UI.Core/Rug.UI.Core.csproj" />
+    <ProjectReference Include="../../Rug.Agent/Rug.Agent.csproj" />
   </ItemGroup>
 </Project>

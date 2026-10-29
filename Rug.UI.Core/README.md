@@ -16,6 +16,14 @@ host-only, not a Lua API, recovery executor or input capability.
 see [VLM contract extension](Vlm.md) and [real evidence](../docs/phase4/4A-02.md).
 Ordinary feature gates and recovery/input state contracts remain unchanged.
 
+4A-03 adds opt-in host private recovery evidence and detached executor contracts;
+[integration and evidence](../docs/phase4/4A-03.md) reuse independent validation
+and the existing final commit. Defaults stay disabled and 5s/5s; explicit VLM
+composition uses 20s/5s, with no new Lua API or input tool.
+Shared shapes: [evidence and budget](Models/RecoveryDiagnostics.cs#class:RecoveryAttemptBudget),
+[executor interface](Abstractions/IRecoveryCoordinator.cs#class:IRecoveryEvidenceExecutor),
+[host coordinator](Services/RecoveryCoordinator.cs#class:RecoveryCoordinator).
+
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later
 production integration, user acceptance and still-open limitations.

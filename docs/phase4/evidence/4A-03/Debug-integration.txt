@@ -1,0 +1,40 @@
+VLM original coroutine PASS: init
+VLM original coroutine PASS: tick
+VLM conservative human PASS: rejected
+VLM conservative human PASS: missing
+VLM conservative human PASS: human
+VLM conservative human PASS: unverified
+VLM conservative human PASS: configuration
+VLM conservative human PASS: busy
+VLM conservative human PASS: connection
+VLM conservative human PASS: json
+VLM conservative human PASS: unknown
+VLM conservative human PASS: duplicate
+VLM conservative human PASS: wrapper
+VLM conservative human PASS: array
+VLM conservative human PASS: extra
+VLM conservative human PASS: truncated
+VLM conservative human PASS: tool
+VLM conservative human PASS: summary
+VLM conservative human PASS: wrong-type
+VLM conservative human PASS: model-mismatch
+VLM interruption PASS: capture/stop
+VLM interruption PASS: capture/revoke
+VLM interruption PASS: capture/target
+VLM interruption PASS: capture/shutdown
+VLM interruption PASS: model/stop
+VLM interruption PASS: model/revoke
+VLM interruption PASS: model/target
+VLM interruption PASS: model/shutdown
+VLM interruption PASS: verification/stop
+VLM interruption PASS: verification/revoke
+VLM interruption PASS: verification/target
+VLM interruption PASS: verification/shutdown
+VLM noncooperative timeout PASS
+VLM shared monotonic budget PASS: False
+VLM shared monotonic budget PASS: True
+VLM multi-instance shared service PASS
+VLM old generation/binding PASS
+VLM duplicate explicit verification PASS
+VLM blocked cancellation propagation PASS
+4A-03 PASS: OFFLINE real Lua/coordinator/VLM service; evidence, budgets, strict advice, multi-run capacity, Stop and late work; real model/WGC/input NOT RUN

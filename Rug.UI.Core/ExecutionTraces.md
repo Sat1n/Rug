@@ -8,6 +8,12 @@ tags: [trace, storage, gateway, lifecycle]
 
 # Structured execution traces — 3.5-08B-01
 
+4A-03 adds optional schema1 `TraceRecovery` correlation: recoveryId/generation,
+incidentId, VLM requestId, phase and decision. It records private diagnostic
+evidence, advice, independent validation/handoff and final recovery separately,
+without model summary, scene text or images. Absent fields remain unknown;
+[contract](../docs/phase4/4A-03.md) distinguishes model CallerReturned/WorkCompleted.
+
 ## Host contract and composition
 
 `ExecutionTraceRecorder` is a sealed best-effort recorder, not a decision service.

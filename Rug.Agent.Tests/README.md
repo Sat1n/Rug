@@ -8,6 +8,11 @@ tags: [vlm, tests, offline]
 
 # 4A-01 offline tests
 
+4A-03 adds `RecoveryAdviceTests`: strict two-field JSON advice, duplicate/type/
+wrapper rejection and monotonic shared-budget/UTC-jump checks. Actual Lua
+integration lives in the [script harness](../tests/Rug.UI.Core.Script.Tests/README.md)
+with `--vlm-recovery-tests`; [evidence](../docs/phase4/4A-03.md) stays explicitly offline.
+
 4A-02 adds `DiscoveryTests`: Fake HTTP metadata parsing, missing/unknown/failed
 states, declaration vs runtime context, immutable refresh, path/args exclusion,
 capacity/cancel/deadline/close, one-shot exact-fixture permits and independent JSON

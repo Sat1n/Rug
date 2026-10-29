@@ -16,6 +16,13 @@ using Rug.UI.Core.Security;
 using Rug.UI.Core.Schema;
 using RugTaskScheduler = Rug.UI.Core.Services.TaskScheduler;
 
+if (args.Contains("--vlm-recovery-tests")) { await RecoveryTests.RunVlmAsync(); return; }
+if (args.Contains("--vlm-host-regressions"))
+{
+    await GatewayTests.RunAsync(); await AuthorizationTests.RunAsync();
+    await InputArbitrationTests.RunAsync(); await InputInterventionTests.RunAsync(); return;
+}
+
 if (args.Contains("--checkpoint-restore-child")) { await CheckpointTests.RestoreChildAsync(args[1]); return; }
 if (args.Contains("--checkpoint-restore-manual")) { await ManualCheckpointRestore.RunAsync(); return; }
 if (args.Contains("--checkpoint-restore-ui")) { await ManualCheckpointRestore.RunAsync(automated: true); return; }
@@ -1155,6 +1162,7 @@ await using (var runtime = new LuaRuntime(new FakeCapture(), new FakeOcr(), new 
 }
 await GatewayTests.RunAsync();
 await RecoveryTests.RunAsync();
+await RecoveryTests.RunVlmAsync();
 await CheckpointTests.RunAsync();
 await CheckpointTests.RunPluginUpdatesAsync();
 await CheckpointTests.RunRuntimeUpdatesAsync();

@@ -9,7 +9,7 @@ tags: [vlm, providers, http, phase4]
 # Rug.Agent — VLM foundation and controlled router verification
 
 Dependencies: UI → Agent → UI.Core → Native Core. Agent has no direct Native,
-Lua, scheduler, recovery coordinator or Gateway dependency. The UI project only
+Lua VM, scheduler or Gateway access in providers/executors. The UI project only
 references this assembly; App's composition root does not create/register a model
 service/provider. No requests happen unless a trusted host explicitly configures
 and calls a service. 4A-01/offline tests require no model; 4A-02 uses a separate
@@ -21,6 +21,7 @@ explicit [live validation harness](../Rug.Agent.Validation/README.md).
 | [LlamaCppRouterProvider](LlamaCppRouterProvider.cs#class:LlamaCppRouterProvider) | Owned no-redirect HttpClient, one nonstreaming completion, bounded parser, typed/sanitized errors |
 | [LlamaCppRouterOptions](LlamaCppRouterProvider.cs#class:LlamaCppRouterOptions) | Trusted origin/model/credential/temperature/limits; ToString redacts credentials |
 | [LlamaCppModelDiscovery](LlamaCppDiscovery.cs#class:LlamaCppModelDiscovery) | Bounded immutable list/runtime facts; no automatic registry promotion |
+| [VlmRecoveryExecutor](VlmRecoveryExecutor.cs#class:VlmRecoveryExecutor) | Explicit detached image/JSON advice, ordinary service gates, independent host verification; [4A-03](../docs/phase4/4A-03.md) |
 | [Shared interfaces](../Rug.UI.Core/Abstractions/IVlmProvider.cs#class:IVlmProvider) / [data](../Rug.UI.Core/Models/Vlm.cs#class:VlmRequest) | Provider-independent boundary in Core |
 
 Full [contract, limits and lifecycle](../Rug.UI.Core/Vlm.md);
@@ -79,8 +80,9 @@ input decision consumes a model's “resolved” assertion.
   unverified. Historical 4A-01 NOT RUN results remain in its evidence document.
 - Streaming, schema-constrained arbitrary schemas, tool execution, retries,
   model management, Ollama/other adapters, MCP/notifications: **not implemented**.
-- Observation qualification, frame age, arbitration and recovery/Lua contracts:
-  unchanged. Source association alone cannot approve any action or Lua resume.
+- Observation qualification, frame age and arbitration remain unchanged.
+  [4A-03](../docs/phase4/4A-03.md) connects advice to the existing independent
+  recovery verifier; advice/source association alone cannot approve Lua resume.
 
 Transport lifetime belongs to the host: close request service first, inspect/drain
 actual tasks, only then Dispose the provider. Never dispose a transport still in

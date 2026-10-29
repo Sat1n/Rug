@@ -15,6 +15,12 @@ public interface IRecoveryExecutor
 {
     Task<RecoveryResult> TryRecoverAsync(RecoveryRequest request, CancellationToken cancellationToken);
 }
+/// <summary>Opt-in detached diagnostic executor. Host supplies evidence, never runtime capabilities.</summary>
+public interface IRecoveryEvidenceExecutor : IRecoveryExecutor
+{
+    Task<RecoveryResult> DiagnoseAsync(RecoveryRequest request, RecoveryDiagnosticEvidence evidence,
+        RecoveryAttemptBudget budget, CancellationToken cancellationToken);
+}
 public interface IRecoveryValidator
 {
     Task<bool> ValidateAsync(RecoveryValidationContext context, CancellationToken cancellationToken);

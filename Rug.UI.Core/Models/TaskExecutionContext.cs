@@ -49,6 +49,7 @@ public sealed partial class TaskExecutionContext
 
     public RunIdentity Identity { get; }
     internal ExecutionTraceHandle? Trace { get; set; }
+    internal Guid? RecoveryIncidentId { get; set; }
     internal string? TraceStopCause;
     public CheckpointOrigin? CheckpointOrigin { get; internal set; }
     internal void CommitCheckpointStart(CheckpointStartBoundary boundary, CancellationToken original,

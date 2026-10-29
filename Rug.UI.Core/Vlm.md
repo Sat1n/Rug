@@ -11,8 +11,10 @@ tags: [vlm, contracts, bounded, phase4]
 Interfaces live in [IVlmProvider](Abstractions/IVlmProvider.cs#class:IVlmProvider);
 shared immutable shapes in [Vlm models](Models/Vlm.cs#class:VlmRequest).
 [Rug.Agent](../Rug.Agent/README.md) implements them. Core does not reference Agent.
-This is a host API, not a Lua/Gateway operation or a recovery executor. No new
-permission, automatic input, Lua resume or production model registration occurs.
+This is a host API, not a Lua/Gateway operation. No new permission, automatic
+input or production model registration occurs. The optional
+[4A-03 executor](../docs/phase4/4A-03.md) asks for independent recovery validation;
+model advice and source association cannot authorize continuation.
 
 ## Shapes and trust
 

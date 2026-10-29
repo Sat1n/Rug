@@ -28,13 +28,14 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
     private sealed class Session(TaskExecutionContext context, RecoveryRequest request)
     {
         public TaskExecutionContext Context { get; } = context;
-        public RecoveryRequest Request { get; } = request;
+        public RecoveryRequest Request { get; set; } = request;
         public TaskCompletionSource<RecoveryResult> Result { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public readonly object Gate = new();
         public Task<RecoveryResult>? Verification;
         public Task? ActualVerification;
         public long ValidationGeneration;
         public string? Record;
+        public RecoveryModelAdvice? Advice;
     }
     private readonly ConcurrentDictionary<Guid, Session> _sessions = new();
     private readonly IAnomalyLogger _logger;
@@ -44,6 +45,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
     private readonly RecoveryOptions _options;
     private readonly ILogger<RecoveryCoordinator> _diagnostics;
     private readonly TimeProvider _clock;
+    private readonly ObservationFramePool _frames;
     private int _adviceInFlight;
     public const int AdviceCapacity = 32;
     public int ActiveRecoveries => _sessions.Count;
@@ -51,11 +53,12 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
 
     public RecoveryCoordinator(IAnomalyLogger logger, IPluginAuthorization authorization,
         IRecoveryValidatorRegistry validators, IRecoveryExecutor? executor = null, RecoveryOptions? options = null, ILogger<RecoveryCoordinator>? diagnostics = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null, ObservationFramePool? frames = null)
     {
         _logger = logger; _authorization = authorization; _validators = validators; _executor = executor;
         _options = options ?? RecoveryOptions.Default; _diagnostics = diagnostics ?? NullLogger<RecoveryCoordinator>.Instance;
         _clock = clock ?? TimeProvider.System;
+        _frames = frames ?? ObservationFramePool.Shared;
         if (_options.AttemptTimeout <= TimeSpan.Zero || _options.ValidationTimeout <= TimeSpan.Zero ||
             _options.AttemptTimeout > TimeSpan.FromMinutes(1) || _options.ValidationTimeout > TimeSpan.FromMinutes(1))
             throw new ArgumentOutOfRangeException(nameof(options));
@@ -95,9 +98,12 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             await context.DrainRecoveryBoundaryAsync().WaitAsync(context.Cancellation.Token).ConfigureAwait(false);
             Check(session);
             Update(session, RecoveryPhase.Archiving);
+            context.RecoveryIncidentId = null; // A custom/legacy logger may not issue an incident identity.
             session.Record = await ActualAsync(session, () => _logger.LogAnomalyAsync(context,
                 session.Request.Scenario, session.Request.Context)).ConfigureAwait(false);
             Check(session);
+            session.Request = session.Request with { IncidentId = context.RecoveryIncidentId,
+                TraceId = context.Trace?.TraceId, HostSessionId = context.Trace?.Owner.HostSessionId };
             RecoveryResult advice;
             if (_executor is null) advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.NoExecutor);
             else
@@ -105,14 +111,41 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
                 Update(session, RecoveryPhase.Attempting);
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(context.Cancellation.Token);
                 deadline.CancelAfter(_options.AttemptTimeout);
+                var budget = new RecoveryAttemptBudget(_options.AttemptTimeout, _clock);
                 CancellationToken attemptToken = deadline.Token;
-                Task<RecoveryResult> attempt = AdviceAsync(() => _executor.TryRecoverAsync(session.Request, attemptToken));
+                Task<RecoveryResult> attempt = AdviceAsync(async () =>
+                {
+                    if (_executor is not IRecoveryEvidenceExecutor diagnostic)
+                        return await _executor.TryRecoverAsync(session.Request, attemptToken).ConfigureAwait(false);
+                    if (session.Request.TargetBindingId is null ||
+                        !context.RecoveryAuthorization!.Capabilities.Contains(Permission.Capture))
+                        return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.EvidenceUnavailable);
+                    try
+                    {
+                        var evidence = await CaptureEvidenceAsync(session, budget, attemptToken).ConfigureAwait(false);
+                        budget.Check(attemptToken); Check(session); budget.Check(attemptToken);
+                        var suggestion = await diagnostic.DiagnoseAsync(session.Request, evidence, budget, attemptToken).ConfigureAwait(false);
+                        budget.Check(attemptToken); Check(session); budget.Check(attemptToken);
+                        return suggestion;
+                    }
+                    catch (ObservationCapacityException)
+                    { return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.EvidenceUnavailable); }
+                });
                 Observe(attempt);
-                try { advice = await attempt.WaitAsync(deadline.Token).ConfigureAwait(false); }
-                catch (OperationCanceledException) when (deadline.IsCancellationRequested && !context.IsBusinessClosed && !context.Cancellation.IsCancellationRequested)
+                try
+                {
+                    advice = await attempt.WaitAsync(deadline.Token).ConfigureAwait(false);
+                    // Identity/authorization queries can themselves consume time or block cancellation callbacks.
+                    Check(session); budget.Check(attemptToken);
+                }
+                catch (OperationCanceledException) when ((deadline.IsCancellationRequested || budget.Remaining <= TimeSpan.Zero) && !context.IsBusinessClosed && !context.Cancellation.IsCancellationRequested)
                 { advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.AttemptTimedOut); }
+                catch (RecoveryFailedException error) when (_executor is IRecoveryEvidenceExecutor && error.Error == RecoveryError.Busy)
+                { advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.Busy); }
             }
             Check(session);
+            session.Advice = advice.ModelAdvice;
+            Trace(session, session.Advice is not null ? "ModelSuggestion" : _executor is null ? "NoExecutor" : "ExecutorOutcome", advice.Error);
             // Executor responses are suggestions, never authority or identity.
             if (!Enum.IsDefined(advice.Status) || !Enum.IsDefined(advice.Error)) throw new RecoveryFailedException(RecoveryError.ExecutorFailed);
             if (advice.Status == RecoveryStatus.Failed) throw new RecoveryFailedException(RecoveryError.ExecutorFailed);
@@ -127,10 +160,61 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         { session.Result.TrySetCanceled(); }
         catch (Exception error) { Fail(session, error); }
     }
+    /// <summary>@shape result: private <=1024px PNG <=4MiB; frame lease ends before model wait.
+    /// @source capture: ObservationFramePool.cs#class:ObservationFramePool</summary>
+    private async Task<RecoveryDiagnosticEvidence> CaptureEvidenceAsync(Session session, RecoveryAttemptBudget budget, CancellationToken token)
+    {
+        try { return await CaptureEvidenceCoreAsync(session, budget, token).ConfigureAwait(false); }
+        catch (Exception error) when (error is not (OperationCanceledException or ObservationCapacityException))
+        { session.Context.RecordFailure(error); session.Context.Cancel(); throw; }
+    }
+    private async Task<RecoveryDiagnosticEvidence> CaptureEvidenceCoreAsync(Session session, RecoveryAttemptBudget budget, CancellationToken token)
+    {
+        var context = session.Context;
+        budget.Check(token); Check(session);
+        using var work = context.EnterRecoveryWork(session.Request.RecoveryId);
+        using var admission = _authorization.Admit(context.RecoveryAuthorization!, [Permission.Agent, Permission.Capture]);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, admission.Token);
+        CancellationToken captureToken = linked.Token;
+        using var owner = _frames.Open(context.Identity);
+        using var lease = _frames.Capture(owner, privateFrame: true);
+        var requestedUtc = _frames.UtcNow; long requested = _frames.Timestamp;
+        CapturedFrame? captured;
+        try
+        {
+            budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested();
+            if (!context.Capture.IsCapturing) throw new RecoveryFailedException(RecoveryError.ResourceUnavailable);
+            // Intentionally await actual native completion. Logical attempt timeout never disposes its resources.
+            captured = await context.Capture.GrabFrameAsync(captureToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            context.RecordFailure(error); context.Cancel(); throw;
+        }
+        budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested();
+        if (captured is null) throw new ObservationCapacityException("Diagnostic evidence unavailable.");
+        long received = _frames.Timestamp; var receivedUtc = _frames.UtcNow;
+        if (captured.Width > 1024 || captured.Height > 1024)
+            throw new ObservationCapacityException("Diagnostic image dimension limit.");
+        var frame = lease.Detach(captured);
+        lease.PublishPrivate(frame, requestedUtc, requested, receivedUtc, received, captureToken);
+        byte[] png = AnomalyLogger.EncodePng(frame);
+        budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested();
+        if (png.Length > 4 * 1024 * 1024) throw new ObservationCapacityException("Diagnostic encoded size limit.");
+        Trace(session, "Evidence", observation: new(lease.Observation.ObservationId, lease.Observation.FrameId));
+        return new(new(png, "image/png", frame.Width, frame.Height), lease.Observation);
+    }
     private RecoveryResult Result(Session session, RecoveryStatus status, RecoveryError error = RecoveryError.None) =>
-        new(status, session.Request.RecoveryId, session.Request.Scenario, error);
-    private void Update(Session session, RecoveryPhase phase, RecoveryError error = RecoveryError.None, long validation = 0) =>
+        new(status, session.Request.RecoveryId, session.Request.Scenario, error, session.Advice);
+    private static void Trace(Session session, string phase, RecoveryError error = RecoveryError.None, TraceObservation? observation = null)
+        => session.Context.Trace?.Emit(TraceEventKind.Validation, status: phase, error: error.ToString(), observation: observation,
+            recovery: new(session.Request.RecoveryId, session.Request.RecoveryGeneration, session.Request.IncidentId,
+                session.Advice?.RequestId, phase, session.Advice?.Decision));
+    private void Update(Session session, RecoveryPhase phase, RecoveryError error = RecoveryError.None, long validation = 0)
+    {
         session.Context.UpdateRecovery(session.Request.RecoveryId, phase, Result(session, RecoveryStatus.NeedsHuman, error), validation);
+        Trace(session, phase.ToString(), error);
+    }
     private void Check(Session session)
     {
         session.Context.CheckRecovery(session.Request.RecoveryId);
@@ -232,6 +316,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             // under the same lifecycle lock as Stop and include the original request deadline.
             if (!session.Context.ResolveRecovery(session.Request, result, generation, deadline.Token, expiresAt, _clock, session.Result))
                 throw new OperationCanceledException();
+            Trace(session, "Resolved");
             return result;
         }
         catch (OperationCanceledException) when (session.Context.IsBusinessClosed || session.Context.Cancellation.IsCancellationRequested) { throw; }

@@ -36,6 +36,7 @@ public sealed class AnomalyLogger : IAnomalyLogger
 
         // Boundary snapshot precedes capture/encoding/IO. It is not an exact fault timestamp.
         Guid incidentId=Guid.NewGuid();
+        context.RecoveryIncidentId = incidentId;
         IncidentTraceLink link=context.Trace is {} trace?trace.Owner.IncidentBoundary(trace,ExecutionTraceScope.Current.Value):new("Unavailable");
         var recovery=context.Snapshot.Recovery;
 
@@ -105,7 +106,7 @@ public sealed class AnomalyLogger : IAnomalyLogger
         finally { File.Delete(temporary); }
     }
 
-    private static byte[] EncodePng(CapturedFrame frame)
+    internal static byte[] EncodePng(CapturedFrame frame)
     {
         if (frame.Width <= 0 || frame.Height <= 0 || frame.Stride < checked(frame.Width * 4) ||
             frame.Pixels.Length < checked(frame.Stride * frame.Height))

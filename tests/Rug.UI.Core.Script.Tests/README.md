@@ -8,6 +8,12 @@ tags: [lua, tests, input]
 
 # Lua coroutine bridge tests
 
+4A-03 `--vlm-recovery-tests` connects actual Lua/RecoveryCoordinator to Rug.Agent's
+shared VLM service and detached executor with controlled Fake provider/capture.
+It covers strict advice, fresh independent verification, Stop/late-work/budget
+barriers, real PNG/JSON archive and trace correlation. This is offline evidence;
+see [contract/commands/results](../../docs/phase4/4A-03.md).
+
 For the current stage matrix, retained first failures and evidence gaps, see
 [Phase 3.5 acceptance](../../docs/phase3.5/ACCEPTANCE.md). Commands below are
 test entries, not proof that every mode ran at the latest baseline.
