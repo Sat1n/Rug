@@ -18,6 +18,7 @@ public interface IRecoveryExecutor
 /// <summary>Opt-in detached diagnostic executor. Host supplies evidence, never runtime capabilities.</summary>
 public interface IRecoveryEvidenceExecutor : IRecoveryExecutor
 {
+    VlmImagePolicy? GetImagePolicy(RecoveryRequest request) => null;
     Task<RecoveryResult> DiagnoseAsync(RecoveryRequest request, RecoveryDiagnosticEvidence evidence,
         RecoveryAttemptBudget budget, CancellationToken cancellationToken);
 }

@@ -17,6 +17,7 @@ using Rug.UI.Core.Schema;
 using RugTaskScheduler = Rug.UI.Core.Services.TaskScheduler;
 
 if (args.Contains("--vlm-recovery-tests")) { await RecoveryTests.RunVlmAsync(); return; }
+if (args.Contains("--original-image-tests")) { await RecoveryTests.RunOriginalImagesAsync(); return; }
 if (args.Contains("--vlm-host-regressions"))
 {
     await GatewayTests.RunAsync(); await AuthorizationTests.RunAsync();
@@ -1163,6 +1164,7 @@ await using (var runtime = new LuaRuntime(new FakeCapture(), new FakeOcr(), new 
 await GatewayTests.RunAsync();
 await RecoveryTests.RunAsync();
 await RecoveryTests.RunVlmAsync();
+await RecoveryTests.RunOriginalImagesAsync();
 await CheckpointTests.RunAsync();
 await CheckpointTests.RunPluginUpdatesAsync();
 await CheckpointTests.RunRuntimeUpdatesAsync();

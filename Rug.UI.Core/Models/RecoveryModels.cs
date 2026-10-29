@@ -5,11 +5,11 @@ public enum RecoveryStatus { Resolved, NeedsHuman, Failed }
 public enum RecoveryPhase { Freezing, Archiving, Attempting, HandingOff, AwaitingHuman, Validating, Resolved, Failed }
 public enum RecoveryError { None, NoExecutor, NoValidator, ValidationRejected, AttemptTimedOut, ValidationTimedOut,
     ExecutorFailed, ResourceUnavailable, StaleRecovery, Busy, Cancelled, InvalidParameters,
-    EvidenceUnavailable, InvalidAdvice, ModelUnavailable }
+    EvidenceUnavailable, InvalidAdvice, ModelUnavailable, ImageBudgetExceeded }
 public sealed record RecoveryModelAdvice(Guid RequestId, bool JsonObjectValid, bool AdviceValid,
-    string? Decision, string? Summary, VlmError Error);
+    string? Decision, string? Summary, VlmError Error, VlmImageRejection? ImageRejection = null);
 public sealed record RecoveryResult(RecoveryStatus Status, Guid RecoveryId, string Reason, RecoveryError Error = RecoveryError.None,
-    RecoveryModelAdvice? ModelAdvice = null);
+    RecoveryModelAdvice? ModelAdvice = null, VlmImageRejection? ImageRejection = null);
 public sealed record RecoverySnapshot(Guid RecoveryId, long Generation, RecoveryPhase Phase, string Reason,
     RecoveryResult Result, long ValidationGeneration = 0);
 public sealed record RecoveryVerificationSummary(Guid RecoveryId, long Generation, string Status, string Error,

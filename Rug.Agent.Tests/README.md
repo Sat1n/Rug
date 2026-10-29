@@ -8,6 +8,11 @@ tags: [vlm, tests, offline]
 
 # 4A-01 offline tests
 
+4A-04 `OriginalImageTests` adds synthetic1920x1080/2560x1440 and >4MiB PNG
+roundtrips through actual service/router with Fake HTTP, byte/pixel/dimension
+checks, strict local configuration, token/batch separation, request-body overhead,
+host/provider/service limits and in-flight snapshot isolation. [Evidence](../docs/phase4/4A-04.md).
+
 4A-03 adds `RecoveryAdviceTests`: strict two-field JSON advice, duplicate/type/
 wrapper rejection and monotonic shared-budget/UTC-jump checks. Actual Lua
 integration lives in the [script harness](../tests/Rug.UI.Core.Script.Tests/README.md)

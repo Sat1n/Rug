@@ -22,11 +22,17 @@ explicit [live validation harness](../Rug.Agent.Validation/README.md).
 | [LlamaCppRouterOptions](LlamaCppRouterProvider.cs#class:LlamaCppRouterOptions) | Trusted origin/model/credential/temperature/limits; ToString redacts credentials |
 | [LlamaCppModelDiscovery](LlamaCppDiscovery.cs#class:LlamaCppModelDiscovery) | Bounded immutable list/runtime facts; no automatic registry promotion |
 | [VlmRecoveryExecutor](VlmRecoveryExecutor.cs#class:VlmRecoveryExecutor) | Explicit detached image/JSON advice, ordinary service gates, independent host verification; [4A-03](../docs/phase4/4A-03.md) |
+| [VlmImageConfiguration](VlmImageConfiguration.cs#class:VlmImageConfiguration) | Bounded versioned local JSON, atomic explicit reload, information-only discovery association; [4A-04](../docs/phase4/4A-04.md) |
 | [Shared interfaces](../Rug.UI.Core/Abstractions/IVlmProvider.cs#class:IVlmProvider) / [data](../Rug.UI.Core/Models/Vlm.cs#class:VlmRequest) | Provider-independent boundary in Core |
 
 Full [contract, limits and lifecycle](../Rug.UI.Core/Vlm.md);
 [offline suite](../Rug.Agent.Tests/README.md);
 [validation evidence and unrun items](../docs/phase4/4A-01.md).
+
+4A-04 sends original pixels/bytes with immutable host/provider image budgets,
+separate processing facts and exact JSON-body checks. Recovery has no fixed1024
+gate; [configuration/CLI/defaults](../docs/phase4/4A-04.md) are explicitly opt-in,
+without changing capability evidence or production enablement.
 
 ## llama.cpp router protocol assumptions
 

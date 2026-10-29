@@ -13,14 +13,15 @@ public enum VlmError
     None, InvalidRequest, UnknownProvider, UnknownModel, CapabilityUnknown, CapabilityUnsupported,
     Busy, Closed, Cancelled, DeadlineExceeded, AuthenticationFailed, RateLimited, ServiceUnavailable,
     ConnectionFailed, RedirectRejected, InvalidResponse, EmptyResponse, ResponseTooLarge,
-    OutputTruncated, ProviderFailure
+    OutputTruncated, ProviderFailure, ImageBudgetExceeded
 }
 
 /// <summary>Detached host provenance; no handle, lease, execution authority or frozen frame age.</summary>
 public sealed record VlmSource(Guid InstanceId, long RunGeneration, Guid? RecoveryId,
     Guid TargetBindingId, Guid ObservationId, Guid FrameId, int OriginalWidth, int OriginalHeight,
     PixelTransform? ImageToClient = null, long? RecoveryGeneration = null, Guid? IncidentId = null,
-    Guid? TraceId = null, Guid? HostSessionId = null);
+    Guid? TraceId = null, Guid? HostSessionId = null, VlmImageTransfer? ImageTransfer = null,
+    ObservationTime? ObservationTime = null);
 
 /// <summary>Owned immutable encoded image. No path/URL input; callers/providers only receive copies.</summary>
 public sealed class VlmImage
@@ -43,22 +44,23 @@ public sealed class VlmImage
 /// <summary>Trusted host submission only; no plugin/Lua endpoint. RequestId is assigned by the service.</summary>
 public sealed record VlmSubmission(string ProviderId, string ModelId, string Text,
     DateTimeOffset? Deadline = null, VlmImage? Image = null, VlmSource? Source = null,
-    VlmOutputFormat Format = VlmOutputFormat.Text);
+    VlmOutputFormat Format = VlmOutputFormat.Text, VlmImagePolicy? ImagePolicy = null);
 public sealed record VlmRequest(Guid RequestId, string ProviderId, string ModelId, string Text,
-    DateTimeOffset Deadline, int MaxOutputTokens, VlmImage? Image, VlmSource? Source, VlmOutputFormat Format);
+    DateTimeOffset Deadline, int MaxOutputTokens, VlmImage? Image, VlmSource? Source, VlmOutputFormat Format, VlmImagePolicy? ImagePolicy = null);
 public sealed record VlmUsage(long? InputTokens = null, long? OutputTokens = null, long? TotalTokens = null,
     decimal? Cost = null, string? Currency = null);
 public sealed record VlmProviderResult(string? Text = null, string? StructuredJson = null,
     string? ActualModel = null, VlmUsage? Usage = null, VlmError Error = VlmError.None,
     bool Retryable = false, TimeSpan? RetryAfter = null, string? ToolSuggestionsJson = null,
-    string? FinishReason = null);
+    string? FinishReason = null, VlmImageRejection? ImageRejection = null);
 public sealed record VlmResult(Guid RequestId, string ProviderId, string ModelId, VlmProviderResult Response,
-    VlmSource? Source = null);
+    VlmSource? Source = null, VlmImageTransfer? ImageTransfer = null);
 public enum VlmCallPhase { CallerReturned, WorkCompleted }
 public sealed record VlmCallRecord(Guid RequestId, string ProviderId, string ModelId, VlmCallPhase Phase,
     VlmError Error, DateTimeOffset Utc, long Timestamp, long TimestampFrequency, TimeSpan Elapsed,
     VlmUsage? Usage, VlmSource? Source, Guid ClockId,
-    string ClockDomain = "VLM service TimeProvider monotonic domain (compare only identical ClockId)");
+    string ClockDomain = "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+    VlmImageRejection? ImageRejection = null, VlmImageTransfer? ImageTransfer = null);
 public sealed record VlmServiceHealth(bool Closed, int ActualOutstanding, long DiagnosticDrops,
     long DiagnosticFailures);
 public sealed record VlmLimits(int MaxConcurrency = 1, int MaxTextBytes = 64 * 1024,

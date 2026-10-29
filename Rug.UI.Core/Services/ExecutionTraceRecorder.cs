@@ -154,14 +154,18 @@ public sealed class ExecutionTraceRecorder : IAsyncDisposable
                 Candidate=observation.Candidate is not {} candidate?null:candidate with{Stage=Text(candidate.Stage,32)!,Event=Text(candidate.Event,32)!,Reason=Text(candidate.Reason,48)!},
                 TimeRejection=observation.TimeRejection is not {} time?null:time with{FrameRole=Text(time.FrameRole,32)!,NativeDomain=Text(time.NativeDomain,40),CurrentDomain=Text(time.CurrentDomain,40)!},
                 ValidationFrames=observation.ValidationFrames is null?null:Array.AsReadOnly(observation.ValidationFrames.Take(3).ToArray())};
-            var rec=recovery is null?null:recovery with{Phase=Text(recovery.Phase,32)!,ModelDecision=Text(recovery.ModelDecision,32)};
+            var rec=recovery is null?null:recovery with{Phase=Text(recovery.Phase,32)!,ModelDecision=Text(recovery.ModelDecision,32),
+                ImageRejection=recovery.ImageRejection is not {} ir?null:ir with{Rule=Text(ir.Rule,64)!,PolicyId=Text(ir.PolicyId,256)},
+                ImageTransfer=recovery.ImageTransfer is not {} it?null:it with{PolicyId=Text(it.PolicyId,256)!,Mode=Text(it.Mode,16)!,ServerTransform=Text(it.ServerTransform,32)!,PolicyFingerprint=Text(it.PolicyFingerprint,64)}};
             int chars=(st?.Length??0)+(er?.Length??0)+(why?.Length??0)+(handle.Run?.PluginId.Length??0)+
                 (obs?.Candidate?.Stage.Length??0)+(obs?.Candidate?.Event.Length??0)+(obs?.Candidate?.Reason.Length??0)+
                 (obs?.TimeRejection?.FrameRole.Length??0)+(obs?.TimeRejection?.NativeDomain?.Length??0)+(obs?.TimeRejection?.CurrentDomain.Length??0)+
                 (handle.Origin?.NodeId.Length??0)+(handle.Origin?.CompatibilityRuleId?.Length??0)+(op?.CorrelationId.Length??0)+(op?.Caller.Length??0)+
                 (op?.Operation.Length??0)+(op?.Target.PluginId.Length??0)+(obs?.PolicyId?.Length??0)+
                 (auth?.Required.Sum(s=>s.Length)??0)+(auth?.Missing?.Sum(s=>s.Length)??0)+(auth?.Decision.Length??0);
-            int bytes=3072+chars*6+(rec is null?0:768);
+            int recChars=(rec?.ImageRejection?.Rule.Length??0)+(rec?.ImageRejection?.PolicyId?.Length??0)+
+                (rec?.ImageTransfer?.PolicyId.Length??0)+(rec?.ImageTransfer?.Mode.Length??0)+(rec?.ImageTransfer?.ServerTransform.Length??0)+(rec?.ImageTransfer?.PolicyFingerprint?.Length??0);
+            int bytes=3072+(chars+recChars)*6+(rec is null?0:1280);
             lock(_gate)
             {
                 if(_closing||!_traces.TryGetValue(handle.TraceId,out var progress)){_dropped++;return;}

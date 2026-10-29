@@ -9,6 +9,7 @@ using Rug.UI.Core.Models;
 await OfflineSuite.RunAsync();
 await DiscoveryTests.RunAsync();
 RecoveryAdviceTests.Run();
+await OriginalImageTests.RunAsync();
 
 static class OfflineSuite
 {
@@ -116,7 +117,7 @@ static class OfflineSuite
         Check((await service.ExecuteAsync(new("other", Model, "x"))).Response.Error == VlmError.UnknownProvider, "unknown provider");
         Check((await service.ExecuteAsync(new("fake", "unknown", "x"))).Response.Error == VlmError.UnknownModel, "unknown model no substitution");
         Check((await service.ExecuteAsync(new("fake", Model, new string('x', 65537)))).Response.Error == VlmError.InvalidRequest, "text cap");
-        Check((await service.ExecuteAsync(new("fake", Model, "x", Image: new(new byte[4 * 1024 * 1024 + 1], "image/png", 1, 1)))).Response.Error == VlmError.InvalidRequest, "image cap");
+        Check((await service.ExecuteAsync(new("fake", Model, "x", Image: new(new byte[4 * 1024 * 1024 + 1], "image/png", 1, 1)))).Response is { Error: VlmError.ImageBudgetExceeded, ImageRejection.Rule: "encodedBytes" }, "image cap with typed budget rejection");
         Check((await service.ExecuteAsync(new("fake", Model, "x", Source: Source() with { RunGeneration = 0 }))).Response.Error == VlmError.InvalidRequest, "invalid host provenance");
         foreach (var evidence in Enum.GetValues<VlmCapabilityState>().Where(x => x != VlmCapabilityState.Verified))
         {

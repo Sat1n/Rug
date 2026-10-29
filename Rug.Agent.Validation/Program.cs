@@ -7,6 +7,7 @@ using Rug.Agent;
 using Rug.UI.Core.Models;
 using Rug.Agent.Validation;
 
+if (args.Contains("--show-image-policy")) return ImagePolicyCli.Run(args);
 return await LiveValidation.RunAsync(args);
 
 internal static class LiveValidation

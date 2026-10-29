@@ -36,6 +36,9 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         public long ValidationGeneration;
         public string? Record;
         public RecoveryModelAdvice? Advice;
+        public VlmImageRejection? ImageRejection;
+        public VlmImageTransfer? ImageTransfer;
+        public TraceObservation? DiagnosticObservation;
     }
     private readonly ConcurrentDictionary<Guid, Session> _sessions = new();
     private readonly IAnomalyLogger _logger;
@@ -122,7 +125,8 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
                         return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.EvidenceUnavailable);
                     try
                     {
-                        var evidence = await CaptureEvidenceAsync(session, budget, attemptToken).ConfigureAwait(false);
+                        var imagePolicy = diagnostic.GetImagePolicy(session.Request) ?? VlmImagePolicy.Legacy("recovery", "unconfigured", VlmImage.AbsoluteMaxBytes);
+                        var evidence = await CaptureEvidenceAsync(session, budget, attemptToken, imagePolicy).ConfigureAwait(false);
                         budget.Check(attemptToken); Check(session); budget.Check(attemptToken);
                         var suggestion = await diagnostic.DiagnoseAsync(session.Request, evidence, budget, attemptToken).ConfigureAwait(false);
                         budget.Check(attemptToken); Check(session); budget.Check(attemptToken);
@@ -130,6 +134,8 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
                     }
                     catch (ObservationCapacityException)
                     { return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.EvidenceUnavailable); }
+                    catch (VlmImageBudgetException e)
+                    { session.ImageRejection = e.Rejection; return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.ImageBudgetExceeded); }
                 });
                 Observe(attempt);
                 try
@@ -145,6 +151,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             }
             Check(session);
             session.Advice = advice.ModelAdvice;
+            session.ImageRejection = advice.ImageRejection;
             Trace(session, session.Advice is not null ? "ModelSuggestion" : _executor is null ? "NoExecutor" : "ExecutorOutcome", advice.Error);
             // Executor responses are suggestions, never authority or identity.
             if (!Enum.IsDefined(advice.Status) || !Enum.IsDefined(advice.Error)) throw new RecoveryFailedException(RecoveryError.ExecutorFailed);
@@ -160,15 +167,15 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         { session.Result.TrySetCanceled(); }
         catch (Exception error) { Fail(session, error); }
     }
-    /// <summary>@shape result: private <=1024px PNG <=4MiB; frame lease ends before model wait.
+    /// <summary>@shape result: original-size PNG within pinned host/provider budget; no client transform.
     /// @source capture: ObservationFramePool.cs#class:ObservationFramePool</summary>
-    private async Task<RecoveryDiagnosticEvidence> CaptureEvidenceAsync(Session session, RecoveryAttemptBudget budget, CancellationToken token)
+    private async Task<RecoveryDiagnosticEvidence> CaptureEvidenceAsync(Session session, RecoveryAttemptBudget budget, CancellationToken token, VlmImagePolicy imagePolicy)
     {
-        try { return await CaptureEvidenceCoreAsync(session, budget, token).ConfigureAwait(false); }
-        catch (Exception error) when (error is not (OperationCanceledException or ObservationCapacityException))
+        try { return await CaptureEvidenceCoreAsync(session, budget, token, imagePolicy).ConfigureAwait(false); }
+        catch (Exception error) when (error is not (OperationCanceledException or ObservationCapacityException or VlmImageBudgetException))
         { session.Context.RecordFailure(error); session.Context.Cancel(); throw; }
     }
-    private async Task<RecoveryDiagnosticEvidence> CaptureEvidenceCoreAsync(Session session, RecoveryAttemptBudget budget, CancellationToken token)
+    private async Task<RecoveryDiagnosticEvidence> CaptureEvidenceCoreAsync(Session session, RecoveryAttemptBudget budget, CancellationToken token, VlmImagePolicy imagePolicy)
     {
         var context = session.Context;
         budget.Check(token); Check(session);
@@ -194,22 +201,25 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested();
         if (captured is null) throw new ObservationCapacityException("Diagnostic evidence unavailable.");
         long received = _frames.Timestamp; var receivedUtc = _frames.UtcNow;
-        if (captured.Width > 1024 || captured.Height > 1024)
-            throw new ObservationCapacityException("Diagnostic image dimension limit.");
+        imagePolicy.RequireRaw(captured.Width, captured.Height, ObservationFramePool.FrameBytes(captured));
+        if (imagePolicy.CheckMediaType("image/png", captured.Width, captured.Height) is {} mediaRejected) throw new VlmImageBudgetException(mediaRejected);
         var frame = lease.Detach(captured);
         lease.PublishPrivate(frame, requestedUtc, requested, receivedUtc, received, captureToken);
-        byte[] png = AnomalyLogger.EncodePng(frame);
+        session.DiagnosticObservation = new(lease.Observation.ObservationId, lease.Observation.FrameId);
+        byte[] png = AnomalyLogger.EncodePng(frame, imagePolicy, () => { budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested(); });
         budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested();
-        if (png.Length > 4 * 1024 * 1024) throw new ObservationCapacityException("Diagnostic encoded size limit.");
+        var image = new VlmImage(png, "image/png", frame.Width, frame.Height);
+        if (imagePolicy.CheckEncoded(image) is {} rejected) throw new VlmImageBudgetException(rejected);
+        session.ImageTransfer = imagePolicy.Transfer(image);
         Trace(session, "Evidence", observation: new(lease.Observation.ObservationId, lease.Observation.FrameId));
-        return new(new(png, "image/png", frame.Width, frame.Height), lease.Observation);
+        return new(image, lease.Observation, imagePolicy);
     }
     private RecoveryResult Result(Session session, RecoveryStatus status, RecoveryError error = RecoveryError.None) =>
-        new(status, session.Request.RecoveryId, session.Request.Scenario, error, session.Advice);
+        new(status, session.Request.RecoveryId, session.Request.Scenario, error, session.Advice, session.ImageRejection);
     private static void Trace(Session session, string phase, RecoveryError error = RecoveryError.None, TraceObservation? observation = null)
-        => session.Context.Trace?.Emit(TraceEventKind.Validation, status: phase, error: error.ToString(), observation: observation,
+        => session.Context.Trace?.Emit(TraceEventKind.Validation, status: phase, error: error.ToString(), observation: observation ?? session.DiagnosticObservation,
             recovery: new(session.Request.RecoveryId, session.Request.RecoveryGeneration, session.Request.IncidentId,
-                session.Advice?.RequestId, phase, session.Advice?.Decision));
+                session.Advice?.RequestId, phase, session.Advice?.Decision, session.ImageRejection, session.ImageTransfer));
     private void Update(Session session, RecoveryPhase phase, RecoveryError error = RecoveryError.None, long validation = 0)
     {
         session.Context.UpdateRecovery(session.Request.RecoveryId, phase, Result(session, RecoveryStatus.NeedsHuman, error), validation);

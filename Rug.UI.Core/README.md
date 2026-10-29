@@ -24,6 +24,12 @@ Shared shapes: [evidence and budget](Models/RecoveryDiagnostics.cs#class:Recover
 [executor interface](Abstractions/IRecoveryCoordinator.cs#class:IRecoveryEvidenceExecutor),
 [host coordinator](Services/RecoveryCoordinator.cs#class:RecoveryCoordinator).
 
+4A-04 [original image budgets](../docs/phase4/4A-04.md) use shared
+[immutable policy/facts/catalog](Models/VlmImagePolicy.cs#class:VlmImagePolicy).
+Private recovery PNG encoding is lossless at captured dimensions with bounded
+[encoding output](Services/PngBudgetStream.cs#class:PngBudgetStream); no1024 gate,
+client scaling or action-policy change.
+
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later
 production integration, user acceptance and still-open limitations.

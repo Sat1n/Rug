@@ -14,6 +14,11 @@ evidence, advice, independent validation/handoff and final recovery separately,
 without model summary, scene text or images. Absent fields remain unknown;
 [contract](../docs/phase4/4A-03.md) distinguishes model CallerReturned/WorkCompleted.
 
+4A-04 extends recovery correlation with bounded image rejection/transfer facts:
+rule/origin/actual/limit, available dimensions and original-payload strategy
+revision/fingerprint. They are metadata, not pixels or proof that HTTP sent;
+[contract](../docs/phase4/4A-04.md) retains unknown server transforms and timestamps.
+
 ## Host contract and composition
 
 `ExecutionTraceRecorder` is a sealed best-effort recorder, not a decision service.

@@ -21,6 +21,10 @@ offline; this opt-in entry uses synthetic PNGs, not desktop screenshots or input
 `--vlm-recovery-tests`: actual Lua/coordinator/shared VLM service, Fake evidence,
 provider/validator/input, real incident files; no desktop or model network.
 
+4A-04 [original image/configuration acceptance](../docs/phase4/4A-04.md) adds
+`--original-image-tests` and offline `--show-image-policy --image-config` CLI;
+these do not send real inference or operate a desktop.
+
 Stage-wide evidence/configuration audit: [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md)
 and [evidence index](../docs/phase3.5/EVIDENCE.md). Historical and current Native
 configuration claims are kept separate.

@@ -29,14 +29,16 @@ public sealed class LlamaCppModelDiscovery : IVlmModelDiscovery
         var snapshot = JsonSerializer.Deserialize<VlmDiscoverySnapshot>(result.Response.StructuredJson!)!;
         return new(result.RequestId, VlmError.None, new(Array.AsReadOnly(snapshot.Models.Select(m => m with
         { InputModalities = m.InputModalities is null ? null : Array.AsReadOnly(m.InputModalities.ToArray()),
-          OutputModalities = m.OutputModalities is null ? null : Array.AsReadOnly(m.OutputModalities.ToArray()) }).ToArray())));
+          OutputModalities = m.OutputModalities is null ? null : Array.AsReadOnly(m.OutputModalities.ToArray()),
+          VisualProcessing = m.VisualProcessing is null ? null : Array.AsReadOnly(m.VisualProcessing.ToArray()) }).ToArray())));
     }
     public async Task<VlmRuntimeResult> ReadRuntimeAsync(string modelId, CancellationToken cancellationToken = default, DateTimeOffset? deadline = null)
     {
         if (string.IsNullOrWhiteSpace(modelId) || modelId.Length > 256 || modelId == "list") return new(Guid.NewGuid(), VlmError.InvalidRequest, null);
         var result = await _service.ExecuteAsync(new(_providerId, MetadataModel, modelId, deadline), cancellationToken).ConfigureAwait(false);
-        return new(result.RequestId, result.Response.Error, result.Response.Error == VlmError.None
-            ? JsonSerializer.Deserialize<VlmRuntimeInfo>(result.Response.StructuredJson!) : null);
+        var info = result.Response.Error == VlmError.None ? JsonSerializer.Deserialize<VlmRuntimeInfo>(result.Response.StructuredJson!) : null;
+        return new(result.RequestId, result.Response.Error, info is null ? null : info with
+        { VisualProcessing = info.VisualProcessing is null ? null : Array.AsReadOnly(info.VisualProcessing.ToArray()) });
     }
     public Task<VlmServiceHealth> CloseAsync() => _service.CloseAsync();
     public Task<bool> DrainAsync(TimeSpan timeout, CancellationToken cancellationToken = default) => _service.DrainAsync(timeout, cancellationToken);
@@ -100,6 +102,7 @@ public sealed partial class LlamaCppRouterProvider
                 string id = Text(model, "id", 256) ?? throw new JsonException();
                 if (string.IsNullOrWhiteSpace(id) || models.Any(m => m.Id == id)) throw new JsonException();
                 string? state = null; bool failed = false; int? context = null, parallel = null; string? file = null, projector = null, modelPath = null, projectorPath = null;
+                var visual = new List<VlmImageFact>();
                 if (Object(model, "status") is { } status)
                 {
                     state = Text(status, "value", 48);
@@ -113,10 +116,19 @@ public sealed partial class LlamaCppRouterProvider
                         for (int i = 0; i < items.Length; i++)
                         {
                             string flag = items[i].Split('=')[0];
-                            if (flag is not ("--ctx-size" or "-c" or "--parallel" or "-np" or "--model" or "-m" or "--mmproj")) continue;
+                            if (flag is not ("--ctx-size" or "-c" or "--parallel" or "-np" or "--model" or "-m" or "--mmproj" or "--image-max-tokens" or "--mtmd-batch-max-tokens")) continue;
                             string value = items[i].Contains('=') ? items[i][(items[i].IndexOf('=') + 1)..] : ++i < items.Length ? items[i] : throw new JsonException();
                             if (flag is "--model" or "-m") {file = FileName(value);modelPath = PathFingerprint(value);}
                             else if (flag == "--mmproj") {projector = FileName(value);projectorPath = PathFingerprint(value);}
+                            else if (flag is "--image-max-tokens" or "--mtmd-batch-max-tokens")
+                            {
+                                if (!int.TryParse(value, out int tokens) || tokens < -1) throw new JsonException();
+                                string name = flag == "--image-max-tokens" ? "imageMaxTokens" : "mtmdBatchMaxTokens";
+                                if (visual.Any(f => f.Name == name)) throw new JsonException();
+                                visual.Add(new(name, tokens > 0 ? ImageFactState.Known : ImageFactState.Unknown, tokens > 0 ? tokens : null, null,
+                                    flag == "--image-max-tokens" ? "tokens/image" : "tokens/batch", ImageFactSource.ServiceResponse,
+                                    "llama.cpp listed configuration; build unknown", "/v1/models status.args " + flag));
+                            }
                             else
                             {
                                 if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) || n <= 0) throw new JsonException();
@@ -132,11 +144,22 @@ public sealed partial class LlamaCppRouterProvider
                     _ => VlmModelLoadState.Unknown }, state,
                     architecture is { } a ? Modalities(a, "input_modalities") : null,
                     architecture is { } b ? Modalities(b, "output_modalities") : null,
-                    declared, context, parallel, file, projector, modelPath, projectorPath));
+                    declared, context, parallel, file, projector, modelPath, projectorPath, Visual(visual, architecture)));
             }
             return new(StructuredJson: JsonSerializer.Serialize(new VlmDiscoverySnapshot(Array.AsReadOnly(models.ToArray()))));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException) { return new(Error: VlmError.InvalidResponse); }
+    }
+    private static IReadOnlyList<VlmImageFact> Visual(List<VlmImageFact> facts, JsonElement? architecture)
+    {
+        if (architecture is {} a && Modalities(a, "input_modalities") is {} modes)
+            facts.Add(new("visionInput", ImageFactState.Known, null, modes.Contains("image") ? "service-declared image" : "service-declared no image",
+                "description", ImageFactSource.ServiceResponse, "llama.cpp service response; build unknown", "/v1/models architecture.input_modalities"));
+        foreach (var (name, unit) in new[] { ("imageMaxTokens", "tokens/image"), ("mtmdBatchMaxTokens", "tokens/batch"),
+            ("encoderWidth", "pixels"), ("encoderHeight", "pixels"), ("recommendedWidth", "pixels"), ("recommendedHeight", "pixels"), ("serverResize", "description") })
+            if (!facts.Any(f => f.Name == name)) facts.Add(new(name, ImageFactState.Unknown, null, null, unit, ImageFactSource.ServiceResponse,
+                "llama.cpp service response; build unknown", "not exposed by selected discovery fields"));
+        return Array.AsReadOnly(facts.ToArray());
     }
     private static VlmProviderResult ParseRuntime(byte[] bytes, string model)
     {
@@ -146,8 +169,17 @@ public sealed partial class LlamaCppRouterProvider
         long? slots = Integer(root, "total_slots");
         if (context > int.MaxValue || slots > int.MaxValue) throw new JsonException();
         string? path = Text(root, "model_path", 4096);
+        var visual = new List<VlmImageFact>();
+        string scope = Text(root, "build_info", 256) ?? "llama.cpp runtime; build unknown";
+        if (Object(root, "modalities") is {} modalities && modalities.TryGetProperty("vision", out var vision) && vision.ValueKind != JsonValueKind.Null)
+        {
+            if (vision.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw new JsonException();
+            visual.Add(new("visionInput", ImageFactState.Known, null, vision.GetBoolean() ? "service-declared image" : "service-declared no image",
+                "description", ImageFactSource.ServiceResponse, scope, "/props modalities.vision"));
+        }
+        var processing = Visual(visual, null).Select(f => f with { VersionScope = scope }).ToArray();
         return new(StructuredJson: JsonSerializer.Serialize(new VlmRuntimeInfo(model, Text(root, "build_info", 256),
-            (int?)context, (int?)slots, path is null ? null : FileName(path), path is null ? null : PathFingerprint(path))));
+            (int?)context, (int?)slots, path is null ? null : FileName(path), path is null ? null : PathFingerprint(path), Array.AsReadOnly(processing))));
     }
     private static string? Text(JsonElement obj, string key, int limit)
     {

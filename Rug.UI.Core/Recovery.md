@@ -8,6 +8,10 @@ tags: [recovery, lifecycle, cancellation]
 
 # Explicit anomaly recovery — 3.5-06B-01
 
+4A-04 supersedes4A-03's fixed1024/4MiB diagnostic image guard with a pinned
+[original-image policy](../docs/phase4/4A-04.md). Shared frame bounds,20s/5s VLM
+composition, default5s/5s and final independent verification remain unchanged.
+
 4A-03 adds optional `IRecoveryEvidenceExecutor`: the coordinator obtains a bounded
 private image with live grants/work ownership and gives Agent detached evidence.
 An explicit composition uses one 20s diagnostic budget + 5s independent validation;

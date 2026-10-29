@@ -2,7 +2,7 @@
 namespace Rug.UI.Core.Models;
 
 /// <summary>Private diagnostic capture, never a public action reference.</summary>
-public sealed record RecoveryDiagnosticEvidence(VlmImage Image, ObservationEnvelope Observation);
+public sealed record RecoveryDiagnosticEvidence(VlmImage Image, ObservationEnvelope Observation, VlmImagePolicy? ImagePolicy = null);
 
 /// <summary>One monotonic budget shared by capture, encoding and model admission.
 /// @shape Remaining: bounded duration; UTC is translated only for outbound service admission.

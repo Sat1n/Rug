@@ -11,7 +11,7 @@ public sealed record VlmRecoveryConfiguration(string ProviderId, string ModelId,
 public sealed record VlmRecoveryDiagnostic(Guid RecoveryId, long RecoveryGeneration, Guid InstanceId,
     long RunGeneration, Guid? IncidentId, Guid? TraceId, Guid? HostSessionId, Guid RequestId,
     Guid ObservationId, Guid FrameId, bool JsonObjectValid, bool AdviceValid, string? Decision,
-    string? Summary, VlmError Error);
+    string? Summary, VlmError Error, VlmImageRejection? ImageRejection = null, VlmImageTransfer? ImageTransfer = null);
 
 /// <summary>Read-only model advice. Never owns the shared service and never sees a runtime, window or input service.</summary>
 public sealed class VlmRecoveryExecutor : IRecoveryEvidenceExecutor
@@ -24,6 +24,7 @@ public sealed class VlmRecoveryExecutor : IRecoveryEvidenceExecutor
     { _service = service; _configuration = configuration; }
     public IReadOnlyList<VlmRecoveryDiagnostic> GetDiagnostics()
     { lock (_gate) return Array.AsReadOnly(_records.ToArray()); }
+    public VlmImagePolicy? GetImagePolicy(RecoveryRequest request) => _service.GetImagePolicy(_configuration.ProviderId, _configuration.ModelId);
     public Task<RecoveryResult> TryRecoverAsync(RecoveryRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new RecoveryResult(RecoveryStatus.NeedsHuman, request.RecoveryId, request.Scenario, RecoveryError.EvidenceUnavailable));
 
@@ -51,10 +52,11 @@ public sealed class VlmRecoveryExecutor : IRecoveryEvidenceExecutor
             JsonSerializer.Serialize(new { reason = request.Scenario, context = request.Context });
         var source = new VlmSource(request.InstanceId, request.RunGeneration, request.RecoveryId,
             request.TargetBindingId.Value, o.ObservationId, o.FrameId, o.Image.Width, o.Image.Height,
-            o.Geometry.ImageToClient, request.RecoveryGeneration, request.IncidentId, request.TraceId, request.HostSessionId);
+            o.Geometry.ImageToClient, request.RecoveryGeneration, request.IncidentId, request.TraceId, request.HostSessionId,
+            ObservationTime: o.Time);
         budget.Check(cancellationToken);
         var result = await _service.ExecuteAsync(new(c.ProviderId, c.ModelId, prompt, budget.ServiceDeadline,
-            evidence.Image, source, VlmOutputFormat.JsonObject), cancellationToken).ConfigureAwait(false);
+            evidence.Image, source, VlmOutputFormat.JsonObject, evidence.ImagePolicy), cancellationToken).ConfigureAwait(false);
         budget.Check(cancellationToken);
         bool json = false, valid = false; string? decision = null, summary = null;
         var response = result.Response;
@@ -70,9 +72,11 @@ public sealed class VlmRecoveryExecutor : IRecoveryEvidenceExecutor
             if (_records.Count == 128) _records.Dequeue();
             _records.Enqueue(new(request.RecoveryId, request.RecoveryGeneration, request.InstanceId, request.RunGeneration,
                 request.IncidentId, request.TraceId, request.HostSessionId, result.RequestId, o.ObservationId, o.FrameId,
-                json, valid, decision, summary, response.Error));
+                json, valid, decision, summary, response.Error, response.ImageRejection, result.ImageTransfer));
         }
-        var advice = new RecoveryModelAdvice(result.RequestId, json, valid, decision, summary, response.Error);
+        var advice = new RecoveryModelAdvice(result.RequestId, json, valid, decision, summary, response.Error, response.ImageRejection);
+        if (response.Error == VlmError.ImageBudgetExceeded)
+            return Human(RecoveryError.ImageBudgetExceeded) with { ModelAdvice = advice, ImageRejection = response.ImageRejection };
         if (response.Error != VlmError.None) return Human(RecoveryError.ModelUnavailable) with { ModelAdvice = advice };
         if (!valid) return Human(RecoveryError.InvalidAdvice) with { ModelAdvice = advice };
         return (decision == "verify" ? new RecoveryResult(RecoveryStatus.Resolved, request.RecoveryId, request.Scenario) : Human(RecoveryError.None))

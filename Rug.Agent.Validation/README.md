@@ -8,6 +8,11 @@ tags: [vlm, live, harness, opt-in]
 
 # Opt-in local router validation (4A-02)
 
+4A-04 adds the separate **offline** [ImagePolicyCli](ImagePolicyCli.cs#class:ImagePolicyCli):
+`--show-image-policy --image-config <path> --provider <id> --model <id>`.
+It loads bounded JSON and prints effective budgets/facts without constructing
+transport or loading a model. [Example and commands](../docs/phase4/4A-04.md).
+
 [Fixed matrix, results and limits](../docs/phase4/4A-02.md).
 [LiveValidation](Program.cs#class:LiveValidation) invokes the actual service and
 router transport. [Fixtures](Fixtures.cs#class:Fixtures) generates two seeded

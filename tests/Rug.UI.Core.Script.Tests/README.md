@@ -8,6 +8,11 @@ tags: [lua, tests, input]
 
 # Lua coroutine bridge tests
 
+4A-04 `--original-image-tests` runs actual Lua + coordinator + shared service +
+router adapter/Fake HTTP with original full-size capture fixtures, encoded/raw/
+body/provider budget rejections, reload barriers and native-work Stop ownership.
+The pure PNG fixture/decoder is linked from Agent.Tests. [Contract and results](../../docs/phase4/4A-04.md).
+
 4A-03 `--vlm-recovery-tests` connects actual Lua/RecoveryCoordinator to Rug.Agent's
 shared VLM service and detached executor with controlled Fake provider/capture.
 It covers strict advice, fresh independent verification, Stop/late-work/budget

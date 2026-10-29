@@ -10,7 +10,7 @@ namespace Rug.Agent;
 /// <summary>Host-only configuration. BaseUri is an origin, never supplied by model/plugin output.</summary>
 public sealed record LlamaCppRouterOptions(Uri BaseUri, IReadOnlyList<VlmModel> Models,
     string ProviderId = "llama.cpp", string? ApiKey = null, double Temperature = 0.2,
-    VlmLimits? Limits = null, bool? EnableThinking = null)
+    VlmLimits? Limits = null, bool? EnableThinking = null, VlmImagePolicyCatalog? ImagePolicies = null)
 {
     public override string ToString() => "LlamaCppRouterOptions (host configuration; credentials redacted)";
 }
@@ -26,6 +26,8 @@ public sealed partial class LlamaCppRouterProvider : IVlmProvider, IDisposable
     private readonly Uri _origin;
     private readonly bool? _enableThinking;
     private readonly VlmProbePermit? _probe;
+    private readonly VlmImagePolicyCatalog? _imagePolicies;
+    private readonly int _configuredImageCeiling;
     public string Id { get; }
     public IReadOnlyList<VlmModel> Models { get; }
     // Validation-only lifecycle observation; contains no request body or response content.
@@ -52,6 +54,8 @@ public sealed partial class LlamaCppRouterProvider : IVlmProvider, IDisposable
             m.Id.Any(char.IsControl) || m.Capabilities is null) || Models.Select(m => m.Id).Distinct().Count() != Models.Count)
             throw new ArgumentException("Invalid host model registry.");
         _limits = options.Limits ?? new();
+        _imagePolicies = options.ImagePolicies;
+        _configuredImageCeiling = options.ImagePolicies is null ? _limits.MaxImageBytes : options.Limits?.MaxImageBytes ?? VlmImage.AbsoluteMaxBytes;
         if (_limits.MaxResponseBytes is < 1 or > 4 * 1024 * 1024 || _limits.MaxTextBytes is < 1 or > 1024 * 1024 ||
             _limits.MaxImageBytes is < 1 or > VlmImage.AbsoluteMaxBytes || _limits.MaxOutputTokens is < 1 or > 8192)
             throw new ArgumentException("Invalid host transport limits.");
@@ -60,6 +64,13 @@ public sealed partial class LlamaCppRouterProvider : IVlmProvider, IDisposable
         _completion = new(options.BaseUri, "v1/chat/completions");
         _http = new(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
     }
+    public VlmImagePolicy GetImagePolicy(string modelId, VlmImagePolicy? pinned = null)
+    {
+        var p = pinned ?? _imagePolicies?.Select(Id, modelId) ?? VlmImagePolicy.Legacy(Id, modelId, _limits.MaxImageBytes);
+        if (_imagePolicies is not null ? !_imagePolicies.Owns(p, Id, modelId) : p.CatalogId != Guid.Empty || p.ProviderId != Id || p.ModelId != modelId)
+            throw new VlmImageBudgetException(new("policy-owner", ImageBudgetOrigin.Service, null, null, null, null, p.PolicyId, p.Revision));
+        return p.ConstrainEncodedBytes(_configuredImageCeiling);
+    }
 
     /// <summary>@shape request: host-owned bounded data; HTTP: one nonstreaming chat request, <=body cap.
     /// @source protocol: https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md</summary>
@@ -67,7 +78,7 @@ public sealed partial class LlamaCppRouterProvider : IVlmProvider, IDisposable
     {
         if (request.ProviderId != Id || request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(request.Text) ||
             Encoding.UTF8.GetByteCount(request.Text) > _limits.MaxTextBytes || request.MaxOutputTokens < 1 ||
-            request.MaxOutputTokens > _limits.MaxOutputTokens || request.Image?.ByteCount > _limits.MaxImageBytes ||
+            request.MaxOutputTokens > _limits.MaxOutputTokens ||
             !Enum.IsDefined(request.Format)) return new(Error: VlmError.InvalidRequest);
         var model = Models.SingleOrDefault(m => m.Id == request.ModelId);
         if (model is null) return new(Error: VlmError.UnknownModel);
@@ -78,10 +89,17 @@ public sealed partial class LlamaCppRouterProvider : IVlmProvider, IDisposable
             return new(Error: model.Capabilities.StructuredOutput == VlmCapabilityState.Unsupported ? VlmError.CapabilityUnsupported : VlmError.CapabilityUnknown);
         try
         {
+            var policy = request.Image is not null || request.ImagePolicy is not null || _imagePolicies is not null ? GetImagePolicy(request.ModelId, request.ImagePolicy) : null;
+            if (request.Image is {} image)
+            {
+                if (policy!.CheckEncoded(image) is {} rejection) return new(Error: VlmError.ImageBudgetExceeded, ImageRejection: rejection);
+                if (policy.Check("requestBodyBytes", 4L * ((image.ByteCount + 2L) / 3) + Encoding.UTF8.GetByteCount(request.Text), image.Width, image.Height) is {} bodyRejection)
+                    return new(Error: VlmError.ImageBudgetExceeded, ImageRejection: bodyRejection);
+            }
             using var message = new HttpRequestMessage(HttpMethod.Post, _completion);
             message.Headers.Add("X-Request-ID", request.RequestId.ToString("D"));
             if (!string.IsNullOrEmpty(_key)) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _key);
-            message.Content = new ByteArrayContent(BuildBody(request));
+            message.Content = new ByteArrayContent(BuildBody(request, policy));
             message.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             Task<HttpResponseMessage> sending = _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             try { HttpStarted?.Invoke(request.RequestId, sending); } catch { /* Observation cannot alter HTTP decisions. */ }
@@ -119,14 +137,15 @@ public sealed partial class LlamaCppRouterProvider : IVlmProvider, IDisposable
             return Parse(bytes.ToArray(), request.Format);
         }
         catch (OperationCanceledException) { throw; }
+        catch (VlmImageBudgetException e) { return new(Error: VlmError.ImageBudgetExceeded, ImageRejection: e.Rejection); }
         catch (HttpRequestException) { return new(Error: VlmError.ConnectionFailed, Retryable: true); }
         catch (IOException) { return new(Error: VlmError.ConnectionFailed, Retryable: true); }
         catch (JsonException) { return new(Error: VlmError.InvalidResponse); }
     }
 
-    private byte[] BuildBody(VlmRequest r)
+    private byte[] BuildBody(VlmRequest r, VlmImagePolicy? policy)
     {
-        using var output = new MemoryStream();
+        using var output = new ImageBodyStream(policy, r.Image);
         using (var json = new Utf8JsonWriter(output))
         {
             json.WriteStartObject(); json.WriteString("model", r.ModelId); json.WriteBoolean("stream", false);

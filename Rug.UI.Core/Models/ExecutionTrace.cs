@@ -20,7 +20,7 @@ public sealed record TraceObservation(Guid ObservationId, Guid FrameId, string? 
     TraceVerificationCandidate? Candidate = null);
 public sealed record TraceVerificationCandidate(string Stage, int Number, string Event, string Reason);
 public sealed record TraceRecovery(Guid RecoveryId, long Generation, Guid? IncidentId, Guid? VlmRequestId,
-    string Phase, string? ModelDecision = null);
+    string Phase, string? ModelDecision = null, VlmImageRejection? ImageRejection = null, VlmImageTransfer? ImageTransfer = null);
 // Bounded detached facts at a rejected check. Raw native fields are diagnostics, not execution authority.
 public sealed record TraceFrameTimeRejection(string FrameRole, long? SystemRelative100ns, long? NativeSampleQpc,
     long? NativeFrequency, uint? NativeFlags, string? NativeDomain, long CurrentQpc, long CurrentFrequency, string CurrentDomain,

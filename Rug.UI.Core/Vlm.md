@@ -8,6 +8,12 @@ tags: [vlm, contracts, bounded, phase4]
 
 # 4A-01 — Host VLM contract
 
+Current image extension: [4A-04 original policy](../docs/phase4/4A-04.md) pins a
+versioned resource/provider budget through service, recovery and transport;
+legacy no-catalog limits remain. `ImageBudgetExceeded` carries bounded typed
+rejection facts; transfer/source metadata includes unchanged dimensions,
+strategy fingerprint and actual known observation time. Capability gates remain.
+
 Interfaces live in [IVlmProvider](Abstractions/IVlmProvider.cs#class:IVlmProvider);
 shared immutable shapes in [Vlm models](Models/Vlm.cs#class:VlmRequest).
 [Rug.Agent](../Rug.Agent/README.md) implements them. Core does not reference Agent.
