@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "parent": "98abdce",
+  "mode": "Offline x64, Fake input and clock. Real capture/desktop/model NOT RUN.",
+  "earlierFailure": {
+    "configuration": "Debug",
+    "exitCode": -532462766,
+    "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --semantic-action-tests",
+    "summary": "Before repair, the movement-commit case reported an input side effect although the source had expired in the commit fence. The matrix stopped at this first failure.",
+    "log": "artifacts/4a06b-commit-age-before-785c755269d44e2fa0e408627318a776/test.log",
+    "sha256": "F4D084F6AA89E83AEEBF43EBC9B37E68CEE46C7AB4D190B177A3F01568289B73"
+  },
+  "records": [
+    {
+      "configuration": "Debug",
+      "semanticActionCases": 40,
+      "outcomes": [
+        "Commit wait stale-at-move-commit: Stale, move/down/up=0/0/0, AFTER=0, OutcomeUncertain=False",
+        "Commit wait stale-at-down-commit: Stale, move/down/up=1/0/0, AFTER=0, OutcomeUncertain=True"
+      ],
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "commands": [
+        {
+          "configuration": "Debug",
+          "check": "build-script",
+          "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Debug-build-script.log",
+          "sha256": "8957AC1AF43DD99FEEA4ACCEA95A42EADC54CDE11D245BBE0BFE919E2F2EDC39"
+        },
+        {
+          "configuration": "Debug",
+          "check": "semantic-action-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --semantic-action-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Debug-semantic-action-tests.log",
+          "sha256": "0014AA0DFF5BDA7B44EB7EC8763394BDD6AC8B85968ACFC17C38BB6504DD19D1"
+        },
+        {
+          "configuration": "Debug",
+          "check": "semantic-preview-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --semantic-preview-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Debug-semantic-preview-tests.log",
+          "sha256": "93E29769B0C898B5AEA4BCE2BBE138741A000EBA95416B8ED0AC67E0228393CF"
+        },
+        {
+          "configuration": "Debug",
+          "check": "observed-click-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --observed-click-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Debug-observed-click-tests.log",
+          "sha256": "0BDC78D810950D5E03D339B17F5140A01EE9029DAE7E78BF7BEE86102DD23AA4"
+        },
+        {
+          "configuration": "Debug",
+          "check": "private-candidate-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --private-candidate-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Debug-private-candidate-tests.log",
+          "sha256": "64E2EF7D5454F93D2FF2196F2AB92D614D2E9CCED9063226067171B12AA7505E"
+        },
+        {
+          "configuration": "Debug",
+          "check": "lifecycle-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Debug-lifecycle-tests.log",
+          "sha256": "DAC3F0B2C3C45ACEEDFBFF005996AC10A09A671F88309099F902EF64781706C6"
+        },
+        {
+          "configuration": "Debug",
+          "check": "execution-trace-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --execution-trace-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Debug-execution-trace-tests.log",
+          "sha256": "A9B0FC706E62A596AA2D0CBCF76FA620C94C80DF7A74A051DDCF02308B128ADF"
+        }
+      ]
+    },
+    {
+      "configuration": "Release",
+      "semanticActionCases": 40,
+      "outcomes": [
+        "Commit wait stale-at-move-commit: Stale, move/down/up=0/0/0, AFTER=0, OutcomeUncertain=False",
+        "Commit wait stale-at-down-commit: Stale, move/down/up=1/0/0, AFTER=0, OutcomeUncertain=True"
+      ],
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "commands": [
+        {
+          "configuration": "Release",
+          "check": "build-script",
+          "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Release-build-script.log",
+          "sha256": "937AAAB5F61462B5186C77DDAFCA0E4513558214D755ED1FE6382BFF2E094C90"
+        },
+        {
+          "configuration": "Release",
+          "check": "semantic-action-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --semantic-action-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Release-semantic-action-tests.log",
+          "sha256": "0014AA0DFF5BDA7B44EB7EC8763394BDD6AC8B85968ACFC17C38BB6504DD19D1"
+        },
+        {
+          "configuration": "Release",
+          "check": "semantic-preview-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --semantic-preview-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Release-semantic-preview-tests.log",
+          "sha256": "93E29769B0C898B5AEA4BCE2BBE138741A000EBA95416B8ED0AC67E0228393CF"
+        },
+        {
+          "configuration": "Release",
+          "check": "observed-click-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --observed-click-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Release-observed-click-tests.log",
+          "sha256": "0BDC78D810950D5E03D339B17F5140A01EE9029DAE7E78BF7BEE86102DD23AA4"
+        },
+        {
+          "configuration": "Release",
+          "check": "private-candidate-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --private-candidate-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Release-private-candidate-tests.log",
+          "sha256": "64E2EF7D5454F93D2FF2196F2AB92D614D2E9CCED9063226067171B12AA7505E"
+        },
+        {
+          "configuration": "Release",
+          "check": "lifecycle-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Release-lifecycle-tests.log",
+          "sha256": "DAC3F0B2C3C45ACEEDFBFF005996AC10A09A671F88309099F902EF64781706C6"
+        },
+        {
+          "configuration": "Release",
+          "check": "execution-trace-tests",
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --execution-trace-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06b-commit-age-after-6e81efea36354258b0b50b819f7803f6/Release-execution-trace-tests.log",
+          "sha256": "A9B0FC706E62A596AA2D0CBCF76FA620C94C80DF7A74A051DDCF02308B128ADF"
+        }
+      ]
+    }
+  ]
+}

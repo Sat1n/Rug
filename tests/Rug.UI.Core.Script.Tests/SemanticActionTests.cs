@@ -20,6 +20,26 @@ internal static partial class RecoveryTests
         }
     }
 
+    private sealed class SemanticCommitBarrier(RecoveryValidatorRegistry inner, int blockedCommit,
+        TaskCompletionSource entered, TaskCompletionSource release) : IRecoveryValidatorRegistry
+    {
+        private int _commits;
+        public IRecoveryValidator? Find(PluginInstallation installation, string scenario) => inner.Find(installation, scenario);
+        public RecoveryValidatorBinding? FindBinding(PluginInstallation installation, string scenario) => inner.FindBinding(installation, scenario);
+        public bool TryCommitCurrent(PluginInstallation installation, string scenario, RecoveryValidatorBinding expected, Func<bool> commit) =>
+            inner.TryCommitCurrent(installation, scenario, expected, () =>
+            {
+                // Commit 1 publishes the source, 2 admits movement, and 3 admits MouseDown.
+                // The real registration lock is held here, after the transaction's outer checks.
+                if (Interlocked.Increment(ref _commits) == blockedCommit)
+                {
+                    entered.TrySetResult();
+                    if (!release.Task.Wait(TimeSpan.FromSeconds(8))) throw new TimeoutException("Test commit gate was not released.");
+                }
+                return commit();
+            });
+    }
+
     public static async Task RunSemanticActionAsync()
     {
         foreach (var scene in new[]
@@ -29,7 +49,8 @@ internal static partial class RecoveryTests
             "no-input", "no-agent", "no-capture", "no-match-permission", "no-validator",
             "validation-rejected", "no-new-evidence", "stale-evidence", "validation-timeout", "validator-replaced",
             "capture-stop", "match-revoke", "capture-window", "queued-stop", "move-takeover",
-            "down-stop", "release-failure", "budget", "action-timeout", "commit-revoke", "commit-shutdown"
+            "down-stop", "release-failure", "budget", "action-timeout", "commit-revoke", "commit-shutdown",
+            "stale-at-move-commit", "stale-at-down-commit"
         })
             await SemanticActionCaseAsync(scene);
         Check(ObservationFramePool.Shared.Usage is { Frames: 0, Operations: 0, Sessions: 0, ReservedBytes: 0, ResidentBytes: 0 }
@@ -46,6 +67,7 @@ internal static partial class RecoveryTests
         var modelRelease = Signal();
         var boundary = Signal();
         var release = Signal();
+        int staleCommit = scene switch { "stale-at-move-commit" => 2, "stale-at-down-commit" => 3, _ => 0 };
         var provider = new DiagnosticProvider();
         if (scene == "busy")
             provider.Handler = async (_, _) => { modelEntered.TrySetResult(); await modelRelease.Task; return new(Text: HumanSelection); };
@@ -103,6 +125,7 @@ internal static partial class RecoveryTests
             visionMatch: scene != "no-match-permission", captureAllowed: scene != "no-capture",
             options: new(TimeSpan.FromSeconds(scene == "action-timeout" ? 2 : 6), TimeSpan.FromMilliseconds(600)),
             clock: attemptClock,
+            wrapRegistry: staleCommit == 0 ? null : registry => new SemanticCommitBarrier(registry, staleCommit, boundary, release),
             configureCapture: capture => capture.AsyncFactory = async (call, _) =>
             {
                 if (call == 3 && scene is "capture-stop" or "capture-window") { boundary.TrySetResult(); await release.Task; }
@@ -170,12 +193,20 @@ internal static partial class RecoveryTests
             {
                 bool success = scene is "success" or "moved";
                 bool validationBlocked = scene is "validation-rejected" or "no-new-evidence" or "stale-evidence" or "validation-timeout" or "validator-replaced";
-                bool inputStarted = scene is "move-takeover" or "down-stop" or "release-failure" or "changed-roi";
+                bool inputStarted = scene is "move-takeover" or "down-stop" or "release-failure" or "changed-roi" or "stale-at-down-commit";
                 bool interruptions = scene is "capture-stop" or "match-revoke" or "capture-window" or "queued-stop" or
                     "move-takeover" or "down-stop" or "commit-shutdown" or "commit-revoke" or "release-failure";
                 int expectedClicks = success || validationBlocked ||
                     scene is "down-stop" or "action-timeout" or "release-failure" or "commit-shutdown" or "commit-revoke" ? 1 : 0;
                 Task? stop = null;
+                if (staleCommit != 0)
+                {
+                    await Bound(boundary.Task);
+                    Check(device.MoveCalls == (inputStarted ? 1 : 0) && device.MouseDownCalls == 0 && device.MouseUpCalls == 0,
+                        "Barrier intercepted the wrong input commit");
+                    Interlocked.Add(ref clock.Now, 2 * TimeSpan.TicksPerSecond);
+                    release.TrySetResult();
+                }
                 if (scene == "budget")
                 {
                     await Bound(boundary.Task);
@@ -264,11 +295,15 @@ internal static partial class RecoveryTests
                     "changed-roi" => "SceneChanged", "stale-relocation" => "NoFreshFrameTime",
                     "invalid-extent" => "InvalidTemplateExtent", "replaced" => "RegistrationSuperseded",
                     "template" => "TemplateChanged", "no-input" => "InputNotAuthorized", "no-validator" => "NoCommitCapableValidator",
+                    "stale-at-move-commit" or "stale-at-down-commit" => "Stale",
                     _ => null
                 };
                 if (rejection is not null)
                     Check(records.Any(r => r is { Stage: SemanticExecutionStage.Rejected } && r.Reason == rejection),
                         $"Wrong action rejection for {scene}: " + string.Join(", ", records.Select(r => r.Stage + "/" + r.Reason)));
+                if (staleCommit != 0)
+                    Check(records.Single(r => r.Stage == SemanticExecutionStage.Rejected).OutcomeUncertain == inputStarted,
+                        "Stale commit lost input-side-effect history");
                 Check(device.MouseDownCalls == expectedClicks && device.MouseUpCalls == expectedClicks &&
                     (expectedClicks == 0 || device.Button == MouseButton.Left) &&
                     device.TargetModes.All(background => background) && device.MoveCalls == (expectedClicks > 0 || inputStarted ? 1 : 0),
@@ -319,6 +354,9 @@ internal static partial class RecoveryTests
                 await f.Scheduler.StopTaskAsync(run.InstanceId);
                 Check(await service.DrainAsync(TimeSpan.FromSeconds(4)) && f.Captures[0].Disposed && f.Logger.Stops == 1,
                     "Cleanup or shared service drain failed for " + scene);
+                if (staleCommit != 0)
+                    Console.WriteLine($"Commit wait {scene}: Stale, move/down/up={device.MoveCalls}/{device.MouseDownCalls}/{device.MouseUpCalls}, " +
+                        $"AFTER={f.Read(run, "after")}, OutcomeUncertain={inputStarted}");
                 Console.WriteLine("4A-06B PASS " + scene);
 
                 Task InvalidateWindow() { f.Windows.Valid = false; return run.Completion; }

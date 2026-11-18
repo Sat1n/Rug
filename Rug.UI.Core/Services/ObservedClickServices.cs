@@ -8,6 +8,7 @@ public sealed record QpcReading(long Ticks, long Frequency, string Domain = "Win
 /// <summary>Trusted host seam for deterministic clock/window tests. Production uses native checks.</summary>
 public interface IObservedInputEnvironment
 {
+    /// <summary>Bounded clock read. Implementations must not wait, query geometry or reenter host locks.</summary>
     QpcReading ReadQpc();
     void ValidateGeometry(RunIdentity run, CapturedFrame frame);
 }
@@ -105,14 +106,17 @@ internal sealed class ObservedClickTransaction : IDisposable
     {
         token.ThrowIfCancellationRequested(); ObservationCallBoundary.Current.Value?.Check(); _validateRun(); _demandCapture();
     }
-    private NativeFrameTime CheckTime(CapturedFrame frame)
+    private void CheckTime(CapturedFrame frame)
     {
-        var t=frame.CaptureFacts?.NativeTime;var now=_environment.ReadQpc();
-        if(t is null || now.Domain!="Windows boot QPC" || t.ClockDomain!=now.Domain || now.Frequency<=0 ||
-            t.QpcFrequency!=now.Frequency || t.AgeAt(now.Ticks,now.Frequency,now.Domain) is not { } age)
-            throw TimeRejected(frame,t,now,ObservedClickReason.TimeUnavailable);
-        if(age.TotalMilliseconds>(_request.MaxAgeMs??_policy.MaxAgeMs)) throw TimeRejected(frame,t,now,ObservedClickReason.Stale);
-        return t;
+        var time = frame.CaptureFacts?.NativeTime;
+        var now = _environment.ReadQpc();
+        if (SourceTimeRejection(time, now) is { } reason) throw TimeRejected(frame, time, now, reason);
+    }
+    private ObservedClickReason? SourceTimeRejection(NativeFrameTime? time, QpcReading now)
+    {
+        if (now.Domain != "Windows boot QPC" || time?.AgeAt(now.Ticks, now.Frequency, now.Domain) is not { } age)
+            return ObservedClickReason.TimeUnavailable;
+        return age.TotalMilliseconds > (_request.MaxAgeMs ?? _policy.MaxAgeMs) ? ObservedClickReason.Stale : null;
     }
     private ObservedClickException TimeRejected(CapturedFrame frame, NativeFrameTime? time, QpcReading now, ObservedClickReason reason,
         TraceVerificationCandidate? candidate = null)
@@ -147,10 +151,29 @@ internal sealed class ObservedClickTransaction : IDisposable
     internal void StartSideEffect(CancellationToken token, Action validateInput)
     {
         // Shared final boundary for foreground activation, movement and button-down.
-        // No IO/callback inside the pool decision; necessary releases do not use it.
-        Validate(token,validateInput);
-        if (_commitSideEffect is null) _source.Consume();
-        else _commitSideEffect(_source.Consume);
+        // Geometry runs outside the commit locks. Sample time again after all
+        // lock waits, before consuming the source. Releases bypass this boundary.
+        Validate(token, validateInput);
+        var frame = _source.Frame;
+        var time = frame.CaptureFacts?.NativeTime;
+        QpcReading? rejectedAt = null;
+        void Consume() => _source.Consume(() =>
+        {
+            var now = _environment.ReadQpc();
+            if (SourceTimeRejection(time, now) is not { } reason) return;
+            rejectedAt = now;
+            throw new ObservedClickException(reason);
+        });
+        try
+        {
+            if (_commitSideEffect is null) Consume();
+            else _commitSideEffect(Consume);
+        }
+        catch (ObservedClickException error) when (rejectedAt is not null)
+        {
+            // The trace sink runs after the pool and host commit locks unwind.
+            throw TimeRejected(frame, time, rejectedAt, error.Reason);
+        }
         InputExecutionBoundary.MarkStarted();
     }
     private enum CandidateTime { Valid, Missing, NativeInvalid, Future, NotNewerThanDiscarded, NotFresh }
