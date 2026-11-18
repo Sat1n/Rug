@@ -138,7 +138,10 @@ internal static class LiveValidation
             { await Report("BLOCKED: service build/runtime/model identifiers not confirmed for fixed environment");return 1; }
             configFingerprint=Hash(JsonSerializer.Serialize(new{origin,model,thinking,tokens,seconds,environment,identities,runtime.Info,
                 selected.ListedContextSize,selected.ListedParallelism,selected.ModelFileName,selected.ProjectorFileName,
-                selected.ModelPathFingerprint,selected.ProjectorPathFingerprint}));
+                selected.ModelPathFingerprint,selected.ProjectorPathFingerprint,selected.VisualProcessing}));
+            bool ConfigurationMatches(VlmRuntimeResult sampledRuntime, VlmDiscoveryResult sampledDiscovery) =>
+                MatchesRouterConfiguration(runtime, selected, sampledRuntime, sampledDiscovery) &&
+                identities.SequenceEqual(new[]{Identify(modelFile),Identify(projectorFile)});
             await RunCase(text,options,null,false,false,root);text.ContentCorrect=text.FinalText?.Trim()=="42";Decide(text,model,text.ContentCorrect==true);
             for(int i=0;i<2;i++)
             { await RunCase(imageProbes[i],options,fixtures[i],true,false,root);imageProbes[i].ContentCorrect=ImageCorrect(imageProbes[i].FinalText,fixtures[i]);Decide(imageProbes[i],model,imageProbes[i].ContentCorrect==true);await Report("image probe completed"); }
@@ -147,12 +150,7 @@ internal static class LiveValidation
             await RunCase(jsonProbe,options,null,true,true,root);CheckJson(jsonProbe,null);Decide(jsonProbe,model,jsonProbe.JsonValid==true&&jsonProbe.ContentCorrect==true);jsonVerified=jsonProbe.Passed;
             if(jsonVerified)jsonProbedUtc=DateTimeOffset.UtcNow;
             runtimeBeforeFormal=await discovery.ReadRuntimeAsync(model);discoveryBeforeFormal=await discovery.DiscoverAsync();
-            var bound=discoveryBeforeFormal.Snapshot?.Models.SingleOrDefault(m=>m.Id==model);
-            if(runtimeBeforeFormal.Error!=VlmError.None || runtimeBeforeFormal.Info!=runtime.Info || bound is null ||
-                bound.ListedContextSize!=selected.ListedContextSize || bound.ListedParallelism!=selected.ListedParallelism ||
-                bound.ModelFileName!=selected.ModelFileName || bound.ProjectorFileName!=selected.ProjectorFileName ||
-                bound.ModelPathFingerprint!=selected.ModelPathFingerprint || bound.ProjectorPathFingerprint!=selected.ProjectorPathFingerprint ||
-                !identities.SequenceEqual(new[]{Identify(modelFile),Identify(projectorFile)}))
+            if(!ConfigurationMatches(runtimeBeforeFormal,discoveryBeforeFormal))
             {imagesVerified=false;jsonVerified=false;await Report("BLOCKED: configuration changed before formal capability registration");return 1;}
             var capabilities=new VlmCapabilities(imagesVerified?VlmCapabilityState.Verified:VlmCapabilityState.Unknown,
                 jsonVerified?VlmCapabilityState.Verified:VlmCapabilityState.Unknown,VlmCapabilityState.Unknown);
@@ -167,13 +165,7 @@ internal static class LiveValidation
             await RunCase(next,formal,null,false,false,root);next.ContentCorrect=next.FinalText?.Trim()=="24";
             Decide(next,model,next.ContentCorrect==true&&next.RequestId!=cancel.RequestId);
             afterRuntime=await discovery.ReadRuntimeAsync(model);after=await discovery.DiscoverAsync();
-            var current=after.Snapshot?.Models.SingleOrDefault(m=>m.Id==model);
-            configStable=runtime.Error==VlmError.None&&afterRuntime.Error==VlmError.None&&runtime.Info==afterRuntime.Info&&
-                !string.IsNullOrWhiteSpace(runtime.Info?.BuildInfo)&&current is not null&&
-                selected.ListedContextSize==current.ListedContextSize&&selected.ListedParallelism==current.ListedParallelism&&
-                selected.ModelFileName==current.ModelFileName&&selected.ProjectorFileName==current.ProjectorFileName&&
-                selected.ModelPathFingerprint==current.ModelPathFingerprint&&selected.ProjectorPathFingerprint==current.ProjectorPathFingerprint&&
-                identities.SequenceEqual(new[]{Identify(modelFile),Identify(projectorFile)});
+            configStable=ConfigurationMatches(afterRuntime,after);
             await discovery.CloseAsync(); bool discoveryDrained=await discovery.DrainAsync(TimeSpan.FromSeconds(5));
             bool passed=gatePassed&&configStable&&discoveryDrained&&cases.All(c=>c.Passed)&&Undrained.Count==0;
             await Report(passed?"PASS":"FAIL / NOT RUN items retained");
@@ -238,6 +230,24 @@ internal static class LiveValidation
     {
         (bool valid,bool content)=FixtureJudge.JsonObject(c.FinalText,image?.Color,image?.Shape);
         c.JsonValid=valid;c.ContentCorrect=content;
+    }
+    internal static bool MatchesRouterConfiguration(VlmRuntimeResult baseline, VlmDiscoveredModel selected,
+        VlmRuntimeResult sample, VlmDiscoveryResult discovery)
+    {
+        if (baseline.Error != VlmError.None || sample.Error != VlmError.None || discovery.Error != VlmError.None ||
+            baseline.Info is not { } expected || string.IsNullOrWhiteSpace(expected.BuildInfo) ||
+            expected.ModelId != selected.Id || !expected.HasSameConfiguration(sample.Info))
+            return false;
+
+        var current = discovery.Snapshot?.Models.SingleOrDefault(m => m.Id == selected.Id);
+        return current is not null &&
+            selected.ListedContextSize == current.ListedContextSize &&
+            selected.ListedParallelism == current.ListedParallelism &&
+            selected.ModelFileName == current.ModelFileName &&
+            selected.ProjectorFileName == current.ProjectorFileName &&
+            selected.ModelPathFingerprint == current.ModelPathFingerprint &&
+            selected.ProjectorPathFingerprint == current.ProjectorPathFingerprint &&
+            VlmRuntimeInfo.SameVisualFacts(selected.VisualProcessing, current.VisualProcessing);
     }
     private static FileIdentity Identify(string path)
     {

@@ -14,5 +14,25 @@ public sealed record VlmDiscoveryResult(Guid RequestId, VlmError Error, VlmDisco
 /// <summary>Runtime response facts, separate from GGUF context length and listed launch arguments.</summary>
 public sealed record VlmRuntimeInfo(string ModelId, string? BuildInfo, int? RuntimeContextSize,
     int? RuntimeSlots, string? ModelFileName, string? ModelPathFingerprint = null,
-    IReadOnlyList<VlmImageFact>? VisualProcessing = null);
+    IReadOnlyList<VlmImageFact>? VisualProcessing = null)
+{
+    /// <summary>Compares independently read snapshots. Fact order is incidental, but missing facts differ from an empty list.</summary>
+    public bool HasSameConfiguration(VlmRuntimeInfo? other) =>
+        other is not null &&
+        ModelId == other.ModelId &&
+        BuildInfo == other.BuildInfo &&
+        RuntimeContextSize == other.RuntimeContextSize &&
+        RuntimeSlots == other.RuntimeSlots &&
+        ModelFileName == other.ModelFileName &&
+        ModelPathFingerprint == other.ModelPathFingerprint &&
+        SameVisualFacts(VisualProcessing, other.VisualProcessing);
+
+    public static bool SameVisualFacts(IReadOnlyList<VlmImageFact>? expected, IReadOnlyList<VlmImageFact>? actual)
+    {
+        if (expected is null || actual is null) return expected is null && actual is null;
+        return expected.Count == actual.Count &&
+            expected.OrderBy(f => f.Name, StringComparer.Ordinal)
+                .SequenceEqual(actual.OrderBy(f => f.Name, StringComparer.Ordinal));
+    }
+}
 public sealed record VlmRuntimeResult(Guid RequestId, VlmError Error, VlmRuntimeInfo? Info);

@@ -165,6 +165,9 @@ Real Lua Stop-classification barriers cover synchronous and awaited admission
 refusals and pause-deferred waits without token propagation. Lua/permission errors,
 unrelated service cancellation and KeyUp cleanup failure retain Faulted semantics;
 host Stop refusals cleanly stop without another action.
+The deferred case checks the uncancelled token before publishing Stopping.
+After publication the woken driver may cancel during cleanup, so the test
+checks the final state, input counts and cleanup after completion.
 The anomaly admission barrier blocks Stop notification before token propagation
 and then lets actual Lua reach resolve_anomaly: zero frame calls, one on_stop and
 normal Stopped. Permission denial remains Faulted with no capture; a real

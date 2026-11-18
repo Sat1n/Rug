@@ -136,6 +136,9 @@ returns bounded immutable [discovery/runtime shapes](Models/VlmDiscovery.cs#clas
 Model visibility and declared modalities are not Verified. Declared context,
 listed launch parameters and actual runtime properties are independent nullable
 facts; filenames and opaque path fingerprints are summaries, never trusted paths.
+For repeated runtime reads, `VlmRuntimeInfo.HasSameConfiguration` compares
+model/build/context/slots/file identity and the contents of visual facts. Fact
+order is incidental, and an absent list remains distinct from an empty list.
 Same basenames in changed directories do not preserve configuration identity.
 New snapshots do not mutate
 existing inference registries. Discovery closes/drains under the same logical vs

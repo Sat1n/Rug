@@ -10,6 +10,7 @@ static class DiscoveryTests
     private const string List = """{"data":[{"id":"Qwen3.8-27B-UD-Q4_K_XL","status":{"value":"unloaded","args":["do-not-run","--ctx-size","8192","--parallel=1","--model","E:/private/a.gguf","--mmproj","E:/private/b.gguf"],"preset":"never execute this"},"meta":{"n_ctx_train":262144},"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}}]}""";
     public static async Task RunAsync()
     {
+        await RuntimeConfigurationAsync();
         int checks = 0, calls = 0;
         void Check(bool value, string why) { checks++; if (!value) throw new Exception(why); }
         var limits = new VlmLimits(MaxOutputTokens: 64);
@@ -120,6 +121,57 @@ static class DiscoveryTests
             Check(Rug.Agent.Validation.FixtureJudge.JsonObject(body)==(valid,content), "JSON object validity is separate from semantic correctness");
         Check(Rug.Agent.Validation.FixtureJudge.JsonObject("{\"color\":\"blue\",\"shape\":\"square\"}","blue","square")== (true,true), "image+JSON semantic checker");
         Console.WriteLine($"PASS 4A-02 offline discovery/probe: {checks} assertions; ordinary gates/lifecycle unchanged");
+    }
+
+    private static async Task RuntimeConfigurationAsync()
+    {
+        const string props = """
+            {"build_info":"build-test","default_generation_settings":{"n_ctx":8192},"total_slots":1,
+             "model_path":"E:/private/a.gguf","modalities":{"vision":true}}
+            """;
+        string runtimeBody = props;
+        string listedBody = List.Replace("\"--ctx-size\"", "\"--image-max-tokens=512\",\"--ctx-size\"");
+        using var router = new LlamaCppRouterProvider(new(new("http://localhost:9090/"), [new(Id, new())]),
+            new Handler((message, _) => Task.FromResult(Http(message.RequestUri!.AbsolutePath == "/props" ? runtimeBody : listedBody))));
+        await using var discovery = new LlamaCppModelDiscovery(router);
+        var baseline = await discovery.ReadRuntimeAsync(Id);
+        var selected = (await discovery.DiscoverAsync()).Snapshot!.Models.Single();
+        async Task CheckSample(bool expected, string scenario)
+        {
+            var sample = await discovery.ReadRuntimeAsync(Id);
+            var listing = await discovery.DiscoverAsync();
+            if (LiveValidation.MatchesRouterConfiguration(baseline, selected, sample, listing) != expected)
+                throw new Exception("Unexpected runtime configuration verdict: " + scenario);
+        }
+
+        var second = await discovery.ReadRuntimeAsync(Id);
+        if (baseline.Info?.VisualProcessing is null || second.Info?.VisualProcessing is null ||
+            ReferenceEquals(baseline.Info.VisualProcessing, second.Info.VisualProcessing))
+            throw new Exception("Expected separately parsed runtime facts.");
+        await CheckSample(true, "identical response, independently parsed");
+        listedBody = listedBody.Replace("unloaded", "loaded");
+        await CheckSample(true, "load state is not configuration");
+        foreach (var (before, after) in new[]
+        {
+            ("build-test", "build-other"), ("8192", "4096"), ("\"total_slots\":1", "\"total_slots\":2"),
+            ("E:/private/a.gguf", "E:/different/a.gguf"), ("a.gguf", "b.gguf"), ("\"vision\":true", "\"vision\":false")
+        })
+        {
+            runtimeBody = props.Replace(before, after);
+            await CheckSample(false, before);
+        }
+        runtimeBody = props;
+        string originalListing = listedBody;
+        foreach (var (before, after) in new[]
+        {
+            ("image-max-tokens=512", "image-max-tokens=1024"), ("E:/private/b.gguf", "E:/different/b.gguf"),
+            ("8192", "4096"), ("--parallel=1", "--parallel=2"), (Id, "other-model")
+        })
+        {
+            listedBody = originalListing.Replace(before, after);
+            await CheckSample(false, before);
+        }
+        Console.WriteLine("Runtime configuration PASS: repeated parsing, stable load transition and changed identity/visual settings (Fake HTTP)");
     }
     private static HttpResponseMessage Http(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body) };
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler

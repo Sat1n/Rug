@@ -19,6 +19,11 @@ router transport. [Fixtures](Fixtures.cs#class:Fixtures) generates two seeded
 512×512 PNGs; [FixtureJudge](Fixtures.cs#class:FixtureJudge) separates valid JSON
 objects from semantic/type correctness. `--help` is offline; `--live` is required.
 
+Pre-registration and final checks share the same configuration comparison. Runtime
+identity and visual facts compare by content across separate reads. The selected
+model, listed launch settings, model/projector path fingerprints and local file
+identities are checked at both boundaries. A load-state transition is expected.
+
 ```powershell
 dotnet restore Rug.Agent.Validation/Rug.Agent.Validation.csproj -p:Platform=x64 -p:NuGetAudit=false
 dotnet build Rug.Agent.Validation/Rug.Agent.Validation.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror
