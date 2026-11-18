@@ -75,7 +75,7 @@ internal static class LiveVlmRecoverySample
             return accepted;
         }
     }
-    private sealed record Preflight(VlmRuntimeResult Runtime, VlmDiscoveryResult After,
+    internal sealed record Preflight(VlmRuntimeResult Runtime, VlmDiscoveryResult After,
         LiveValidation.FileIdentity[] Identities, string ConfigFingerprint);
 
     public static async Task<int> RunAsync(string[] args)
@@ -130,9 +130,9 @@ internal static class LiveVlmRecoverySample
         }
     }
 
-    private static readonly string ModelFile = Path.Combine(@"E:\LLM\GGUF", Model, Model + ".gguf");
-    private static readonly string ProjectorFile = Path.Combine(@"E:\LLM\GGUF", Model, "mmproj-BF16.gguf");
-    private static async Task<Preflight> ReadPreflightAsync(string path, Uri origin, string model)
+    internal static readonly string ModelFile = Path.Combine(@"E:\LLM\GGUF", Model, Model + ".gguf");
+    internal static readonly string ProjectorFile = Path.Combine(@"E:\LLM\GGUF", Model, "mmproj-BF16.gguf");
+    internal static async Task<Preflight> ReadPreflightAsync(string path, Uri origin, string model)
     {
         using var stream = File.OpenRead(path);
         Check(stream.Length is > 0 and <= 1024 * 1024, "Capability report size invalid");
@@ -152,8 +152,11 @@ internal static class LiveVlmRecoverySample
             root.GetProperty("identities").Deserialize<LiveValidation.FileIdentity[]>(Json)!,
             root.GetProperty("configFingerprint").GetString()!);
     }
-    private static async Task CheckConfigurationAsync(Preflight preflight, LlamaCppRouterOptions options, string model)
+    internal static async Task CheckConfigurationAsync(Preflight preflight, LlamaCppRouterOptions options, string model,
+        string? modelFile = null, string? projectorFile = null)
     {
+        modelFile ??= ModelFile;
+        projectorFile ??= ProjectorFile;
         var router = new LlamaCppRouterProvider(options);
         await using var discovery = new LlamaCppModelDiscovery(router);
         try
@@ -162,9 +165,9 @@ internal static class LiveVlmRecoverySample
             var runtime = await discovery.ReadRuntimeAsync(model);
             var baseline = preflight.After.Snapshot!.Models.Single(m => m.Id == model);
             Check(LiveValidation.MatchesRouterConfiguration(preflight.Runtime, baseline, runtime, listed) &&
-                baseline.ModelPathFingerprint == LlamaCppRouterProvider.PathFingerprint(ModelFile) &&
-                baseline.ProjectorPathFingerprint == LlamaCppRouterProvider.PathFingerprint(ProjectorFile) &&
-                preflight.Identities.SequenceEqual(new[] { LiveValidation.Identify(ModelFile), LiveValidation.Identify(ProjectorFile) }),
+                baseline.ModelPathFingerprint == LlamaCppRouterProvider.PathFingerprint(modelFile) &&
+                baseline.ProjectorPathFingerprint == LlamaCppRouterProvider.PathFingerprint(projectorFile) &&
+                preflight.Identities.SequenceEqual(new[] { LiveValidation.Identify(modelFile), LiveValidation.Identify(projectorFile) }),
                 "Runtime, listing or local model identity changed since capability preflight");
         }
         finally

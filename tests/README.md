@@ -33,6 +33,11 @@ capture, matching, model and input.
 `--semantic-action-tests`. The fixture exercises actual recovery, input
 arbitration and observed-click processing with controlled offline doubles.
 
+4A-06C [semantic recovery live matrix](../docs/phase4/4A-06C.md) uses
+`run_live_vlm_recovery.ps1 -Semantic -Live`.
+`--semantic-live-offline-tests` checks fixture assets and counters without
+WGC, a real model or a window.
+
 Stage-wide evidence/configuration audit: [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md)
 and [evidence index](../docs/phase3.5/EVIDENCE.md). Historical and current Native
 configuration claims are kept separate.

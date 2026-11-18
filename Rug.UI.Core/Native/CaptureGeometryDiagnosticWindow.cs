@@ -6,7 +6,7 @@ namespace Rug.UI.Core.Native;
 
 /// <summary>Opt-in geometry marker target; sample-assets mode is the independent visual business receiver.
 /// No hooks, registrations or synthetic human input. Each instance owns its counters and GDI resources.</summary>
-internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
+internal sealed partial class CaptureGeometryDiagnosticWindow : IDisposable
 {
     private readonly Thread _thread;
     private readonly WindowProc _callback;
@@ -34,9 +34,11 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
     private nint _marker;
     private Exception? _failure;
     public Task<nint> Ready => _ready.Task;
-    public CaptureGeometryDiagnosticWindow(string? sampleAssets=null,int markerX=80,int markerY=70,bool completeOnClick=true,bool recovery=false, bool repairAfterBefore=false)
+    public CaptureGeometryDiagnosticWindow(string? sampleAssets=null,int markerX=80,int markerY=70,bool completeOnClick=true,bool recovery=false, bool repairAfterBefore=false,
+        SemanticScene? semantic = null)
     {
         _sampleAssets=sampleAssets;_markerX=markerX;_markerY=markerY;_completeOnClick=completeOnClick;_recovery=recovery;_repairAfterBefore=repairAfterBefore;
+        _semantic = semantic;
         _callback = Message;
         _thread = new Thread(Run) { IsBackground = true, Name = "Rug controlled geometry target" };
         _thread.Start();
@@ -52,7 +54,8 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
         var work = info.rcWork;
         int width = Math.Min(1300, work.Right - work.Left);
         int height = Math.Min(780, work.Bottom - work.Top);
-        if (width < 1100 || height < 430) throw new InvalidOperationException("Monitor work area cannot fit the large controlled target.");
+        if (width < 1100 || height < (_semantic is null ? 430 : 650))
+            throw new InvalidOperationException("Monitor work area cannot fit the large controlled target.");
         _showJointCounts = true;
         SendMessageW(_hwnd, 0x8003, unchecked((nuint)(nint)work.Left), work.Top);
         Resize(width, height);
@@ -90,6 +93,7 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
             _marker = CreateSolidBrush(0x000000FF);
             _red = CreateSolidBrush(0x002020C0); _green = CreateSolidBrush(0x0020B020);
             if (_red == 0 || _green == 0 || _marker == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+            _semantic?.Load();
             if(_sampleAssets is not null)
             {
                 _buttonBitmap=LoadImageW(0,Path.Combine(_sampleAssets,"button.bmp"),0,0,0,0x10);
@@ -120,12 +124,24 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
             if (_green != 0) DeleteObject(_green);
             if (_marker != 0) DeleteObject(_marker);
             foreach(nint bitmap in new[]{_buttonBitmap,_completeBitmap,_blockedBitmap})if(bitmap!=0)DeleteObject(bitmap);
+            _semantic?.Release();
             if (dpiContext != 0) SetThreadDpiAwarenessContext(dpiContext);
             GC.KeepAlive(_callback);
         }
     }
     private nint Message(nint hwnd, uint id, nuint w, nint l)
     {
+        if (_semantic is { } semantic)
+        {
+            if (id is 0x201 or 0x202)
+            {
+                semantic.Receive(id == 0x201, unchecked((short)(long)l), unchecked((short)((long)l >> 16)));
+                InvalidateRect(hwnd, 0, true); UpdateWindow(hwnd);
+                return 0;
+            }
+            if (id == 0x8007) { semantic.ChangeLayout(); InvalidateRect(hwnd, 0, true); UpdateWindow(hwnd); return 0; }
+            if (id == 0x14) { semantic.Paint((nint)w, hwnd, _tick); return 1; }
+        }
         if (id == 0x201) { _downX=unchecked((short)(long)l);_downY=unchecked((short)((long)l>>16));Interlocked.Increment(ref _downs);_correctDown=Inside(_downX,_downY); return 0; }
         if (id == 0x202) { _upX=unchecked((short)(long)l);_upY=unchecked((short)((long)l>>16));Interlocked.Increment(ref _ups);
             bool correctPair=_correctDown&&Inside(_upX,_upY);_correctDown=false;

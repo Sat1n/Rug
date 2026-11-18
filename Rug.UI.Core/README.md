@@ -44,6 +44,10 @@ Preview publication remains separate from recovery verification and input admiss
 Fresh template localization, recovery input admission and an independent
 post-click validator precede resuming the original Lua coroutine.
 
+4A-06C [live semantic matrix](../docs/phase4/4A-06C.md) uses an opt-in
+isolated diagnostic receiver and records real selection, relocation time,
+input receipts and post-click validation evidence separately.
+
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later
 production integration, user acceptance and still-open limitations.

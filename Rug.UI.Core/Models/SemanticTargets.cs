@@ -40,4 +40,5 @@ public enum SemanticExecutionStage
 public sealed record SemanticExecutionRecord(SemanticExecutionStage Stage, Guid InstanceId, long RunGeneration,
     Guid TargetBindingId, Guid RecoveryId, long RecoveryGeneration, Guid? IncidentId, Guid? TraceId,
     Guid RequestId, long RegistrationVersion, string RegistrationFingerprint, Guid SnapshotId, Guid CandidateId,
-    string TargetId, Guid PreviewFrameId, Guid? RelocationFrameId, string? Reason, bool OutcomeUncertain);
+    string TargetId, Guid PreviewFrameId, Guid? RelocationFrameId, string? Reason, bool OutcomeUncertain,
+    Guid? RelocationObservationId = null, NativeFrameTime? RelocationTime = null);

@@ -48,7 +48,7 @@ public sealed partial class SemanticTargetPreviewComposition
         string templateHash, SemanticRecoveryExecutionPermission permission)
     {
         private readonly object _gate = new();
-        private Guid? _relocationFrame;
+        private ObservationEnvelope? _relocation;
         private bool _started;
         private bool _completed;
         private bool _cancelled;
@@ -75,14 +75,14 @@ public sealed partial class SemanticTargetPreviewComposition
                 (Int128)rendered.SystemRelative100ns * completed.Frequency > (Int128)completed.Ticks * TimeSpan.TicksPerSecond;
         }
 
-        internal void Record(SemanticExecutionStage stage, string? reason = null, Guid? relocated = null)
+        internal void Record(SemanticExecutionStage stage, string? reason = null, ObservationEnvelope? relocated = null)
         {
             try
             {
                 lock (_gate)
                 {
                     if (_cancelled && stage is not (SemanticExecutionStage.Failed or SemanticExecutionStage.LuaReleased)) return;
-                    if (relocated is { } id) _relocationFrame = id;
+                    if (relocated is not null) _relocation = relocated;
                     if (stage == SemanticExecutionStage.InputStarted && _started) return;
                     if (stage == SemanticExecutionStage.InputStarted) _started = true;
                     if (stage == SemanticExecutionStage.ClickCompleted) _completed = true;
@@ -90,8 +90,8 @@ public sealed partial class SemanticTargetPreviewComposition
                     var record = new SemanticExecutionRecord(stage, request.InstanceId, request.RunGeneration,
                         snapshot.TargetBindingId, request.RecoveryId, request.RecoveryGeneration, request.IncidentId,
                         request.TraceId, requestId, snapshot.RegistrationVersion, snapshot.RegistrationFingerprint,
-                        snapshot.SnapshotId, candidateId, target.TargetId, snapshot.FrameId, _relocationFrame, reason,
-                        _started && !_completed);
+                        snapshot.SnapshotId, candidateId, target.TargetId, snapshot.FrameId, _relocation?.FrameId, reason,
+                        _started && !_completed, _relocation?.ObservationId, _relocation?.Time.NativeTime);
                     lock (owner._recordGate)
                     {
                         if (owner._records.Count == ExecutionRecordCapacity) owner._records.Dequeue();
@@ -166,7 +166,7 @@ public sealed partial class SemanticTargetPreviewComposition
         ObservationEnvelope? published = null;
         commitCurrent(() => published = capture.Publish(frame, requestedUtc, requested, receivedUtc, received, token));
         var observation = published!;
-        selected.Record(SemanticExecutionStage.Relocated, relocated: observation.FrameId);
+        selected.Record(SemanticExecutionStage.Relocated, relocated: observation);
         var request = new ObservedClickRequest(observation.FrameReference, observation.ObservationId, observation.FrameId,
             context.RunGeneration, match.X + (match.Width - 1) / 2, match.Y + (match.Height - 1) / 2,
             "capture-image-pixels", MouseButton.Left, InputDeliveryMode.Win32PostMessage,

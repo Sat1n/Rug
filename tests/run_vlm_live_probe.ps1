@@ -6,7 +6,9 @@ param(
     [ValidateRange(1,120)][int]$WarmupSeconds=120,
     [ValidateRange(1,20)][int]$TimeoutSeconds=20,
     [ValidateRange(1,256)][int]$MaxTokens=128,
-    [ValidateSet('off','on','default')][string]$Thinking='off'
+    [ValidateSet('off','on','default')][string]$Thinking='off',
+    [string]$ModelFile,
+    [string]$ProjectorFile
 )
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
@@ -42,7 +44,10 @@ if($origin.Host -in @('127.0.0.1','localhost','::1')) {
 }
 $envFile=Join-Path $output ('environment-'+[guid]::NewGuid().ToString('N')+'.json')
 $evidence|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $envFile -Encoding utf8
-& dotnet run --project Rug.Agent.Validation/Rug.Agent.Validation.csproj -c $Configuration -p:Platform=x64 --no-build -- --live --base-uri $BaseUri --model $ModelId --output-root $output --warmup-seconds $WarmupSeconds --timeout-seconds $TimeoutSeconds --max-tokens $MaxTokens --thinking $Thinking --environment-evidence $envFile
+$identityArgs = @()
+if ($ModelFile) { $identityArgs += @('--model-file', $ModelFile) }
+if ($ProjectorFile) { $identityArgs += @('--projector-file', $ProjectorFile) }
+& dotnet run --project Rug.Agent.Validation/Rug.Agent.Validation.csproj -c $Configuration -p:Platform=x64 --no-build -- --live --base-uri $BaseUri --model $ModelId --output-root $output --warmup-seconds $WarmupSeconds --timeout-seconds $TimeoutSeconds --max-tokens $MaxTokens --thinking $Thinking --environment-evidence $envFile @identityArgs
 $code=$LASTEXITCODE
 if($evidence.listener -is [System.Collections.IDictionary]) {
     $current=Get-CimInstance Win32_Process -Filter "ProcessId=$($evidence.listener.pid)" -ErrorAction SilentlyContinue

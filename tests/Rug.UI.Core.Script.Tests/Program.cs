@@ -21,6 +21,16 @@ if (args.FirstOrDefault() == "--live-vlm-recovery")
     Environment.ExitCode = await LiveVlmRecoverySample.RunAsync(args);
     return;
 }
+if (args.FirstOrDefault() == "--live-semantic-recovery")
+{
+    Environment.ExitCode = await LiveSemanticRecoverySample.RunAsync(args);
+    return;
+}
+if (args.Contains("--semantic-live-offline-tests"))
+{
+    SemanticLiveEvidence.RunOfflineTests();
+    return;
+}
 
 if (args.Contains("--vlm-recovery-tests")) { await RecoveryTests.RunVlmAsync(); return; }
 if (args.Contains("--semantic-preview-tests")) { await RecoveryTests.RunSemanticPreviewAsync(); return; }

@@ -40,6 +40,10 @@ without changing capability evidence or production enablement.
 Action authorization, fresh localization, input, and business verification are
 owned by the host.
 
+[4A-06C](../docs/phase4/4A-06C.md) adds a live matrix with the same selector
+and shared router preflight. The sample-only response tap retains the bounded
+final answer for evidence.
+
 ## llama.cpp router protocol assumptions
 
 Reference consulted: upstream [llama.cpp server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md),
