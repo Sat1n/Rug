@@ -176,6 +176,24 @@ internal static class LiveVlmRecoverySample
     }
     private static void Check(bool condition, string message) => ControlledRecoverySample.Check(condition, message);
 
+    internal sealed record RevocationEvidence(Guid RequestId, TaskStatus HttpStatusBefore, TaskStatus HttpStatusAfter,
+        long RevisionBefore, long RevisionAfter, bool AgentEffectiveBefore, bool AgentEffectiveAfter)
+    {
+        public bool Covered =>
+            HttpStatusBefore is not (TaskStatus.RanToCompletion or TaskStatus.Canceled or TaskStatus.Faulted) &&
+            RevisionAfter > RevisionBefore && AgentEffectiveBefore && !AgentEffectiveAfter;
+    }
+
+    internal static RevocationEvidence RevokeAtHttpBoundary(IPluginAuthorization authorization, PluginInstallation installation,
+        Guid requestId, Task http)
+    {
+        var before = authorization.Query(installation);
+        var httpBefore = http.Status; // Observe immediately before the actual grant mutation.
+        var after = authorization.Revoke(installation, [Permission.Agent]);
+        return new(requestId, httpBefore, http.Status, before.Revision, after.Revision,
+            before.Effective.Contains(Permission.Agent), after.Effective.Contains(Permission.Agent));
+    }
+
     private static async Task RunSceneAsync(string repo, string area, string scene, LlamaCppRouterOptions options,
         VlmImagePolicyCatalog policies, string fingerprint, Dictionary<string,object?> report)
     {
@@ -239,6 +257,7 @@ internal static class LiveVlmRecoverySample
                     "NOT COVERED: BEFORE missing or HTTP already completed before intervention");
                 bool pendingAtStop = false;
                 bool pendingBeforeHostClose = false;
+                RevocationEvidence? revocation = null;
                 EventHandler<LifecycleChangedEventArgs> observeStop = (_, change) =>
                 {
                     if (change.Snapshot.Status == AutomationTaskStatus.Stopping && !request.Http.IsCompleted)
@@ -247,7 +266,11 @@ internal static class LiveVlmRecoverySample
                 run.LifecycleChanged += observeStop;
                 try
                 {
-                    if (scene == "E") authorization.Revoke(installation, [Permission.Agent]);
+                    if (scene == "E")
+                    {
+                        revocation = RevokeAtHttpBoundary(authorization, installation, request.Id, request.Http);
+                        report["revocation"] = revocation;
+                    }
                     else if (scene == "F")
                     {
                         pendingBeforeHostClose = !request.Http.IsCompleted;
@@ -265,8 +288,14 @@ internal static class LiveVlmRecoverySample
                     report["httpPendingBeforeHostClose"] = scene == "F" ? pendingBeforeHostClose : null;
                     report["httpStatusAfterStop"] = request.Http.Status.ToString();
                 }
-                Check((scene == "F" ? pendingBeforeHostClose : pendingAtStop) && validator.Calls == 0 && target.ClickCounts == (1,1),
-                    "NOT COVERED or unsafe: no pending HTTP at Stopping, verification ran, or AFTER received");
+                bool covered = scene switch
+                {
+                    "E" => revocation?.Covered == true,
+                    "F" => pendingBeforeHostClose,
+                    _ => pendingAtStop
+                };
+                Check(covered, "NOT COVERED: HTTP was not pending at the required boundary or the grant was not revoked");
+                Check(validator.Calls == 0 && target.ClickCounts == (1,1), "Unsafe interruption: verification ran or AFTER received");
             }
             else
             {

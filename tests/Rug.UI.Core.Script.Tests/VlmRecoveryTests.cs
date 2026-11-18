@@ -38,10 +38,53 @@ internal static partial class RecoveryTests
         await VlmCaptureFaultAsync(); await VlmCapacityAsync(); await VlmOldGenerationAsync(); await VlmDuplicateVerificationAsync();
         await VlmBlockedCancellationAsync();
         await VlmTrustedSceneAsync();
+        await VlmRevocationBeforeStoppingNotificationAsync();
         var usage = ObservationFramePool.Shared.Usage;
         Check(usage.ResidentBytes == 0 && usage.ReservedBytes == 0 && usage.Frames == 0 && usage.Operations == 0 && usage.Sessions == 0,
             "shared diagnostic/visual resources did not drain");
         Console.WriteLine("4A-03 PASS: OFFLINE real Lua/coordinator/VLM service; evidence, budgets, strict advice, multi-run capacity, Stop and late work; real model/WGC/input NOT RUN");
+    }
+
+    private static async Task VlmRevocationBeforeStoppingNotificationAsync()
+    {
+        var policies = new VlmImagePolicyCatalog([RecoveryImageDefinition()]);
+        using var provider = new LlamaCppRouterProvider(ImageRouter(policies), new ImageHttp(async (_, token) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            throw new InvalidOperationException("Fake HTTP must finish only by cancellation.");
+        }));
+        var started = new TaskCompletionSource<(Guid Id, Task Http)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.HttpStarted = (id, http) => started.TrySetResult((id, http));
+        await using var service = new VlmRequestService([provider], imagePolicies: policies);
+        await using var f = await Fixture.CreateAsync(Script(true), executor: Diagnostic(service));
+        var validator = new Validator();
+        using var registration = f.Registry.Register(f.Installation, "controlled-ready", validator);
+        var run = await f.StartAsync();
+        var request = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        bool notifiedAfterCancellation = false;
+        // Delay delivery to the measurement observer until fake HTTP cancellation
+        // completes. The real authorization and scheduler cancellation path stays intact.
+        run.LifecycleChanged += (_, change) =>
+        {
+            if (change.Snapshot.Status == AutomationTaskStatus.Stopping)
+                Task.WhenAny(request.Http, Task.Delay(TimeSpan.FromSeconds(4))).GetAwaiter().GetResult();
+        };
+        run.LifecycleChanged += (_, change) =>
+        {
+            if (change.Snapshot.Status == AutomationTaskStatus.Stopping)
+                notifiedAfterCancellation = request.Http.IsCanceled;
+        };
+        var evidence = LiveVlmRecoverySample.RevokeAtHttpBoundary(f.Auth, f.Installation, request.Id, request.Http);
+        await run.Completion.WaitAsync(TimeSpan.FromSeconds(6));
+        Check(evidence.Covered && evidence.RequestId == request.Id && notifiedAfterCancellation,
+            "E should count pending HTTP at revocation even when the Stopping observer sees a cancelled request");
+        var completed = LiveVlmRecoverySample.RevokeAtHttpBoundary(f.Auth, f.Installation, request.Id, request.Http);
+        Check(!completed.Covered, "Already-cancelled HTTP or unchanged authorization revision counted as coverage");
+        Check(await service.DrainAsync(TimeSpan.FromSeconds(5)) && service.GetCalls().Count(c => c.RequestId == request.Id) == 2 &&
+            run.TaskStatus == AutomationTaskStatus.Stopped && run.LastError is null && validator.Calls == 0 &&
+            f.Read(run, "after") == 0 && f.Logger.Stops == 1 && f.Captures[0].Disposed,
+            "Revocation resumed Lua, changed normal Stop semantics or leaked actual work");
+        Console.WriteLine("4A-05 offline E PASS: pending at revocation, cancelled before Stopping observer");
     }
     private static async Task VlmTrustedSceneAsync()
     {

@@ -33,7 +33,7 @@ $expected = [ordered]@{
     B = 'red -> valid needs_human -> no AFTER even after ReturnControl'
     C = 'green -> valid verify -> host red presentation fence -> independent refusal, no AFTER'
     D = 'pending real HTTP at Stop -> one BEFORE, no AFTER, natural exit'
-    E = 'pending real HTTP at agent revocation -> no validation or AFTER, natural exit'
+    E = 'pending real HTTP just before agent revocation, grant removed and revision advanced -> no validation or AFTER, natural exit'
     F = 'pending real HTTP at host shutdown -> close admission, cancel, drain, natural exit'
 }
 $results = [ordered]@{}
