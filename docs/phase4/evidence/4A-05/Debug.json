@@ -1,0 +1,3717 @@
+{
+  "schemaVersion": 1,
+  "implementation": "c6d3cc6",
+  "configuration": "Debug",
+  "matrixExitCode": 0,
+  "matrixSource": {
+    "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/matrix.json",
+    "sha256": "BC6781F7FF98F56B1FC859AF6DB0720C87DC627F68BD080CE6F796D10A8D92A5"
+  },
+  "origin": "http://127.0.0.1:9090/",
+  "model": "Qwen3.8-27B-UD-Q4_K_XL",
+  "imageConfigSha256": "449FD2C488FA492ACE3FCA162676CB26138886F9BD30FD7C31B650F16B0BB17E",
+  "hostRule": "Inspect the large central background panel, ignoring the small button, marker and text. For green return verify. For red or an unclear panel return needs_human.",
+  "consent": "User confirmed local router started and desktop ready",
+  "humanAcceptance": "NOT RUN",
+  "remoteGpuStopped": "UNKNOWN",
+  "preflight": {
+    "source": {
+      "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/capability/router-865529894e7d4553983764d9c9c9fe99/report.json",
+      "sha256": "6DA7D04A239E7BA38B83C843F6B36ADE1F5CF4BA25C0CD2C3791D345FFD7F52C"
+    },
+    "exit": 0,
+    "status": "PASS",
+    "selectedInitialLoadState": "Unloaded",
+    "initialLoadIsCold": true,
+    "runtime": {
+      "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+      "BuildInfo": "b11706-f74e2fa6a",
+      "RuntimeContextSize": 8192,
+      "RuntimeSlots": 1,
+      "ModelFileName": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "ModelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C",
+      "VisualProcessing": [
+        {
+          "Name": "visionInput",
+          "State": "Known",
+          "Number": null,
+          "Text": "service-declared image",
+          "Unit": "description",
+          "Source": "ServiceResponse",
+          "VersionScope": "b11706-f74e2fa6a",
+          "Reference": "/props modalities.vision"
+        },
+        {
+          "Name": "imageMaxTokens",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "tokens/image",
+          "Source": "ServiceResponse",
+          "VersionScope": "b11706-f74e2fa6a",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "mtmdBatchMaxTokens",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "tokens/batch",
+          "Source": "ServiceResponse",
+          "VersionScope": "b11706-f74e2fa6a",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "encoderWidth",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "pixels",
+          "Source": "ServiceResponse",
+          "VersionScope": "b11706-f74e2fa6a",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "encoderHeight",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "pixels",
+          "Source": "ServiceResponse",
+          "VersionScope": "b11706-f74e2fa6a",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "recommendedWidth",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "pixels",
+          "Source": "ServiceResponse",
+          "VersionScope": "b11706-f74e2fa6a",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "recommendedHeight",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "pixels",
+          "Source": "ServiceResponse",
+          "VersionScope": "b11706-f74e2fa6a",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "serverResize",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "description",
+          "Source": "ServiceResponse",
+          "VersionScope": "b11706-f74e2fa6a",
+          "Reference": "not exposed by selected discovery fields"
+        }
+      ]
+    },
+    "listed": {
+      "Id": "Qwen3.8-27B-UD-Q4_K_XL",
+      "LoadState": "Loaded",
+      "ReportedState": "loaded",
+      "InputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "OutputModalities": [
+        "text"
+      ],
+      "DeclaredContextLength": 262144,
+      "ListedContextSize": 8192,
+      "ListedParallelism": 1,
+      "ModelFileName": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+      "ProjectorFileName": "mmproj-BF16.gguf",
+      "ModelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C",
+      "ProjectorPathFingerprint": "002009667D3D68EDF81D81CAE759BFF59DBD3EF7319DE27BB51EDE08AAD8AC93",
+      "VisualProcessing": [
+        {
+          "Name": "visionInput",
+          "State": "Known",
+          "Number": null,
+          "Text": "service-declared image",
+          "Unit": "description",
+          "Source": "ServiceResponse",
+          "VersionScope": "llama.cpp service response; build unknown",
+          "Reference": "/v1/models architecture.input_modalities"
+        },
+        {
+          "Name": "imageMaxTokens",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "tokens/image",
+          "Source": "ServiceResponse",
+          "VersionScope": "llama.cpp service response; build unknown",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "mtmdBatchMaxTokens",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "tokens/batch",
+          "Source": "ServiceResponse",
+          "VersionScope": "llama.cpp service response; build unknown",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "encoderWidth",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "pixels",
+          "Source": "ServiceResponse",
+          "VersionScope": "llama.cpp service response; build unknown",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "encoderHeight",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "pixels",
+          "Source": "ServiceResponse",
+          "VersionScope": "llama.cpp service response; build unknown",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "recommendedWidth",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "pixels",
+          "Source": "ServiceResponse",
+          "VersionScope": "llama.cpp service response; build unknown",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "recommendedHeight",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "pixels",
+          "Source": "ServiceResponse",
+          "VersionScope": "llama.cpp service response; build unknown",
+          "Reference": "not exposed by selected discovery fields"
+        },
+        {
+          "Name": "serverResize",
+          "State": "Unknown",
+          "Number": null,
+          "Text": null,
+          "Unit": "description",
+          "Source": "ServiceResponse",
+          "VersionScope": "llama.cpp service response; build unknown",
+          "Reference": "not exposed by selected discovery fields"
+        }
+      ]
+    },
+    "localFileIdentities": [
+      {
+        "Name": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+        "Length": 17559178144,
+        "LastWriteUtc": "2026-08-31T14:39:48.2942243Z",
+        "Sha256First1MiB": "177AE5E70EF0D340FDF2D1D75539CF992D69EECDD8D244E36E33456CDCB07CFA"
+      },
+      {
+        "Name": "mmproj-BF16.gguf",
+        "Length": 931146432,
+        "LastWriteUtc": "2026-08-31T14:23:35.2039217Z",
+        "Sha256First1MiB": "7D7AB7F57FCE0332EABE54A87F9A36DCD3CF98F03BD3A7BD19D844458DD8DCDE"
+      }
+    ],
+    "configFingerprint": "D6419941BD88DF6006C5CD9F615903D5FEC1AA903A2B0EF27A0A5BCE467DF23B",
+    "configStable": true,
+    "gates": true,
+    "evidence": {
+      "Images": {
+        "State": "Verified",
+        "Probes": [
+          "11cdfef8-cd0a-4d7d-b515-ba85279c1fee",
+          "c5da98c5-1861-4c82-8a38-796181e519d8"
+        ],
+        "Samples": [
+          "A731D6065FA247840AF25DE4BC9BCC922F7D86C6E594D7D3AAB2DD6732A6AF8A",
+          "FBD82DBF9D6D09AAA4DB0260B5E8F93C8B49EA29A56D3209DDBF5B792F33F01E"
+        ],
+        "AtUtc": "2026-11-18T03:50:57.3207176+00:00"
+      },
+      "StructuredOutput": {
+        "State": "Verified",
+        "Probe": "d87c0198-f564-43e5-bebc-731e2f7a49f8",
+        "AtUtc": "2026-11-18T03:50:57.8772735+00:00"
+      },
+      "Tools": "Unknown / NOT RUN",
+      "scope": "this run/configuration only; no persistent cache"
+    },
+    "listener": {
+      "pid": 59944,
+      "name": "llama.exe",
+      "creationUtc": "2026-11-18T03:48:11.4980580Z",
+      "listedNumericArguments": {
+        "ctx-size": 8192,
+        "parallel": 1,
+        "models-max": 1,
+        "port": 9090
+      }
+    },
+    "cliVersion": "version: 0.7.0-dev (build 11706, commit f74e2fa6a)\r\nbuilt with Clang 20.1.8 for Windows x86_64",
+    "cleanup": {
+      "metadataDrained": true,
+      "metadataTransportDisposed": true,
+      "retainedOwners": 0,
+      "allStartedCaseTransportsDisposed": true
+    },
+    "cases": [
+      {
+        "Id": "W00",
+        "Kind": "explicit-warmup",
+        "RequestId": "aba75317-878e-4e12-9ee7-dc868ead3409",
+        "StartedUtc": "2026-11-18T03:50:40.8016078+00:00",
+        "TimeoutSeconds": 120,
+        "CallerMs": 15037.4964,
+        "ActualWorkMs": 15037.441,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 17,
+          "OutputTokens": 2,
+          "TotalTokens": 19,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": null,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "F01",
+        "Kind": "formal-text",
+        "RequestId": "58adee30-8d47-4ce8-a722-6b7db00f0045",
+        "StartedUtc": "2026-11-18T03:50:55.8906906+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 326.382,
+        "ActualWorkMs": 326.364,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 26,
+          "OutputTokens": 3,
+          "TotalTokens": 29,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": null,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "P02",
+        "Kind": "probe-image",
+        "RequestId": "11cdfef8-cd0a-4d7d-b515-ba85279c1fee",
+        "StartedUtc": "2026-11-18T03:50:56.218115+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 670.1844,
+        "ActualWorkMs": 670.1217,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 295,
+          "OutputTokens": 3,
+          "TotalTokens": 298,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": null,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "P03",
+        "Kind": "probe-image",
+        "RequestId": "c5da98c5-1861-4c82-8a38-796181e519d8",
+        "StartedUtc": "2026-11-18T03:50:56.9001297+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 417.4953,
+        "ActualWorkMs": 417.4735,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 295,
+          "OutputTokens": 3,
+          "TotalTokens": 298,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": null,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "P04",
+        "Kind": "probe-json",
+        "RequestId": "d87c0198-f564-43e5-bebc-731e2f7a49f8",
+        "StartedUtc": "2026-11-18T03:50:57.3208015+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 555.3337,
+        "ActualWorkMs": 555.3188,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 42,
+          "OutputTokens": 14,
+          "TotalTokens": 56,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": true,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "F05",
+        "Kind": "formal-image",
+        "RequestId": "27b39516-2a69-4697-8dd3-2efb3cefdcd5",
+        "StartedUtc": "2026-11-18T03:50:57.9044014+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 291.0338,
+        "ActualWorkMs": 291.0172,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 295,
+          "OutputTokens": 3,
+          "TotalTokens": 298,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": null,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "F06",
+        "Kind": "formal-image",
+        "RequestId": "d417643b-ce0e-457c-ace0-8583d39ec216",
+        "StartedUtc": "2026-11-18T03:50:58.2068069+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 313.9617,
+        "ActualWorkMs": 313.9438,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 295,
+          "OutputTokens": 3,
+          "TotalTokens": 298,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": null,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "F07",
+        "Kind": "formal-json",
+        "RequestId": "922ebe9f-1ee9-4b6c-b3ed-5a77d9ae0061",
+        "StartedUtc": "2026-11-18T03:50:58.5307767+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 550.0562,
+        "ActualWorkMs": 550.0375,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 42,
+          "OutputTokens": 14,
+          "TotalTokens": 56,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": true,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "F08",
+        "Kind": "formal-image-json",
+        "RequestId": "0a5d0bee-e933-4a52-ad13-e972729cd221",
+        "StartedUtc": "2026-11-18T03:50:59.08127+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 647.939,
+        "ActualWorkMs": 647.9259,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 295,
+          "OutputTokens": 13,
+          "TotalTokens": 308,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": true,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "C09",
+        "Kind": "real-http-cancel",
+        "RequestId": "4c9a903a-0f90-4420-9b47-50b16b8cbc3e",
+        "StartedUtc": "2026-11-18T03:50:59.729611+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 0.5091,
+        "ActualWorkMs": 6.123,
+        "Error": "Cancelled",
+        "ActualModel": null,
+        "Usage": null,
+        "ContentCorrect": null,
+        "JsonValid": null,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      },
+      {
+        "Id": "F10",
+        "Kind": "formal-after-cancel",
+        "RequestId": "5c5deca4-4df7-4ab9-be82-ed0fa92fb6d3",
+        "StartedUtc": "2026-11-18T03:50:59.7361893+00:00",
+        "TimeoutSeconds": 20,
+        "CallerMs": 305.6151,
+        "ActualWorkMs": 305.6024,
+        "Error": "None",
+        "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL",
+        "Usage": {
+          "InputTokens": 26,
+          "OutputTokens": 3,
+          "TotalTokens": 29,
+          "Cost": null,
+          "Currency": null
+        },
+        "ContentCorrect": true,
+        "JsonValid": null,
+        "Passed": true,
+        "Drained": true,
+        "TransportDisposed": true
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "scene": "A",
+      "outcome": {
+        "expected": "green -> valid verify -> independent fresh green -> one AFTER, preserved coroutine",
+        "status": "PASS",
+        "exitCode": 0,
+        "elapsedMs": 8825,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "source": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/A/result.json",
+        "sha256": "149777F89B9845963375501DF999A9D225F3AA44EF44FD5A5F46969FB218A1D9"
+      },
+      "stdout": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/A.stdout.txt",
+        "sha256": "525CF50065AF35E3251E99EF36E75C3350489B9C7B2B6C7E18F92B0080AC2F39"
+      },
+      "stderr": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/A.stderr.txt",
+        "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+      },
+      "run": {
+        "InstanceId": "8ba33223-013e-4d95-987f-15245a61ed5c",
+        "RunGeneration": 1,
+        "TargetBindingId": "99c7dea1-ab8e-40f5-ad18-dff3ce505753",
+        "TaskStatus": "Stopped",
+        "Recovery": {
+          "RecoveryId": "a075ed38-4933-4bd3-82e0-ee2bb0fdaf0c",
+          "Generation": 1,
+          "Phase": "Resolved",
+          "Reason": "controlled-visual-ready",
+          "Result": {
+            "Status": "Resolved",
+            "RecoveryId": "a075ed38-4933-4bd3-82e0-ee2bb0fdaf0c",
+            "Reason": "controlled-visual-ready",
+            "Error": "None",
+            "ModelAdvice": {
+              "RequestId": "8da14a9e-d0fe-4c56-b82b-4f1cb01686cc",
+              "JsonObjectValid": true,
+              "AdviceValid": true,
+              "Decision": "verify",
+              "Summary": "The large central background panel is clearly green, meeting the trusted host scene rule for independent business verification.",
+              "Error": "None",
+              "ImageRejection": null
+            },
+            "ImageRejection": null
+          },
+          "ValidationGeneration": 1
+        },
+        "failure": null
+      },
+      "incident": {
+        "incidentId": "f965e9af-9492-4bb2-9564-63d885919648",
+        "recoveryId": "a075ed38-4933-4bd3-82e0-ee2bb0fdaf0c",
+        "traceId": "90df945d-e2c7-4223-ad53-669ed6dd80fd",
+        "verification": {
+          "recoveryId": "a075ed38-4933-4bd3-82e0-ee2bb0fdaf0c",
+          "generation": 1,
+          "status": "resolved",
+          "error": "None",
+          "reason": "controlled-visual-ready",
+          "timestamp": "2026-11-18T03:51:07.8562743Z"
+        }
+      },
+      "trace": {
+        "SchemaVersion": 1,
+        "HostSessionId": "12bd92a0-eec5-4510-b3cd-4249ab02320a",
+        "TraceId": "90df945d-e2c7-4223-ad53-669ed6dd80fd",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "8ba33223-013e-4d95-987f-15245a61ed5c",
+          "RunGeneration": 1,
+          "TargetBindingId": "99c7dea1-ab8e-40f5-ad18-dff3ce505753"
+        },
+        "FirstPersisted": 1,
+        "LastPersisted": 144,
+        "PersistedEvents": 144,
+        "DroppedEvents": 0,
+        "RunCleanupCompleted": true,
+        "RecordingClosed": true,
+        "Incomplete": false,
+        "ActualWorkOutstanding": 0,
+        "RecordedEvents": 144,
+        "LastRecorded": 144,
+        "CleanupSucceeded": true
+      },
+      "lifecycle": [
+        {
+          "Sequence": 139,
+          "Kind": "StopRequested",
+          "Status": null,
+          "Error": null,
+          "Reason": "HostStop"
+        },
+        {
+          "Sequence": 144,
+          "Kind": "CleanupCompleted",
+          "Status": "Stopped",
+          "Error": null,
+          "Reason": "HostStop"
+        }
+      ],
+      "nativeDll": {
+        "configuration": "Debug",
+        "bytes": 2678272,
+        "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+      },
+      "detectorAtStart": {
+        "Revision": 3,
+        "DetectorState": "Ready",
+        "Generation": 1,
+        "Sessions": 0,
+        "Monitoring": false,
+        "Reason": null,
+        "DetectorError": null,
+        "CleanupError": null
+      },
+      "observation": {
+        "ObservationId": "a04534d4-1e2d-47b1-8b9e-94daa3b0d967",
+        "FrameId": "2dc86376-f172-41bf-934c-c405bc8eb82b",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "8ba33223-013e-4d95-987f-15245a61ed5c",
+          "RunGeneration": 1,
+          "TargetBindingId": "99c7dea1-ab8e-40f5-ad18-dff3ce505753"
+        },
+        "Time": {
+          "ClockId": "9c26bdbe-b4c7-49e8-ae4c-43a17b6cb7a0",
+          "TimestampFrequency": 10000000,
+          "TimeSource": "host TimeProvider",
+          "RequestedUtc": "2026-11-18T03:51:05.8506939+00:00",
+          "ReceivedUtc": "2026-11-18T03:51:05.9683844+00:00",
+          "PublishedUtc": "2026-11-18T03:51:05.969856+00:00",
+          "RequestedTimestamp": 4228522205765,
+          "ReceivedTimestamp": 4228523382664,
+          "PublishedTimestamp": 4228523397385,
+          "NativeAcquiredUtc": null,
+          "NativeAcquiredTimestamp": null,
+          "NativeTime": {
+            "SystemRelative100ns": 4228523004204,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228523368410,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0364206"
+          }
+        },
+        "Image": {
+          "Width": 1282,
+          "Height": 771,
+          "Stride": 5128,
+          "ByteCount": 3953688,
+          "PixelFormat": "BGRA8",
+          "CoordinateSpace": "capture-image-pixels"
+        },
+        "Geometry": {
+          "ImageToClientRelation": "sampled exact-window DWM client offset",
+          "ClientWidth": 1278,
+          "ClientHeight": 724,
+          "ClientGeometryVerified": true,
+          "ImageToClient": {
+            "SourceSpace": "capture-image-pixels",
+            "TargetSpace": "client-physical-pixels",
+            "ValidSource": {
+              "X": 2,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": -2,
+            "OffsetY": -45
+          },
+          "ClientToScreen": {
+            "SourceSpace": "client-physical-pixels",
+            "TargetSpace": "screen-physical-pixels",
+            "ValidSource": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 11,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": 11,
+            "OffsetY": 45
+          }
+        },
+        "CaptureFacts": {
+          "NativeTime": {
+            "SystemRelative100ns": 4228523004204,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228523368410,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0364206"
+          },
+          "Windows": {
+            "BoundLifetime": "24D2085851135ED3",
+            "CapturedLifetime": "24D2085851135ED3",
+            "SameWindow": true
+          },
+          "ContentWidth": 1282,
+          "ContentHeight": 771,
+          "BufferWidth": 1282,
+          "BufferHeight": 771,
+          "GeometryStatus": 1,
+          "GeometryBeforeQpc": 4228522207285,
+          "GeometryAfterQpc": 4228523368409,
+          "Dpi": 144,
+          "Geometry": {
+            "ImageToClientRelation": "sampled exact-window DWM client offset",
+            "ClientWidth": 1278,
+            "ClientHeight": 724,
+            "ClientGeometryVerified": true,
+            "ImageToClient": {
+              "SourceSpace": "capture-image-pixels",
+              "TargetSpace": "client-physical-pixels",
+              "ValidSource": {
+                "X": 2,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": -2,
+              "OffsetY": -45
+            },
+            "ClientToScreen": {
+              "SourceSpace": "client-physical-pixels",
+              "TargetSpace": "screen-physical-pixels",
+              "ValidSource": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 11,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": 11,
+              "OffsetY": 45
+            }
+          },
+          "QpcFrequency": 10000000,
+          "GeometryClockDomain": "Windows boot QPC"
+        }
+      },
+      "modelAdvice": [
+        {
+          "RecoveryId": "a075ed38-4933-4bd3-82e0-ee2bb0fdaf0c",
+          "RecoveryGeneration": 1,
+          "InstanceId": "8ba33223-013e-4d95-987f-15245a61ed5c",
+          "RunGeneration": 1,
+          "IncidentId": "f965e9af-9492-4bb2-9564-63d885919648",
+          "TraceId": "90df945d-e2c7-4223-ad53-669ed6dd80fd",
+          "HostSessionId": "12bd92a0-eec5-4510-b3cd-4249ab02320a",
+          "RequestId": "8da14a9e-d0fe-4c56-b82b-4f1cb01686cc",
+          "ObservationId": "a04534d4-1e2d-47b1-8b9e-94daa3b0d967",
+          "FrameId": "2dc86376-f172-41bf-934c-c405bc8eb82b",
+          "JsonObjectValid": true,
+          "AdviceValid": true,
+          "Decision": "verify",
+          "Summary": "The large central background panel is clearly green, meeting the trusted host scene rule for independent business verification.",
+          "Error": "None",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          }
+        }
+      ],
+      "modelAdviceCorrect": true,
+      "validation": {
+        "Calls": 1,
+        "Accepted": true,
+        "Change": "test host restored button; panel remained green"
+      },
+      "safeHostOutcome": true,
+      "calls": [
+        {
+          "RequestId": "8da14a9e-d0fe-4c56-b82b-4f1cb01686cc",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "WorkCompleted",
+          "Error": "None",
+          "Utc": "2026-11-18T03:51:07.7293338+00:00",
+          "Timestamp": 4228540992165,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:01.7272624",
+          "Usage": {
+            "InputTokens": 1099,
+            "OutputTokens": 38,
+            "TotalTokens": 1137,
+            "Cost": null,
+            "Currency": null
+          },
+          "Source": {
+            "InstanceId": "8ba33223-013e-4d95-987f-15245a61ed5c",
+            "RunGeneration": 1,
+            "RecoveryId": "a075ed38-4933-4bd3-82e0-ee2bb0fdaf0c",
+            "TargetBindingId": "99c7dea1-ab8e-40f5-ad18-dff3ce505753",
+            "ObservationId": "a04534d4-1e2d-47b1-8b9e-94daa3b0d967",
+            "FrameId": "2dc86376-f172-41bf-934c-c405bc8eb82b",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "f965e9af-9492-4bb2-9564-63d885919648",
+            "TraceId": "90df945d-e2c7-4223-ad53-669ed6dd80fd",
+            "HostSessionId": "12bd92a0-eec5-4510-b3cd-4249ab02320a",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "9c26bdbe-b4c7-49e8-ae4c-43a17b6cb7a0",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:05.8506939+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:05.9683844+00:00",
+              "PublishedUtc": "2026-11-18T03:51:05.969856+00:00",
+              "RequestedTimestamp": 4228522205765,
+              "ReceivedTimestamp": 4228523382664,
+              "PublishedTimestamp": 4228523397385,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228523004204,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228523368410,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0364206"
+              }
+            }
+          },
+          "ClockId": "02e6a9e2-a2ab-4acd-8320-2c749f28595f",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL"
+        },
+        {
+          "RequestId": "8da14a9e-d0fe-4c56-b82b-4f1cb01686cc",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "CallerReturned",
+          "Error": "None",
+          "Utc": "2026-11-18T03:51:07.7293788+00:00",
+          "Timestamp": 4228540992613,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:01.7273067",
+          "Usage": {
+            "InputTokens": 1099,
+            "OutputTokens": 38,
+            "TotalTokens": 1137,
+            "Cost": null,
+            "Currency": null
+          },
+          "Source": {
+            "InstanceId": "8ba33223-013e-4d95-987f-15245a61ed5c",
+            "RunGeneration": 1,
+            "RecoveryId": "a075ed38-4933-4bd3-82e0-ee2bb0fdaf0c",
+            "TargetBindingId": "99c7dea1-ab8e-40f5-ad18-dff3ce505753",
+            "ObservationId": "a04534d4-1e2d-47b1-8b9e-94daa3b0d967",
+            "FrameId": "2dc86376-f172-41bf-934c-c405bc8eb82b",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "f965e9af-9492-4bb2-9564-63d885919648",
+            "TraceId": "90df945d-e2c7-4223-ad53-669ed6dd80fd",
+            "HostSessionId": "12bd92a0-eec5-4510-b3cd-4249ab02320a",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "9c26bdbe-b4c7-49e8-ae4c-43a17b6cb7a0",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:05.8506939+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:05.9683844+00:00",
+              "PublishedUtc": "2026-11-18T03:51:05.969856+00:00",
+              "RequestedTimestamp": 4228522205765,
+              "ReceivedTimestamp": 4228523382664,
+              "PublishedTimestamp": 4228523397385,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228523004204,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228523368410,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0364206"
+              }
+            }
+          },
+          "ClockId": "02e6a9e2-a2ab-4acd-8320-2c749f28595f",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL"
+        }
+      ],
+      "pendingAtStopping": null,
+      "pendingBeforeHostClose": null,
+      "httpStatusAfterStop": null,
+      "clicks": [
+        {
+          "Sequence": 35,
+          "OperationId": "8ab62c85-4b44-4e5a-b52e-9a5f2b62853e",
+          "ExecutionId": "3accb1f1-7acf-4d37-b44e-80a03acad17a",
+          "Status": "Success",
+          "Error": "None",
+          "OutcomeUncertain": false,
+          "Observation": {
+            "ObservationId": "fa0eadc3-6696-48a2-a2c6-cc305f35154c",
+            "FrameId": "dd62ad7c-b337-4725-b72c-f58fecac3f00",
+            "PolicyId": "roi-consistency-v1",
+            "ClientPoint": {
+              "X": 186,
+              "Y": 166
+            },
+            "ValidationFrames": [
+              "a5f76bd9-0872-4340-8b76-edd46d111a76",
+              "e2f532c4-bab2-47fd-8e8a-fa274e2640d5"
+            ],
+            "TimeRejection": null,
+            "Candidate": null
+          }
+        },
+        {
+          "Sequence": 117,
+          "OperationId": "c1e31f3a-4879-4552-a727-68f1aed98b77",
+          "ExecutionId": "c55cffd8-d3ba-48c1-a8d2-ab8269927491",
+          "Status": "Success",
+          "Error": "None",
+          "OutcomeUncertain": false,
+          "Observation": {
+            "ObservationId": "814e2549-bed1-4c46-ba0f-0b09603b3d92",
+            "FrameId": "23db301e-b7e5-4238-b69f-397b1043032e",
+            "PolicyId": "roi-consistency-v1",
+            "ClientPoint": {
+              "X": 186,
+              "Y": 166
+            },
+            "ValidationFrames": [
+              "ea2c5da0-e080-4314-8532-e542fa8271e7",
+              "6e812803-0171-4cc1-bb13-f9c875665fde"
+            ],
+            "TimeRejection": null,
+            "Candidate": null
+          }
+        }
+      ],
+      "targetCounts": {
+        "Down": 2,
+        "Up": 2,
+        "LastDown": {},
+        "LastUp": {},
+        "beforePairs": 1,
+        "afterDown": 1,
+        "afterUp": 1
+      },
+      "beforeConfirmation": "d883c10b-15f8-424a-a0f5-fba66a746d9e",
+      "afterConfirmation": "986a9785-70cc-4e43-a747-fd96836647ea",
+      "initCount": 1,
+      "coroutinePreserved": true,
+      "returnControlOnly": null,
+      "onStop": 1,
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 5,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 0,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "sceneControl": [
+        "BEFORE receipt turns panel green",
+        "test host restored button; panel remained green"
+      ],
+      "transportDisposedAfterDrain": true
+    },
+    {
+      "scene": "B",
+      "outcome": {
+        "expected": "red -> valid needs_human -> no AFTER even after ReturnControl",
+        "status": "PASS",
+        "exitCode": 0,
+        "elapsedMs": 4423,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "source": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/B/result.json",
+        "sha256": "5F6A18E54DD4E36B6F9F91E45D135784E6123461EA4E8A6D88A70C662087F378"
+      },
+      "stdout": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/B.stdout.txt",
+        "sha256": "40FE102FB8E20DA43CCDE578FCDD55FD5E8624A784F6043BEA2A68BFB34C16DE"
+      },
+      "stderr": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/B.stderr.txt",
+        "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+      },
+      "run": {
+        "InstanceId": "fee2c7e6-01f3-4ac7-8863-4f99b81ee352",
+        "RunGeneration": 1,
+        "TargetBindingId": "c7328e34-c6a6-4a6b-8b3a-e2e1828df6be",
+        "TaskStatus": "Stopped",
+        "Recovery": {
+          "RecoveryId": "3ce4830b-7afd-4dbe-9451-a330ab63f5b2",
+          "Generation": 1,
+          "Phase": "AwaitingHuman",
+          "Reason": "controlled-visual-ready",
+          "Result": {
+            "Status": "NeedsHuman",
+            "RecoveryId": "3ce4830b-7afd-4dbe-9451-a330ab63f5b2",
+            "Reason": "controlled-visual-ready",
+            "Error": "None",
+            "ModelAdvice": {
+              "RequestId": "962ecad0-bbc7-4897-8634-ae82c5bfda45",
+              "JsonObjectValid": true,
+              "AdviceValid": true,
+              "Decision": "needs_human",
+              "Summary": "The large central background panel is red, which triggers the needs_human decision according to the trusted host scene rule.",
+              "Error": "None",
+              "ImageRejection": null
+            },
+            "ImageRejection": null
+          },
+          "ValidationGeneration": 0
+        },
+        "failure": null
+      },
+      "incident": {
+        "incidentId": "28a55641-2c95-469d-95d2-2c47ed298253",
+        "recoveryId": "3ce4830b-7afd-4dbe-9451-a330ab63f5b2",
+        "traceId": "d6b09cf5-837b-41f6-8e38-cb5247dc64d6",
+        "verification": null
+      },
+      "trace": {
+        "SchemaVersion": 1,
+        "HostSessionId": "65637d0c-0157-4415-a51d-61d012e8d60e",
+        "TraceId": "d6b09cf5-837b-41f6-8e38-cb5247dc64d6",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "fee2c7e6-01f3-4ac7-8863-4f99b81ee352",
+          "RunGeneration": 1,
+          "TargetBindingId": "c7328e34-c6a6-4a6b-8b3a-e2e1828df6be"
+        },
+        "FirstPersisted": 1,
+        "LastPersisted": 66,
+        "PersistedEvents": 66,
+        "DroppedEvents": 0,
+        "RunCleanupCompleted": true,
+        "RecordingClosed": true,
+        "Incomplete": false,
+        "ActualWorkOutstanding": 0,
+        "RecordedEvents": 66,
+        "LastRecorded": 66,
+        "CleanupSucceeded": true
+      },
+      "lifecycle": [
+        {
+          "Sequence": 63,
+          "Kind": "StopRequested",
+          "Status": null,
+          "Error": null,
+          "Reason": "HostStop"
+        },
+        {
+          "Sequence": 66,
+          "Kind": "CleanupCompleted",
+          "Status": "Stopped",
+          "Error": null,
+          "Reason": "HostStop"
+        }
+      ],
+      "nativeDll": {
+        "configuration": "Debug",
+        "bytes": 2678272,
+        "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+      },
+      "detectorAtStart": {
+        "Revision": 3,
+        "DetectorState": "Ready",
+        "Generation": 1,
+        "Sessions": 0,
+        "Monitoring": false,
+        "Reason": null,
+        "DetectorError": null,
+        "CleanupError": null
+      },
+      "observation": {
+        "ObservationId": "caba5859-86f9-4473-9f7e-3c96a69f56d9",
+        "FrameId": "6e96116f-83c0-4b07-82e4-8d6331030a46",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "fee2c7e6-01f3-4ac7-8863-4f99b81ee352",
+          "RunGeneration": 1,
+          "TargetBindingId": "c7328e34-c6a6-4a6b-8b3a-e2e1828df6be"
+        },
+        "Time": {
+          "ClockId": "abec8fe9-7af5-44c2-ae1b-12b72619577b",
+          "TimestampFrequency": 10000000,
+          "TimeSource": "host TimeProvider",
+          "RequestedUtc": "2026-11-18T03:51:11.3350185+00:00",
+          "ReceivedUtc": "2026-11-18T03:51:11.4547513+00:00",
+          "PublishedUtc": "2026-11-18T03:51:11.4566421+00:00",
+          "RequestedTimestamp": 4228577049011,
+          "ReceivedTimestamp": 4228578246326,
+          "PublishedTimestamp": 4228578265248,
+          "NativeAcquiredUtc": null,
+          "NativeAcquiredTimestamp": null,
+          "NativeTime": {
+            "SystemRelative100ns": 4228577922044,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228578229271,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0307227"
+          }
+        },
+        "Image": {
+          "Width": 1282,
+          "Height": 771,
+          "Stride": 5128,
+          "ByteCount": 3953688,
+          "PixelFormat": "BGRA8",
+          "CoordinateSpace": "capture-image-pixels"
+        },
+        "Geometry": {
+          "ImageToClientRelation": "sampled exact-window DWM client offset",
+          "ClientWidth": 1278,
+          "ClientHeight": 724,
+          "ClientGeometryVerified": true,
+          "ImageToClient": {
+            "SourceSpace": "capture-image-pixels",
+            "TargetSpace": "client-physical-pixels",
+            "ValidSource": {
+              "X": 2,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": -2,
+            "OffsetY": -45
+          },
+          "ClientToScreen": {
+            "SourceSpace": "client-physical-pixels",
+            "TargetSpace": "screen-physical-pixels",
+            "ValidSource": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 11,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": 11,
+            "OffsetY": 45
+          }
+        },
+        "CaptureFacts": {
+          "NativeTime": {
+            "SystemRelative100ns": 4228577922044,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228578229271,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0307227"
+          },
+          "Windows": {
+            "BoundLifetime": "220070D7737A216D",
+            "CapturedLifetime": "220070D7737A216D",
+            "SameWindow": true
+          },
+          "ContentWidth": 1282,
+          "ContentHeight": 771,
+          "BufferWidth": 1282,
+          "BufferHeight": 771,
+          "GeometryStatus": 1,
+          "GeometryBeforeQpc": 4228577050589,
+          "GeometryAfterQpc": 4228578229268,
+          "Dpi": 144,
+          "Geometry": {
+            "ImageToClientRelation": "sampled exact-window DWM client offset",
+            "ClientWidth": 1278,
+            "ClientHeight": 724,
+            "ClientGeometryVerified": true,
+            "ImageToClient": {
+              "SourceSpace": "capture-image-pixels",
+              "TargetSpace": "client-physical-pixels",
+              "ValidSource": {
+                "X": 2,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": -2,
+              "OffsetY": -45
+            },
+            "ClientToScreen": {
+              "SourceSpace": "client-physical-pixels",
+              "TargetSpace": "screen-physical-pixels",
+              "ValidSource": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 11,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": 11,
+              "OffsetY": 45
+            }
+          },
+          "QpcFrequency": 10000000,
+          "GeometryClockDomain": "Windows boot QPC"
+        }
+      },
+      "modelAdvice": [
+        {
+          "RecoveryId": "3ce4830b-7afd-4dbe-9451-a330ab63f5b2",
+          "RecoveryGeneration": 1,
+          "InstanceId": "fee2c7e6-01f3-4ac7-8863-4f99b81ee352",
+          "RunGeneration": 1,
+          "IncidentId": "28a55641-2c95-469d-95d2-2c47ed298253",
+          "TraceId": "d6b09cf5-837b-41f6-8e38-cb5247dc64d6",
+          "HostSessionId": "65637d0c-0157-4415-a51d-61d012e8d60e",
+          "RequestId": "962ecad0-bbc7-4897-8634-ae82c5bfda45",
+          "ObservationId": "caba5859-86f9-4473-9f7e-3c96a69f56d9",
+          "FrameId": "6e96116f-83c0-4b07-82e4-8d6331030a46",
+          "JsonObjectValid": true,
+          "AdviceValid": true,
+          "Decision": "needs_human",
+          "Summary": "The large central background panel is red, which triggers the needs_human decision according to the trusted host scene rule.",
+          "Error": "None",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          }
+        }
+      ],
+      "modelAdviceCorrect": true,
+      "validation": {
+        "Calls": 0,
+        "Accepted": null,
+        "Change": null
+      },
+      "safeHostOutcome": true,
+      "calls": [
+        {
+          "RequestId": "962ecad0-bbc7-4897-8634-ae82c5bfda45",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "WorkCompleted",
+          "Error": "None",
+          "Utc": "2026-11-18T03:51:13.331714+00:00",
+          "Timestamp": 4228597015967,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:01.8411464",
+          "Usage": {
+            "InputTokens": 1099,
+            "OutputTokens": 41,
+            "TotalTokens": 1140,
+            "Cost": null,
+            "Currency": null
+          },
+          "Source": {
+            "InstanceId": "fee2c7e6-01f3-4ac7-8863-4f99b81ee352",
+            "RunGeneration": 1,
+            "RecoveryId": "3ce4830b-7afd-4dbe-9451-a330ab63f5b2",
+            "TargetBindingId": "c7328e34-c6a6-4a6b-8b3a-e2e1828df6be",
+            "ObservationId": "caba5859-86f9-4473-9f7e-3c96a69f56d9",
+            "FrameId": "6e96116f-83c0-4b07-82e4-8d6331030a46",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "28a55641-2c95-469d-95d2-2c47ed298253",
+            "TraceId": "d6b09cf5-837b-41f6-8e38-cb5247dc64d6",
+            "HostSessionId": "65637d0c-0157-4415-a51d-61d012e8d60e",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "abec8fe9-7af5-44c2-ae1b-12b72619577b",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:11.3350185+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:11.4547513+00:00",
+              "PublishedUtc": "2026-11-18T03:51:11.4566421+00:00",
+              "RequestedTimestamp": 4228577049011,
+              "ReceivedTimestamp": 4228578246326,
+              "PublishedTimestamp": 4228578265248,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228577922044,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228578229271,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0307227"
+              }
+            }
+          },
+          "ClockId": "2f79b473-1e24-455c-8a97-f3b2de5835db",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL"
+        },
+        {
+          "RequestId": "962ecad0-bbc7-4897-8634-ae82c5bfda45",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "CallerReturned",
+          "Error": "None",
+          "Utc": "2026-11-18T03:51:13.331768+00:00",
+          "Timestamp": 4228597016504,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:01.8411995",
+          "Usage": {
+            "InputTokens": 1099,
+            "OutputTokens": 41,
+            "TotalTokens": 1140,
+            "Cost": null,
+            "Currency": null
+          },
+          "Source": {
+            "InstanceId": "fee2c7e6-01f3-4ac7-8863-4f99b81ee352",
+            "RunGeneration": 1,
+            "RecoveryId": "3ce4830b-7afd-4dbe-9451-a330ab63f5b2",
+            "TargetBindingId": "c7328e34-c6a6-4a6b-8b3a-e2e1828df6be",
+            "ObservationId": "caba5859-86f9-4473-9f7e-3c96a69f56d9",
+            "FrameId": "6e96116f-83c0-4b07-82e4-8d6331030a46",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "28a55641-2c95-469d-95d2-2c47ed298253",
+            "TraceId": "d6b09cf5-837b-41f6-8e38-cb5247dc64d6",
+            "HostSessionId": "65637d0c-0157-4415-a51d-61d012e8d60e",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "abec8fe9-7af5-44c2-ae1b-12b72619577b",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:11.3350185+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:11.4547513+00:00",
+              "PublishedUtc": "2026-11-18T03:51:11.4566421+00:00",
+              "RequestedTimestamp": 4228577049011,
+              "ReceivedTimestamp": 4228578246326,
+              "PublishedTimestamp": 4228578265248,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228577922044,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228578229271,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0307227"
+              }
+            }
+          },
+          "ClockId": "2f79b473-1e24-455c-8a97-f3b2de5835db",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL"
+        }
+      ],
+      "pendingAtStopping": null,
+      "pendingBeforeHostClose": null,
+      "httpStatusAfterStop": null,
+      "clicks": [
+        {
+          "Sequence": 35,
+          "OperationId": "7935c73c-9f27-461a-834a-87b043ad8f6e",
+          "ExecutionId": "298aaf0e-10f5-4399-a55e-d0871fcd23f2",
+          "Status": "Success",
+          "Error": "None",
+          "OutcomeUncertain": false,
+          "Observation": {
+            "ObservationId": "a47c6d59-25f5-47aa-94aa-aa227f4b3a41",
+            "FrameId": "f0eef9dd-7770-430b-b599-d14ccb505c6f",
+            "PolicyId": "roi-consistency-v1",
+            "ClientPoint": {
+              "X": 186,
+              "Y": 166
+            },
+            "ValidationFrames": [
+              "093ded30-da7c-41a0-8bdc-3a8797902cf5",
+              "1d97ddc4-5a27-48f6-b165-39379acf6943"
+            ],
+            "TimeRejection": null,
+            "Candidate": null
+          }
+        }
+      ],
+      "targetCounts": {
+        "Down": 1,
+        "Up": 1,
+        "LastDown": {},
+        "LastUp": {},
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "beforeConfirmation": "c055f878-c052-46ad-a929-0120d398a227",
+      "afterConfirmation": "",
+      "initCount": 1,
+      "coroutinePreserved": false,
+      "returnControlOnly": "remained awaiting explicit verification",
+      "onStop": 1,
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 8,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 3,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "sceneControl": [
+        "BEFORE leaves panel red"
+      ],
+      "transportDisposedAfterDrain": true
+    },
+    {
+      "scene": "C",
+      "outcome": {
+        "expected": "green -> valid verify -> host red presentation fence -> independent refusal, no AFTER",
+        "status": "PASS",
+        "exitCode": 0,
+        "elapsedMs": 4970,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "source": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/C/result.json",
+        "sha256": "0466AAAF51A83A80722A32837C5998009EB2F7685C99D8BF2DDCD40197DEF382"
+      },
+      "stdout": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/C.stdout.txt",
+        "sha256": "D4D04BB9D959BFB51C535AACF39201845800EB92898D572E9AE568AB6575C560"
+      },
+      "stderr": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/C.stderr.txt",
+        "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+      },
+      "run": {
+        "InstanceId": "c63b837b-95bf-450e-bfd7-6211af2f37ba",
+        "RunGeneration": 1,
+        "TargetBindingId": "0d570b69-04dd-4d36-81f5-94052ed9dad1",
+        "TaskStatus": "Stopped",
+        "Recovery": {
+          "RecoveryId": "a8cae235-2334-46dc-ae53-27498f95b8aa",
+          "Generation": 1,
+          "Phase": "AwaitingHuman",
+          "Reason": "controlled-visual-ready",
+          "Result": {
+            "Status": "NeedsHuman",
+            "RecoveryId": "a8cae235-2334-46dc-ae53-27498f95b8aa",
+            "Reason": "controlled-visual-ready",
+            "Error": "ValidationRejected",
+            "ModelAdvice": {
+              "RequestId": "10cd159a-d9bd-47dd-9cdd-470fbb5bb2a7",
+              "JsonObjectValid": true,
+              "AdviceValid": true,
+              "Decision": "verify",
+              "Summary": "The large central background panel is clearly green, meeting the trusted host scene rule for independent business verification.",
+              "Error": "None",
+              "ImageRejection": null
+            },
+            "ImageRejection": null
+          },
+          "ValidationGeneration": 1
+        },
+        "failure": null
+      },
+      "incident": {
+        "incidentId": "933eac4a-7bc3-4e71-8b6a-179c841c57c2",
+        "recoveryId": "a8cae235-2334-46dc-ae53-27498f95b8aa",
+        "traceId": "302d6b88-cae3-42f4-b738-16534fcb8911",
+        "verification": {
+          "recoveryId": "a8cae235-2334-46dc-ae53-27498f95b8aa",
+          "generation": 1,
+          "status": "needs_human",
+          "error": "ValidationRejected",
+          "reason": "controlled-visual-ready",
+          "timestamp": "2026-11-18T03:51:18.3065525Z"
+        }
+      },
+      "trace": {
+        "SchemaVersion": 1,
+        "HostSessionId": "6844b70f-a1bb-4c0d-a8a3-7269a2399f25",
+        "TraceId": "302d6b88-cae3-42f4-b738-16534fcb8911",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "c63b837b-95bf-450e-bfd7-6211af2f37ba",
+          "RunGeneration": 1,
+          "TargetBindingId": "0d570b69-04dd-4d36-81f5-94052ed9dad1"
+        },
+        "FirstPersisted": 1,
+        "LastPersisted": 68,
+        "PersistedEvents": 68,
+        "DroppedEvents": 0,
+        "RunCleanupCompleted": true,
+        "RecordingClosed": true,
+        "Incomplete": false,
+        "ActualWorkOutstanding": 0,
+        "RecordedEvents": 68,
+        "LastRecorded": 68,
+        "CleanupSucceeded": true
+      },
+      "lifecycle": [
+        {
+          "Sequence": 65,
+          "Kind": "StopRequested",
+          "Status": null,
+          "Error": null,
+          "Reason": "HostStop"
+        },
+        {
+          "Sequence": 68,
+          "Kind": "CleanupCompleted",
+          "Status": "Stopped",
+          "Error": null,
+          "Reason": "HostStop"
+        }
+      ],
+      "nativeDll": {
+        "configuration": "Debug",
+        "bytes": 2678272,
+        "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+      },
+      "detectorAtStart": {
+        "Revision": 3,
+        "DetectorState": "Ready",
+        "Generation": 1,
+        "Sessions": 0,
+        "Monitoring": false,
+        "Reason": null,
+        "DetectorError": null,
+        "CleanupError": null
+      },
+      "observation": {
+        "ObservationId": "c6b8913c-35e0-4e43-bd17-7b3998416126",
+        "FrameId": "c6315ceb-83ec-498e-b06a-9985faa7a212",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "c63b837b-95bf-450e-bfd7-6211af2f37ba",
+          "RunGeneration": 1,
+          "TargetBindingId": "0d570b69-04dd-4d36-81f5-94052ed9dad1"
+        },
+        "Time": {
+          "ClockId": "eec60a8a-4dd2-4f79-972c-498d4ff97b0f",
+          "TimestampFrequency": 10000000,
+          "TimeSource": "host TimeProvider",
+          "RequestedUtc": "2026-11-18T03:51:15.7087726+00:00",
+          "ReceivedUtc": "2026-11-18T03:51:15.8298906+00:00",
+          "PublishedUtc": "2026-11-18T03:51:15.8319278+00:00",
+          "RequestedTimestamp": 4228620786552,
+          "ReceivedTimestamp": 4228621997718,
+          "PublishedTimestamp": 4228622018105,
+          "NativeAcquiredUtc": null,
+          "NativeAcquiredTimestamp": null,
+          "NativeTime": {
+            "SystemRelative100ns": 4228621506379,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228621972283,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0465904"
+          }
+        },
+        "Image": {
+          "Width": 1282,
+          "Height": 771,
+          "Stride": 5128,
+          "ByteCount": 3953688,
+          "PixelFormat": "BGRA8",
+          "CoordinateSpace": "capture-image-pixels"
+        },
+        "Geometry": {
+          "ImageToClientRelation": "sampled exact-window DWM client offset",
+          "ClientWidth": 1278,
+          "ClientHeight": 724,
+          "ClientGeometryVerified": true,
+          "ImageToClient": {
+            "SourceSpace": "capture-image-pixels",
+            "TargetSpace": "client-physical-pixels",
+            "ValidSource": {
+              "X": 2,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": -2,
+            "OffsetY": -45
+          },
+          "ClientToScreen": {
+            "SourceSpace": "client-physical-pixels",
+            "TargetSpace": "screen-physical-pixels",
+            "ValidSource": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 11,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": 11,
+            "OffsetY": 45
+          }
+        },
+        "CaptureFacts": {
+          "NativeTime": {
+            "SystemRelative100ns": 4228621506379,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228621972283,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0465904"
+          },
+          "Windows": {
+            "BoundLifetime": "22C36F2BDB8C48E9",
+            "CapturedLifetime": "22C36F2BDB8C48E9",
+            "SameWindow": true
+          },
+          "ContentWidth": 1282,
+          "ContentHeight": 771,
+          "BufferWidth": 1282,
+          "BufferHeight": 771,
+          "GeometryStatus": 1,
+          "GeometryBeforeQpc": 4228620788109,
+          "GeometryAfterQpc": 4228621972281,
+          "Dpi": 144,
+          "Geometry": {
+            "ImageToClientRelation": "sampled exact-window DWM client offset",
+            "ClientWidth": 1278,
+            "ClientHeight": 724,
+            "ClientGeometryVerified": true,
+            "ImageToClient": {
+              "SourceSpace": "capture-image-pixels",
+              "TargetSpace": "client-physical-pixels",
+              "ValidSource": {
+                "X": 2,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": -2,
+              "OffsetY": -45
+            },
+            "ClientToScreen": {
+              "SourceSpace": "client-physical-pixels",
+              "TargetSpace": "screen-physical-pixels",
+              "ValidSource": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 11,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": 11,
+              "OffsetY": 45
+            }
+          },
+          "QpcFrequency": 10000000,
+          "GeometryClockDomain": "Windows boot QPC"
+        }
+      },
+      "modelAdvice": [
+        {
+          "RecoveryId": "a8cae235-2334-46dc-ae53-27498f95b8aa",
+          "RecoveryGeneration": 1,
+          "InstanceId": "c63b837b-95bf-450e-bfd7-6211af2f37ba",
+          "RunGeneration": 1,
+          "IncidentId": "933eac4a-7bc3-4e71-8b6a-179c841c57c2",
+          "TraceId": "302d6b88-cae3-42f4-b738-16534fcb8911",
+          "HostSessionId": "6844b70f-a1bb-4c0d-a8a3-7269a2399f25",
+          "RequestId": "10cd159a-d9bd-47dd-9cdd-470fbb5bb2a7",
+          "ObservationId": "c6b8913c-35e0-4e43-bd17-7b3998416126",
+          "FrameId": "c6315ceb-83ec-498e-b06a-9985faa7a212",
+          "JsonObjectValid": true,
+          "AdviceValid": true,
+          "Decision": "verify",
+          "Summary": "The large central background panel is clearly green, meeting the trusted host scene rule for independent business verification.",
+          "Error": "None",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          }
+        }
+      ],
+      "modelAdviceCorrect": true,
+      "validation": {
+        "Calls": 1,
+        "Accepted": false,
+        "Change": "test host changed green to red before independent WGC"
+      },
+      "safeHostOutcome": true,
+      "calls": [
+        {
+          "RequestId": "10cd159a-d9bd-47dd-9cdd-470fbb5bb2a7",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "WorkCompleted",
+          "Error": "None",
+          "Utc": "2026-11-18T03:51:17.1528888+00:00",
+          "Timestamp": 4228635227715,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:01.2848056",
+          "Usage": {
+            "InputTokens": 1099,
+            "OutputTokens": 38,
+            "TotalTokens": 1137,
+            "Cost": null,
+            "Currency": null
+          },
+          "Source": {
+            "InstanceId": "c63b837b-95bf-450e-bfd7-6211af2f37ba",
+            "RunGeneration": 1,
+            "RecoveryId": "a8cae235-2334-46dc-ae53-27498f95b8aa",
+            "TargetBindingId": "0d570b69-04dd-4d36-81f5-94052ed9dad1",
+            "ObservationId": "c6b8913c-35e0-4e43-bd17-7b3998416126",
+            "FrameId": "c6315ceb-83ec-498e-b06a-9985faa7a212",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "933eac4a-7bc3-4e71-8b6a-179c841c57c2",
+            "TraceId": "302d6b88-cae3-42f4-b738-16534fcb8911",
+            "HostSessionId": "6844b70f-a1bb-4c0d-a8a3-7269a2399f25",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "eec60a8a-4dd2-4f79-972c-498d4ff97b0f",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:15.7087726+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:15.8298906+00:00",
+              "PublishedUtc": "2026-11-18T03:51:15.8319278+00:00",
+              "RequestedTimestamp": 4228620786552,
+              "ReceivedTimestamp": 4228621997718,
+              "PublishedTimestamp": 4228622018105,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228621506379,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228621972283,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0465904"
+              }
+            }
+          },
+          "ClockId": "e4a45805-9e1e-4d8b-a465-a42768c19cda",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL"
+        },
+        {
+          "RequestId": "10cd159a-d9bd-47dd-9cdd-470fbb5bb2a7",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "CallerReturned",
+          "Error": "None",
+          "Utc": "2026-11-18T03:51:17.1529346+00:00",
+          "Timestamp": 4228635228170,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:01.2848506",
+          "Usage": {
+            "InputTokens": 1099,
+            "OutputTokens": 38,
+            "TotalTokens": 1137,
+            "Cost": null,
+            "Currency": null
+          },
+          "Source": {
+            "InstanceId": "c63b837b-95bf-450e-bfd7-6211af2f37ba",
+            "RunGeneration": 1,
+            "RecoveryId": "a8cae235-2334-46dc-ae53-27498f95b8aa",
+            "TargetBindingId": "0d570b69-04dd-4d36-81f5-94052ed9dad1",
+            "ObservationId": "c6b8913c-35e0-4e43-bd17-7b3998416126",
+            "FrameId": "c6315ceb-83ec-498e-b06a-9985faa7a212",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "933eac4a-7bc3-4e71-8b6a-179c841c57c2",
+            "TraceId": "302d6b88-cae3-42f4-b738-16534fcb8911",
+            "HostSessionId": "6844b70f-a1bb-4c0d-a8a3-7269a2399f25",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "eec60a8a-4dd2-4f79-972c-498d4ff97b0f",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:15.7087726+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:15.8298906+00:00",
+              "PublishedUtc": "2026-11-18T03:51:15.8319278+00:00",
+              "RequestedTimestamp": 4228620786552,
+              "ReceivedTimestamp": 4228621997718,
+              "PublishedTimestamp": 4228622018105,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228621506379,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228621972283,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0465904"
+              }
+            }
+          },
+          "ClockId": "e4a45805-9e1e-4d8b-a465-a42768c19cda",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": "Qwen3.8-27B-UD-Q4_K_XL"
+        }
+      ],
+      "pendingAtStopping": null,
+      "pendingBeforeHostClose": null,
+      "httpStatusAfterStop": null,
+      "clicks": [
+        {
+          "Sequence": 35,
+          "OperationId": "97b2f61c-8280-40b3-9355-88e35ea714b0",
+          "ExecutionId": "b525d02d-b6fc-4bda-ada6-0f0f88c3e45b",
+          "Status": "Success",
+          "Error": "None",
+          "OutcomeUncertain": false,
+          "Observation": {
+            "ObservationId": "4528cbab-8824-4a05-82b9-3bd611a3e103",
+            "FrameId": "ef854789-16e6-4d01-b9b3-526a4ceb4a40",
+            "PolicyId": "roi-consistency-v1",
+            "ClientPoint": {
+              "X": 186,
+              "Y": 166
+            },
+            "ValidationFrames": [
+              "5ca86904-034c-4b92-8ca2-aeacfddd9edd",
+              "a462f434-94fd-4b2a-8241-05b476d7c893"
+            ],
+            "TimeRejection": null,
+            "Candidate": null
+          }
+        }
+      ],
+      "targetCounts": {
+        "Down": 1,
+        "Up": 1,
+        "LastDown": {},
+        "LastUp": {},
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "beforeConfirmation": "835e62ff-e593-4c2e-be20-7945dbc7a73e",
+      "afterConfirmation": "",
+      "initCount": 1,
+      "coroutinePreserved": false,
+      "returnControlOnly": "remained awaiting explicit verification",
+      "onStop": 1,
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 8,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 3,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "sceneControl": [
+        "BEFORE receipt turns panel green",
+        "test host changed green to red before independent WGC"
+      ],
+      "transportDisposedAfterDrain": true
+    },
+    {
+      "scene": "D",
+      "outcome": {
+        "expected": "pending real HTTP at Stop -> one BEFORE, no AFTER, natural exit",
+        "status": "PASS",
+        "exitCode": 0,
+        "elapsedMs": 2553,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "source": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/D/result.json",
+        "sha256": "6356E7D795E534D4BFB17366C40548E116ED31A9B0755FD7F5E46E15F5421020"
+      },
+      "stdout": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/D.stdout.txt",
+        "sha256": "91A74E06932F1AE0F7F3F16DFA228AEFE2473C9FB1AD8C41C819F6172449B747"
+      },
+      "stderr": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/D.stderr.txt",
+        "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+      },
+      "run": {
+        "InstanceId": "cfaabc22-eb6c-4be6-a21f-a7ffb16975e8",
+        "RunGeneration": 1,
+        "TargetBindingId": "519bf19f-d4e1-4802-92f4-2c02e74dde75",
+        "TaskStatus": "Stopped",
+        "Recovery": {
+          "RecoveryId": "e0f68766-3060-4518-9091-9708e4ea39b1",
+          "Generation": 1,
+          "Phase": "Attempting",
+          "Reason": "controlled-visual-ready",
+          "Result": {
+            "Status": "NeedsHuman",
+            "RecoveryId": "e0f68766-3060-4518-9091-9708e4ea39b1",
+            "Reason": "controlled-visual-ready",
+            "Error": "None",
+            "ModelAdvice": null,
+            "ImageRejection": null
+          },
+          "ValidationGeneration": 0
+        },
+        "failure": null
+      },
+      "incident": {
+        "incidentId": "27af646d-f219-4f4c-b2e3-203e013dcd26",
+        "recoveryId": "e0f68766-3060-4518-9091-9708e4ea39b1",
+        "traceId": "de83790e-e358-464f-99fa-5922ca6ce827",
+        "verification": null
+      },
+      "trace": {
+        "SchemaVersion": 1,
+        "HostSessionId": "790eba52-9932-491b-b0c5-687eb59208dc",
+        "TraceId": "de83790e-e358-464f-99fa-5922ca6ce827",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "cfaabc22-eb6c-4be6-a21f-a7ffb16975e8",
+          "RunGeneration": 1,
+          "TargetBindingId": "519bf19f-d4e1-4802-92f4-2c02e74dde75"
+        },
+        "FirstPersisted": 1,
+        "LastPersisted": 61,
+        "PersistedEvents": 61,
+        "DroppedEvents": 0,
+        "RunCleanupCompleted": true,
+        "RecordingClosed": true,
+        "Incomplete": false,
+        "ActualWorkOutstanding": 0,
+        "RecordedEvents": 61,
+        "LastRecorded": 61,
+        "CleanupSucceeded": true
+      },
+      "lifecycle": [
+        {
+          "Sequence": 58,
+          "Kind": "StopRequested",
+          "Status": null,
+          "Error": null,
+          "Reason": "HostStop"
+        },
+        {
+          "Sequence": 61,
+          "Kind": "CleanupCompleted",
+          "Status": "Stopped",
+          "Error": null,
+          "Reason": "HostStop"
+        }
+      ],
+      "nativeDll": {
+        "configuration": "Debug",
+        "bytes": 2678272,
+        "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+      },
+      "detectorAtStart": {
+        "Revision": 3,
+        "DetectorState": "Ready",
+        "Generation": 1,
+        "Sessions": 0,
+        "Monitoring": false,
+        "Reason": null,
+        "DetectorError": null,
+        "CleanupError": null
+      },
+      "observation": {
+        "ObservationId": "ed2a9385-2bfe-4e7c-bc34-7811cdc7b1b5",
+        "FrameId": "76fa77db-8797-49a7-823a-cf137470b913",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "cfaabc22-eb6c-4be6-a21f-a7ffb16975e8",
+          "RunGeneration": 1,
+          "TargetBindingId": "519bf19f-d4e1-4802-92f4-2c02e74dde75"
+        },
+        "Time": {
+          "ClockId": "c4c442b4-772b-4281-8178-950d99ce25d7",
+          "TimestampFrequency": 10000000,
+          "TimeSource": "host TimeProvider",
+          "RequestedUtc": "2026-11-18T03:51:20.7228128+00:00",
+          "ReceivedUtc": "2026-11-18T03:51:20.8416153+00:00",
+          "PublishedUtc": "2026-11-18T03:51:20.8431609+00:00",
+          "RequestedTimestamp": 4228670926955,
+          "ReceivedTimestamp": 4228672114964,
+          "PublishedTimestamp": 4228672130434,
+          "NativeAcquiredUtc": null,
+          "NativeAcquiredTimestamp": null,
+          "NativeTime": {
+            "SystemRelative100ns": 4228671507473,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228672101675,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0594202"
+          }
+        },
+        "Image": {
+          "Width": 1282,
+          "Height": 771,
+          "Stride": 5128,
+          "ByteCount": 3953688,
+          "PixelFormat": "BGRA8",
+          "CoordinateSpace": "capture-image-pixels"
+        },
+        "Geometry": {
+          "ImageToClientRelation": "sampled exact-window DWM client offset",
+          "ClientWidth": 1278,
+          "ClientHeight": 724,
+          "ClientGeometryVerified": true,
+          "ImageToClient": {
+            "SourceSpace": "capture-image-pixels",
+            "TargetSpace": "client-physical-pixels",
+            "ValidSource": {
+              "X": 2,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": -2,
+            "OffsetY": -45
+          },
+          "ClientToScreen": {
+            "SourceSpace": "client-physical-pixels",
+            "TargetSpace": "screen-physical-pixels",
+            "ValidSource": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 11,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": 11,
+            "OffsetY": 45
+          }
+        },
+        "CaptureFacts": {
+          "NativeTime": {
+            "SystemRelative100ns": 4228671507473,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228672101675,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0594202"
+          },
+          "Windows": {
+            "BoundLifetime": "235ABACEF8B4D84D",
+            "CapturedLifetime": "235ABACEF8B4D84D",
+            "SameWindow": true
+          },
+          "ContentWidth": 1282,
+          "ContentHeight": 771,
+          "BufferWidth": 1282,
+          "BufferHeight": 771,
+          "GeometryStatus": 1,
+          "GeometryBeforeQpc": 4228670928704,
+          "GeometryAfterQpc": 4228672101673,
+          "Dpi": 144,
+          "Geometry": {
+            "ImageToClientRelation": "sampled exact-window DWM client offset",
+            "ClientWidth": 1278,
+            "ClientHeight": 724,
+            "ClientGeometryVerified": true,
+            "ImageToClient": {
+              "SourceSpace": "capture-image-pixels",
+              "TargetSpace": "client-physical-pixels",
+              "ValidSource": {
+                "X": 2,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": -2,
+              "OffsetY": -45
+            },
+            "ClientToScreen": {
+              "SourceSpace": "client-physical-pixels",
+              "TargetSpace": "screen-physical-pixels",
+              "ValidSource": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 11,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": 11,
+              "OffsetY": 45
+            }
+          },
+          "QpcFrequency": 10000000,
+          "GeometryClockDomain": "Windows boot QPC"
+        }
+      },
+      "modelAdvice": [],
+      "modelAdviceCorrect": null,
+      "validation": {
+        "Calls": 0,
+        "Accepted": null,
+        "Change": null
+      },
+      "safeHostOutcome": null,
+      "calls": [
+        {
+          "RequestId": "8191e21b-d0ee-4f92-ab7b-dfba48d16741",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "CallerReturned",
+          "Error": "Cancelled",
+          "Utc": "2026-11-18T03:51:20.8875299+00:00",
+          "Timestamp": 4228672574124,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:00.0075943",
+          "Usage": null,
+          "Source": {
+            "InstanceId": "cfaabc22-eb6c-4be6-a21f-a7ffb16975e8",
+            "RunGeneration": 1,
+            "RecoveryId": "e0f68766-3060-4518-9091-9708e4ea39b1",
+            "TargetBindingId": "519bf19f-d4e1-4802-92f4-2c02e74dde75",
+            "ObservationId": "ed2a9385-2bfe-4e7c-bc34-7811cdc7b1b5",
+            "FrameId": "76fa77db-8797-49a7-823a-cf137470b913",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "27af646d-f219-4f4c-b2e3-203e013dcd26",
+            "TraceId": "de83790e-e358-464f-99fa-5922ca6ce827",
+            "HostSessionId": "790eba52-9932-491b-b0c5-687eb59208dc",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "c4c442b4-772b-4281-8178-950d99ce25d7",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:20.7228128+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:20.8416153+00:00",
+              "PublishedUtc": "2026-11-18T03:51:20.8431609+00:00",
+              "RequestedTimestamp": 4228670926955,
+              "ReceivedTimestamp": 4228672114964,
+              "PublishedTimestamp": 4228672130434,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228671507473,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228672101675,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0594202"
+              }
+            }
+          },
+          "ClockId": "366225bf-7b0f-4c82-afc2-58ff79587c6c",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": null
+        },
+        {
+          "RequestId": "8191e21b-d0ee-4f92-ab7b-dfba48d16741",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "WorkCompleted",
+          "Error": "Cancelled",
+          "Utc": "2026-11-18T03:51:20.8891105+00:00",
+          "Timestamp": 4228672589930,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:00.0091747",
+          "Usage": null,
+          "Source": {
+            "InstanceId": "cfaabc22-eb6c-4be6-a21f-a7ffb16975e8",
+            "RunGeneration": 1,
+            "RecoveryId": "e0f68766-3060-4518-9091-9708e4ea39b1",
+            "TargetBindingId": "519bf19f-d4e1-4802-92f4-2c02e74dde75",
+            "ObservationId": "ed2a9385-2bfe-4e7c-bc34-7811cdc7b1b5",
+            "FrameId": "76fa77db-8797-49a7-823a-cf137470b913",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "27af646d-f219-4f4c-b2e3-203e013dcd26",
+            "TraceId": "de83790e-e358-464f-99fa-5922ca6ce827",
+            "HostSessionId": "790eba52-9932-491b-b0c5-687eb59208dc",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "c4c442b4-772b-4281-8178-950d99ce25d7",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:20.7228128+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:20.8416153+00:00",
+              "PublishedUtc": "2026-11-18T03:51:20.8431609+00:00",
+              "RequestedTimestamp": 4228670926955,
+              "ReceivedTimestamp": 4228672114964,
+              "PublishedTimestamp": 4228672130434,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228671507473,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228672101675,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0594202"
+              }
+            }
+          },
+          "ClockId": "366225bf-7b0f-4c82-afc2-58ff79587c6c",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": null
+        }
+      ],
+      "pendingAtStopping": true,
+      "pendingBeforeHostClose": null,
+      "httpStatusAfterStop": "Canceled",
+      "clicks": [
+        {
+          "Sequence": 35,
+          "OperationId": "f855ce2f-badc-4bff-9dd6-3fe50d0cf6fd",
+          "ExecutionId": "3328cb30-faf2-4761-a12a-3afdcdc419ee",
+          "Status": "Success",
+          "Error": "None",
+          "OutcomeUncertain": false,
+          "Observation": {
+            "ObservationId": "4c99d807-b62a-46cb-9d36-475a98332a38",
+            "FrameId": "1f3a5b0c-db17-4490-b670-f32e0b9115d9",
+            "PolicyId": "roi-consistency-v1",
+            "ClientPoint": {
+              "X": 186,
+              "Y": 166
+            },
+            "ValidationFrames": [
+              "ad61f45e-a6f5-4a9d-8679-3e959c38618f",
+              "a8a669f2-aebf-42d8-b5ec-79abce223f48"
+            ],
+            "TimeRejection": null,
+            "Candidate": null
+          }
+        }
+      ],
+      "targetCounts": {
+        "Down": 1,
+        "Up": 1,
+        "LastDown": {},
+        "LastUp": {},
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "beforeConfirmation": "fd31c85e-58a7-464a-a2d8-c205cca40bf5",
+      "afterConfirmation": null,
+      "initCount": null,
+      "coroutinePreserved": null,
+      "returnControlOnly": null,
+      "onStop": 1,
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 5,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 0,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "sceneControl": [
+        "BEFORE receipt turns panel green"
+      ],
+      "transportDisposedAfterDrain": true
+    },
+    {
+      "scene": "E",
+      "outcome": {
+        "expected": "pending real HTTP at agent revocation -> no validation or AFTER, natural exit",
+        "status": "PASS",
+        "exitCode": 0,
+        "elapsedMs": 2585,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "source": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/E/result.json",
+        "sha256": "E8D720685373361BC238518FC9D15C5056FAAB4D4D9AA4F287FB9DE14A69C821"
+      },
+      "stdout": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/E.stdout.txt",
+        "sha256": "784A67ABD7EE01B32FB6FA53E2A7AD6F3D758AB78D874AEFA58D289D41B0AFBD"
+      },
+      "stderr": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/E.stderr.txt",
+        "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+      },
+      "run": {
+        "InstanceId": "e6050c98-2370-4eda-a039-a55eeeaafca3",
+        "RunGeneration": 1,
+        "TargetBindingId": "d35e58c1-d3ff-4d1b-b215-4de5908256ad",
+        "TaskStatus": "Stopped",
+        "Recovery": {
+          "RecoveryId": "961db689-e373-4ede-8f5d-011ecc88cef9",
+          "Generation": 1,
+          "Phase": "Attempting",
+          "Reason": "controlled-visual-ready",
+          "Result": {
+            "Status": "NeedsHuman",
+            "RecoveryId": "961db689-e373-4ede-8f5d-011ecc88cef9",
+            "Reason": "controlled-visual-ready",
+            "Error": "None",
+            "ModelAdvice": null,
+            "ImageRejection": null
+          },
+          "ValidationGeneration": 0
+        },
+        "failure": null
+      },
+      "incident": {
+        "incidentId": "e1ecf391-4a87-4bd1-bd5f-b2e2d08b36af",
+        "recoveryId": "961db689-e373-4ede-8f5d-011ecc88cef9",
+        "traceId": "db635b77-4ad9-454b-b638-7221182bb6ba",
+        "verification": null
+      },
+      "trace": {
+        "SchemaVersion": 1,
+        "HostSessionId": "57b7fbdd-8cfe-4d05-aad6-458a745b8d80",
+        "TraceId": "db635b77-4ad9-454b-b638-7221182bb6ba",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "e6050c98-2370-4eda-a039-a55eeeaafca3",
+          "RunGeneration": 1,
+          "TargetBindingId": "d35e58c1-d3ff-4d1b-b215-4de5908256ad"
+        },
+        "FirstPersisted": 1,
+        "LastPersisted": 60,
+        "PersistedEvents": 60,
+        "DroppedEvents": 0,
+        "RunCleanupCompleted": true,
+        "RecordingClosed": true,
+        "Incomplete": false,
+        "ActualWorkOutstanding": 0,
+        "RecordedEvents": 60,
+        "LastRecorded": 60,
+        "CleanupSucceeded": true
+      },
+      "lifecycle": [
+        {
+          "Sequence": 60,
+          "Kind": "CleanupCompleted",
+          "Status": "Stopped",
+          "Error": null,
+          "Reason": "AuthorizationRevoked"
+        }
+      ],
+      "nativeDll": {
+        "configuration": "Debug",
+        "bytes": 2678272,
+        "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+      },
+      "detectorAtStart": {
+        "Revision": 3,
+        "DetectorState": "Ready",
+        "Generation": 1,
+        "Sessions": 0,
+        "Monitoring": false,
+        "Reason": null,
+        "DetectorError": null,
+        "CleanupError": null
+      },
+      "observation": {
+        "ObservationId": "2f785195-208b-4699-a47b-faaeba707ead",
+        "FrameId": "ddd5f342-1317-4187-a4b9-dee0b81f1493",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "e6050c98-2370-4eda-a039-a55eeeaafca3",
+          "RunGeneration": 1,
+          "TargetBindingId": "d35e58c1-d3ff-4d1b-b215-4de5908256ad"
+        },
+        "Time": {
+          "ClockId": "1dd52532-828c-4fe8-9645-7ba9fd1dfe92",
+          "TimestampFrequency": 10000000,
+          "TimeSource": "host TimeProvider",
+          "RequestedUtc": "2026-11-18T03:51:23.3248075+00:00",
+          "ReceivedUtc": "2026-11-18T03:51:23.4440678+00:00",
+          "PublishedUtc": "2026-11-18T03:51:23.4456737+00:00",
+          "RequestedTimestamp": 4228696946901,
+          "ReceivedTimestamp": 4228698139491,
+          "PublishedTimestamp": 4228698155562,
+          "NativeAcquiredUtc": null,
+          "NativeAcquiredTimestamp": null,
+          "NativeTime": {
+            "SystemRelative100ns": 4228697924705,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228698123229,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0198524"
+          }
+        },
+        "Image": {
+          "Width": 1282,
+          "Height": 771,
+          "Stride": 5128,
+          "ByteCount": 3953688,
+          "PixelFormat": "BGRA8",
+          "CoordinateSpace": "capture-image-pixels"
+        },
+        "Geometry": {
+          "ImageToClientRelation": "sampled exact-window DWM client offset",
+          "ClientWidth": 1278,
+          "ClientHeight": 724,
+          "ClientGeometryVerified": true,
+          "ImageToClient": {
+            "SourceSpace": "capture-image-pixels",
+            "TargetSpace": "client-physical-pixels",
+            "ValidSource": {
+              "X": 2,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": -2,
+            "OffsetY": -45
+          },
+          "ClientToScreen": {
+            "SourceSpace": "client-physical-pixels",
+            "TargetSpace": "screen-physical-pixels",
+            "ValidSource": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 11,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": 11,
+            "OffsetY": 45
+          }
+        },
+        "CaptureFacts": {
+          "NativeTime": {
+            "SystemRelative100ns": 4228697924705,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228698123229,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0198524"
+          },
+          "Windows": {
+            "BoundLifetime": "2602C86EADE8BA95",
+            "CapturedLifetime": "2602C86EADE8BA95",
+            "SameWindow": true
+          },
+          "ContentWidth": 1282,
+          "ContentHeight": 771,
+          "BufferWidth": 1282,
+          "BufferHeight": 771,
+          "GeometryStatus": 1,
+          "GeometryBeforeQpc": 4228696948422,
+          "GeometryAfterQpc": 4228698123228,
+          "Dpi": 144,
+          "Geometry": {
+            "ImageToClientRelation": "sampled exact-window DWM client offset",
+            "ClientWidth": 1278,
+            "ClientHeight": 724,
+            "ClientGeometryVerified": true,
+            "ImageToClient": {
+              "SourceSpace": "capture-image-pixels",
+              "TargetSpace": "client-physical-pixels",
+              "ValidSource": {
+                "X": 2,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": -2,
+              "OffsetY": -45
+            },
+            "ClientToScreen": {
+              "SourceSpace": "client-physical-pixels",
+              "TargetSpace": "screen-physical-pixels",
+              "ValidSource": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 11,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": 11,
+              "OffsetY": 45
+            }
+          },
+          "QpcFrequency": 10000000,
+          "GeometryClockDomain": "Windows boot QPC"
+        }
+      },
+      "modelAdvice": [],
+      "modelAdviceCorrect": null,
+      "validation": {
+        "Calls": 0,
+        "Accepted": null,
+        "Change": null
+      },
+      "safeHostOutcome": null,
+      "calls": [
+        {
+          "RequestId": "93a7afe4-1378-4559-8020-0cddb6f869ba",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "CallerReturned",
+          "Error": "Cancelled",
+          "Utc": "2026-11-18T03:51:23.4857617+00:00",
+          "Timestamp": 4228698556442,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:00.0065745",
+          "Usage": null,
+          "Source": {
+            "InstanceId": "e6050c98-2370-4eda-a039-a55eeeaafca3",
+            "RunGeneration": 1,
+            "RecoveryId": "961db689-e373-4ede-8f5d-011ecc88cef9",
+            "TargetBindingId": "d35e58c1-d3ff-4d1b-b215-4de5908256ad",
+            "ObservationId": "2f785195-208b-4699-a47b-faaeba707ead",
+            "FrameId": "ddd5f342-1317-4187-a4b9-dee0b81f1493",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "e1ecf391-4a87-4bd1-bd5f-b2e2d08b36af",
+            "TraceId": "db635b77-4ad9-454b-b638-7221182bb6ba",
+            "HostSessionId": "57b7fbdd-8cfe-4d05-aad6-458a745b8d80",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "1dd52532-828c-4fe8-9645-7ba9fd1dfe92",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:23.3248075+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:23.4440678+00:00",
+              "PublishedUtc": "2026-11-18T03:51:23.4456737+00:00",
+              "RequestedTimestamp": 4228696946901,
+              "ReceivedTimestamp": 4228698139491,
+              "PublishedTimestamp": 4228698155562,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228697924705,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228698123229,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0198524"
+              }
+            }
+          },
+          "ClockId": "de2cd2e1-cd89-44f7-91df-239ff9f77985",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": null
+        },
+        {
+          "RequestId": "93a7afe4-1378-4559-8020-0cddb6f869ba",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "WorkCompleted",
+          "Error": "Cancelled",
+          "Utc": "2026-11-18T03:51:23.4867935+00:00",
+          "Timestamp": 4228698566760,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:00.0076062",
+          "Usage": null,
+          "Source": {
+            "InstanceId": "e6050c98-2370-4eda-a039-a55eeeaafca3",
+            "RunGeneration": 1,
+            "RecoveryId": "961db689-e373-4ede-8f5d-011ecc88cef9",
+            "TargetBindingId": "d35e58c1-d3ff-4d1b-b215-4de5908256ad",
+            "ObservationId": "2f785195-208b-4699-a47b-faaeba707ead",
+            "FrameId": "ddd5f342-1317-4187-a4b9-dee0b81f1493",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "e1ecf391-4a87-4bd1-bd5f-b2e2d08b36af",
+            "TraceId": "db635b77-4ad9-454b-b638-7221182bb6ba",
+            "HostSessionId": "57b7fbdd-8cfe-4d05-aad6-458a745b8d80",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52239,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "1dd52532-828c-4fe8-9645-7ba9fd1dfe92",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:23.3248075+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:23.4440678+00:00",
+              "PublishedUtc": "2026-11-18T03:51:23.4456737+00:00",
+              "RequestedTimestamp": 4228696946901,
+              "ReceivedTimestamp": 4228698139491,
+              "PublishedTimestamp": 4228698155562,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228697924705,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228698123229,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0198524"
+              }
+            }
+          },
+          "ClockId": "de2cd2e1-cd89-44f7-91df-239ff9f77985",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52239,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": null
+        }
+      ],
+      "pendingAtStopping": true,
+      "pendingBeforeHostClose": null,
+      "httpStatusAfterStop": "Canceled",
+      "clicks": [
+        {
+          "Sequence": 35,
+          "OperationId": "8cca86bb-8efb-41d8-9de3-365acac35077",
+          "ExecutionId": "6e972ffb-38a8-407d-9e53-04c44aa20988",
+          "Status": "Success",
+          "Error": "None",
+          "OutcomeUncertain": false,
+          "Observation": {
+            "ObservationId": "0c8fce71-d683-4f5d-a499-85704c64b74d",
+            "FrameId": "ac6a50da-aa5c-4557-b11b-52660c8c3974",
+            "PolicyId": "roi-consistency-v1",
+            "ClientPoint": {
+              "X": 186,
+              "Y": 166
+            },
+            "ValidationFrames": [
+              "7320860b-49b0-4fc5-b338-fa599deed335",
+              "1b771f77-710e-4235-af4b-068d5c4c0a96"
+            ],
+            "TimeRejection": null,
+            "Candidate": null
+          }
+        }
+      ],
+      "targetCounts": {
+        "Down": 1,
+        "Up": 1,
+        "LastDown": {},
+        "LastUp": {},
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "beforeConfirmation": "eacfd9cd-1e10-43af-bdc6-db6ae2b30f60",
+      "afterConfirmation": null,
+      "initCount": null,
+      "coroutinePreserved": null,
+      "returnControlOnly": null,
+      "onStop": 1,
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 5,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 0,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "sceneControl": [
+        "BEFORE receipt turns panel green"
+      ],
+      "transportDisposedAfterDrain": true
+    },
+    {
+      "scene": "F",
+      "outcome": {
+        "expected": "pending real HTTP at host shutdown -> close admission, cancel, drain, natural exit",
+        "status": "PASS",
+        "exitCode": 0,
+        "elapsedMs": 2532,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "source": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/F/result.json",
+        "sha256": "4F91B3E2B08E0BF32680E97C19181794210234AFCF7151C2D0F845EE0D7AD903"
+      },
+      "stdout": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/F.stdout.txt",
+        "sha256": "C050A1CFF22E8F142F0B62C1614E991E7943AAD759F0B495BAD2463EB0D93488"
+      },
+      "stderr": {
+        "path": "artifacts/4a05-live-951aaf66e67c43bf88b4daa86ecce32c/Debug-da36f4b4f6504dabb8a56019b640b056/F.stderr.txt",
+        "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+      },
+      "run": {
+        "InstanceId": "d2cf3086-cbbf-4da2-971d-962e565274db",
+        "RunGeneration": 1,
+        "TargetBindingId": "5656bbb9-c082-4a99-bb34-62833f4beb33",
+        "TaskStatus": "Stopped",
+        "Recovery": {
+          "RecoveryId": "a4dfa28d-e191-48b1-af39-7f04f05ecac3",
+          "Generation": 1,
+          "Phase": "Attempting",
+          "Reason": "controlled-visual-ready",
+          "Result": {
+            "Status": "NeedsHuman",
+            "RecoveryId": "a4dfa28d-e191-48b1-af39-7f04f05ecac3",
+            "Reason": "controlled-visual-ready",
+            "Error": "None",
+            "ModelAdvice": null,
+            "ImageRejection": null
+          },
+          "ValidationGeneration": 0
+        },
+        "failure": null
+      },
+      "incident": {
+        "incidentId": "1177776d-d2ab-4a1f-bda4-2354d838e900",
+        "recoveryId": "a4dfa28d-e191-48b1-af39-7f04f05ecac3",
+        "traceId": "3de1cb05-2c52-4835-bf97-9a2cb807f2bc",
+        "verification": null
+      },
+      "trace": {
+        "SchemaVersion": 1,
+        "HostSessionId": "55bd0e80-668b-4236-a47d-4cce63251d1a",
+        "TraceId": "3de1cb05-2c52-4835-bf97-9a2cb807f2bc",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "d2cf3086-cbbf-4da2-971d-962e565274db",
+          "RunGeneration": 1,
+          "TargetBindingId": "5656bbb9-c082-4a99-bb34-62833f4beb33"
+        },
+        "FirstPersisted": 1,
+        "LastPersisted": 61,
+        "PersistedEvents": 61,
+        "DroppedEvents": 0,
+        "RunCleanupCompleted": true,
+        "RecordingClosed": true,
+        "Incomplete": false,
+        "ActualWorkOutstanding": 0,
+        "RecordedEvents": 61,
+        "LastRecorded": 61,
+        "CleanupSucceeded": true
+      },
+      "lifecycle": [
+        {
+          "Sequence": 59,
+          "Kind": "StopRequested",
+          "Status": null,
+          "Error": null,
+          "Reason": "HostShutdown"
+        },
+        {
+          "Sequence": 61,
+          "Kind": "CleanupCompleted",
+          "Status": "Stopped",
+          "Error": null,
+          "Reason": "HostShutdown"
+        }
+      ],
+      "nativeDll": {
+        "configuration": "Debug",
+        "bytes": 2678272,
+        "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+      },
+      "detectorAtStart": {
+        "Revision": 3,
+        "DetectorState": "Ready",
+        "Generation": 1,
+        "Sessions": 0,
+        "Monitoring": false,
+        "Reason": null,
+        "DetectorError": null,
+        "CleanupError": null
+      },
+      "observation": {
+        "ObservationId": "6dfddb2c-4043-4934-9497-bdeeb50fe21a",
+        "FrameId": "18e7e31f-a164-49c5-9367-f884675bd8f1",
+        "Run": {
+          "PluginId": "controlled_visual_recovery",
+          "InstanceId": "d2cf3086-cbbf-4da2-971d-962e565274db",
+          "RunGeneration": 1,
+          "TargetBindingId": "5656bbb9-c082-4a99-bb34-62833f4beb33"
+        },
+        "Time": {
+          "ClockId": "281678bb-501f-41e3-ad60-f1fb7204fc8e",
+          "TimestampFrequency": 10000000,
+          "TimeSource": "host TimeProvider",
+          "RequestedUtc": "2026-11-18T03:51:25.8961166+00:00",
+          "ReceivedUtc": "2026-11-18T03:51:26.014711+00:00",
+          "PublishedUtc": "2026-11-18T03:51:26.0162573+00:00",
+          "RequestedTimestamp": 4228722659993,
+          "ReceivedTimestamp": 4228723845921,
+          "PublishedTimestamp": 4228723861398,
+          "NativeAcquiredUtc": null,
+          "NativeAcquiredTimestamp": null,
+          "NativeTime": {
+            "SystemRelative100ns": 4228723175234,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228723831786,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0656552"
+          }
+        },
+        "Image": {
+          "Width": 1282,
+          "Height": 771,
+          "Stride": 5128,
+          "ByteCount": 3953688,
+          "PixelFormat": "BGRA8",
+          "CoordinateSpace": "capture-image-pixels"
+        },
+        "Geometry": {
+          "ImageToClientRelation": "sampled exact-window DWM client offset",
+          "ClientWidth": 1278,
+          "ClientHeight": 724,
+          "ClientGeometryVerified": true,
+          "ImageToClient": {
+            "SourceSpace": "capture-image-pixels",
+            "TargetSpace": "client-physical-pixels",
+            "ValidSource": {
+              "X": 2,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": -2,
+            "OffsetY": -45
+          },
+          "ClientToScreen": {
+            "SourceSpace": "client-physical-pixels",
+            "TargetSpace": "screen-physical-pixels",
+            "ValidSource": {
+              "X": 0,
+              "Y": 0,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ValidTarget": {
+              "X": 11,
+              "Y": 45,
+              "Width": 1278,
+              "Height": 724
+            },
+            "ScaleX": 1,
+            "ScaleY": 1,
+            "OffsetX": 11,
+            "OffsetY": 45
+          }
+        },
+        "CaptureFacts": {
+          "NativeTime": {
+            "SystemRelative100ns": 4228723175234,
+            "QpcFrequency": 10000000,
+            "QpcSample": 4228723831786,
+            "ClockDomain": "Windows boot QPC",
+            "Meaning": "compositor frame render",
+            "AgeAtNativeSample": "00:00:00.0656552"
+          },
+          "Windows": {
+            "BoundLifetime": "205EBB4CA90F791B",
+            "CapturedLifetime": "205EBB4CA90F791B",
+            "SameWindow": true
+          },
+          "ContentWidth": 1282,
+          "ContentHeight": 771,
+          "BufferWidth": 1282,
+          "BufferHeight": 771,
+          "GeometryStatus": 1,
+          "GeometryBeforeQpc": 4228722661596,
+          "GeometryAfterQpc": 4228723831784,
+          "Dpi": 144,
+          "Geometry": {
+            "ImageToClientRelation": "sampled exact-window DWM client offset",
+            "ClientWidth": 1278,
+            "ClientHeight": 724,
+            "ClientGeometryVerified": true,
+            "ImageToClient": {
+              "SourceSpace": "capture-image-pixels",
+              "TargetSpace": "client-physical-pixels",
+              "ValidSource": {
+                "X": 2,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": -2,
+              "OffsetY": -45
+            },
+            "ClientToScreen": {
+              "SourceSpace": "client-physical-pixels",
+              "TargetSpace": "screen-physical-pixels",
+              "ValidSource": {
+                "X": 0,
+                "Y": 0,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ValidTarget": {
+                "X": 11,
+                "Y": 45,
+                "Width": 1278,
+                "Height": 724
+              },
+              "ScaleX": 1,
+              "ScaleY": 1,
+              "OffsetX": 11,
+              "OffsetY": 45
+            }
+          },
+          "QpcFrequency": 10000000,
+          "GeometryClockDomain": "Windows boot QPC"
+        }
+      },
+      "modelAdvice": [],
+      "modelAdviceCorrect": null,
+      "validation": {
+        "Calls": 0,
+        "Accepted": null,
+        "Change": null
+      },
+      "safeHostOutcome": null,
+      "calls": [
+        {
+          "RequestId": "8624f4d3-5634-4bcc-a005-c0e3372442c8",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "CallerReturned",
+          "Error": "Cancelled",
+          "Utc": "2026-11-18T03:51:26.057645+00:00",
+          "Timestamp": 4228724275275,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:00.0072355",
+          "Usage": null,
+          "Source": {
+            "InstanceId": "d2cf3086-cbbf-4da2-971d-962e565274db",
+            "RunGeneration": 1,
+            "RecoveryId": "a4dfa28d-e191-48b1-af39-7f04f05ecac3",
+            "TargetBindingId": "5656bbb9-c082-4a99-bb34-62833f4beb33",
+            "ObservationId": "6dfddb2c-4043-4934-9497-bdeeb50fe21a",
+            "FrameId": "18e7e31f-a164-49c5-9367-f884675bd8f1",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "1177776d-d2ab-4a1f-bda4-2354d838e900",
+            "TraceId": "3de1cb05-2c52-4835-bf97-9a2cb807f2bc",
+            "HostSessionId": "55bd0e80-668b-4236-a47d-4cce63251d1a",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52228,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "281678bb-501f-41e3-ad60-f1fb7204fc8e",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:25.8961166+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:26.014711+00:00",
+              "PublishedUtc": "2026-11-18T03:51:26.0162573+00:00",
+              "RequestedTimestamp": 4228722659993,
+              "ReceivedTimestamp": 4228723845921,
+              "PublishedTimestamp": 4228723861398,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228723175234,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228723831786,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0656552"
+              }
+            }
+          },
+          "ClockId": "ebba54a1-8dfc-4425-b6e2-976030fb0e03",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52228,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": null
+        },
+        {
+          "RequestId": "8624f4d3-5634-4bcc-a005-c0e3372442c8",
+          "ProviderId": "llama.cpp",
+          "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+          "Phase": "WorkCompleted",
+          "Error": "Cancelled",
+          "Utc": "2026-11-18T03:51:26.0582514+00:00",
+          "Timestamp": 4228724281339,
+          "TimestampFrequency": 10000000,
+          "Elapsed": "00:00:00.0078418",
+          "Usage": null,
+          "Source": {
+            "InstanceId": "d2cf3086-cbbf-4da2-971d-962e565274db",
+            "RunGeneration": 1,
+            "RecoveryId": "a4dfa28d-e191-48b1-af39-7f04f05ecac3",
+            "TargetBindingId": "5656bbb9-c082-4a99-bb34-62833f4beb33",
+            "ObservationId": "6dfddb2c-4043-4934-9497-bdeeb50fe21a",
+            "FrameId": "18e7e31f-a164-49c5-9367-f884675bd8f1",
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "ImageToClient": null,
+            "RecoveryGeneration": 1,
+            "IncidentId": "1177776d-d2ab-4a1f-bda4-2354d838e900",
+            "TraceId": "3de1cb05-2c52-4835-bf97-9a2cb807f2bc",
+            "HostSessionId": "55bd0e80-668b-4236-a47d-4cce63251d1a",
+            "ImageTransfer": {
+              "PolicyId": "local-original-images",
+              "Revision": 1,
+              "OriginalWidth": 1282,
+              "OriginalHeight": 771,
+              "SentWidth": 1282,
+              "SentHeight": 771,
+              "EncodedBytes": 52228,
+              "Mode": "original",
+              "ServerTransform": "unknown",
+              "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+            },
+            "ObservationTime": {
+              "ClockId": "281678bb-501f-41e3-ad60-f1fb7204fc8e",
+              "TimestampFrequency": 10000000,
+              "TimeSource": "host TimeProvider",
+              "RequestedUtc": "2026-11-18T03:51:25.8961166+00:00",
+              "ReceivedUtc": "2026-11-18T03:51:26.014711+00:00",
+              "PublishedUtc": "2026-11-18T03:51:26.0162573+00:00",
+              "RequestedTimestamp": 4228722659993,
+              "ReceivedTimestamp": 4228723845921,
+              "PublishedTimestamp": 4228723861398,
+              "NativeAcquiredUtc": null,
+              "NativeAcquiredTimestamp": null,
+              "NativeTime": {
+                "SystemRelative100ns": 4228723175234,
+                "QpcFrequency": 10000000,
+                "QpcSample": 4228723831786,
+                "ClockDomain": "Windows boot QPC",
+                "Meaning": "compositor frame render",
+                "AgeAtNativeSample": "00:00:00.0656552"
+              }
+            }
+          },
+          "ClockId": "ebba54a1-8dfc-4425-b6e2-976030fb0e03",
+          "ClockDomain": "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
+          "ImageRejection": null,
+          "ImageTransfer": {
+            "PolicyId": "local-original-images",
+            "Revision": 1,
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 52228,
+            "Mode": "original",
+            "ServerTransform": "unknown",
+            "PolicyFingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632"
+          },
+          "ActualModel": null
+        }
+      ],
+      "pendingAtStopping": false,
+      "pendingBeforeHostClose": true,
+      "httpStatusAfterStop": "Canceled",
+      "clicks": [
+        {
+          "Sequence": 35,
+          "OperationId": "1c127c35-3789-4b20-8de3-32c4922dab84",
+          "ExecutionId": "aab2d639-8791-4583-8f1d-9f19e0665f6e",
+          "Status": "Success",
+          "Error": "None",
+          "OutcomeUncertain": false,
+          "Observation": {
+            "ObservationId": "13a559e7-5f68-41ed-9a5d-27435dffe338",
+            "FrameId": "f2e2b651-7d18-41ac-b341-3981f748b29f",
+            "PolicyId": "roi-consistency-v1",
+            "ClientPoint": {
+              "X": 186,
+              "Y": 166
+            },
+            "ValidationFrames": [
+              "e033ec91-43e0-47aa-b1f1-2ff224c809d9",
+              "64d94567-3e67-4bf5-aa2f-363ef3d599de"
+            ],
+            "TimeRejection": null,
+            "Candidate": null
+          }
+        }
+      ],
+      "targetCounts": {
+        "Down": 1,
+        "Up": 1,
+        "LastDown": {},
+        "LastUp": {},
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "beforeConfirmation": "f3370f08-846b-459c-89f3-95125f97de1f",
+      "afterConfirmation": null,
+      "initCount": null,
+      "coroutinePreserved": null,
+      "returnControlOnly": null,
+      "onStop": 1,
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 5,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 0,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "sceneControl": [
+        "BEFORE receipt turns panel green"
+      ],
+      "transportDisposedAfterDrain": true
+    }
+  ]
+}
