@@ -8,6 +8,9 @@ tags: [lua, tests, input]
 
 # Lua coroutine bridge tests
 
+4A-05 [real VLM/window sample](../../docs/phase4/4A-05.md) has an explicit
+PowerShell entry. Its offline rule-scope check runs via `--vlm-recovery-tests`.
+
 4A-04 `--original-image-tests` runs actual Lua + coordinator + shared service +
 router adapter/Fake HTTP with original full-size capture fixtures, encoded/raw/
 body/provider budget rejections, reload barriers and native-work Stop ownership.

@@ -60,7 +60,7 @@ public sealed record VlmCallRecord(Guid RequestId, string ProviderId, string Mod
     VlmError Error, DateTimeOffset Utc, long Timestamp, long TimestampFrequency, TimeSpan Elapsed,
     VlmUsage? Usage, VlmSource? Source, Guid ClockId,
     string ClockDomain = "VLM service TimeProvider monotonic domain (compare only identical ClockId)",
-    VlmImageRejection? ImageRejection = null, VlmImageTransfer? ImageTransfer = null);
+    VlmImageRejection? ImageRejection = null, VlmImageTransfer? ImageTransfer = null, string? ActualModel = null);
 public sealed record VlmServiceHealth(bool Closed, int ActualOutstanding, long DiagnosticDrops,
     long DiagnosticFailures);
 public sealed record VlmLimits(int MaxConcurrency = 1, int MaxTextBytes = 64 * 1024,

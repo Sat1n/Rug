@@ -30,6 +30,10 @@ Private recovery PNG encoding is lossless at captured dimensions with bounded
 [encoding output](Services/PngBudgetStream.cs#class:PngBudgetStream); no1024 gate,
 client scaling or action-policy change.
 
+4A-05 [joint recovery sample](../docs/phase4/4A-05.md) uses the internal
+`CaptureGeometryDiagnosticWindow` for an opt-in, isolated, large WGC target.
+It adds host-controlled red/green scene transitions and visible receipt counters.
+
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later
 production integration, user acceptance and still-open limitations.

@@ -37,10 +37,41 @@ internal static partial class RecoveryTests
         await VlmLateAsync(); await VlmBudgetAsync(false); await VlmBudgetAsync(true); await VlmTwoAsync();
         await VlmCaptureFaultAsync(); await VlmCapacityAsync(); await VlmOldGenerationAsync(); await VlmDuplicateVerificationAsync();
         await VlmBlockedCancellationAsync();
+        await VlmTrustedSceneAsync();
         var usage = ObservationFramePool.Shared.Usage;
         Check(usage.ResidentBytes == 0 && usage.ReservedBytes == 0 && usage.Frames == 0 && usage.Operations == 0 && usage.Sessions == 0,
             "shared diagnostic/visual resources did not drain");
         Console.WriteLine("4A-03 PASS: OFFLINE real Lua/coordinator/VLM service; evidence, budgets, strict advice, multi-run capacity, Stop and late work; real model/WGC/input NOT RUN");
+    }
+    private static async Task VlmTrustedSceneAsync()
+    {
+        var installation = new PluginInstallation("fixture", AppContext.BaseDirectory);
+        const string rule = "Green asks for verify. Red asks for human.";
+        var provider = new DiagnosticProvider();
+        await using var service = new VlmRequestService([provider]);
+        var executor = new VlmRecoveryExecutor(service, new("diagnostic","model","verified","verified",
+            new(VlmCapabilityState.Verified,VlmCapabilityState.Verified)), new(installation,"fixture-ready",rule));
+        var id = Guid.NewGuid();
+        var binding = Guid.NewGuid();
+        var request = new RecoveryRequest(Guid.NewGuid(),"fixture",id,1,binding,installation,1,1,"fixture-ready","untrusted fixture context");
+        var now = DateTimeOffset.UtcNow;
+        var observation = new ObservationEnvelope(1,Guid.NewGuid(),Guid.NewGuid(),"",new("fixture",id,1,binding),
+            new(1,1,4,4),new(Guid.NewGuid(),1,"test",now,now,now,1,1,1),new());
+        var evidence = new RecoveryDiagnosticEvidence(new VlmImage([1],"image/png",1,1),observation);
+        var budget = new RecoveryAttemptBudget(TimeSpan.FromSeconds(20));
+        foreach (var wrong in new[] { request with { Scenario = "wrong" }, request with
+            { Installation = new("fixture", Path.Combine(AppContext.BaseDirectory, "different")) } })
+        {
+            var result = await executor.DiagnoseAsync(wrong,evidence,budget,default);
+            Check(result is { Status:RecoveryStatus.NeedsHuman, Error:RecoveryError.NoExecutor } && provider.Calls == 0,
+                "Trusted rule leaked to a different installation/scenario");
+        }
+        var match = await executor.DiagnoseAsync(request,evidence,budget,default);
+        Check(match.ModelAdvice?.Decision == "verify" && provider.Calls == 1 &&
+            provider.Last!.Text.IndexOf(rule,StringComparison.Ordinal) < provider.Last.Text.IndexOf(request.Context,StringComparison.Ordinal) &&
+            provider.Last.Text.Contains("scene rule: " + rule,StringComparison.Ordinal),
+            "Trusted rule was not attached separately from Lua context");
+        Console.WriteLine("4A-05 offline trusted scene scope PASS");
     }
     private static async Task VlmContinueAsync(bool init)
     {

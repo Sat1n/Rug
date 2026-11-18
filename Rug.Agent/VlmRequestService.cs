@@ -267,7 +267,7 @@ public sealed class VlmRequestService : IVlmRequestService
         var record = new VlmCallRecord(id, provider, model, phase, result.Error, _clock.GetUtcNow(),
             _clock.GetTimestamp(), _clock.TimestampFrequency, _clock.GetElapsedTime(started), result.Usage,
             source is null ? null : source with { ImageToClient = null }, _clockId,
-            ImageRejection: result.ImageRejection, ImageTransfer: transfer);
+            ImageRejection: result.ImageRejection, ImageTransfer: transfer, ActualModel: result.ActualModel);
         lock (_gate) { if (_calls.Count == 256) _calls.Dequeue(); _calls.Enqueue(record); }
         if (_diagnostics is { } channel && !channel.Writer.TryWrite(record)) Interlocked.Increment(ref _drops);
     }

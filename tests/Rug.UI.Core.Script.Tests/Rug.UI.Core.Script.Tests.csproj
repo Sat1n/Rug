@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../Rug.UI.Core/Rug.UI.Core.csproj" />
     <ProjectReference Include="../../Rug.Agent/Rug.Agent.csproj" />
+    <ProjectReference Include="../../Rug.Agent.Validation/Rug.Agent.Validation.csproj" />
     <Compile Include="../../Rug.Agent.Tests/OriginalImageFixtures.cs" Link="OriginalImageFixtures.cs" />
   </ItemGroup>
 </Project>

@@ -16,7 +16,7 @@ internal static class LiveValidation
     private const string ImagePrompt = "Identify the prominent nonwhite shape. Reply with exactly two lowercase English words: its color then its shape. No explanation.";
     private const string JsonPrompt = "Return a JSON object with exactly keys answer (integer result of 17 + 25) and unit (string count). No other text.";
     private const string CombinedPrompt = "Describe the prominent nonwhite shape. Return a JSON object with exactly lowercase English string keys color and shape. No other text.";
-    private sealed record FileIdentity(string Name, long Length, DateTime LastWriteUtc, string Sha256First1MiB);
+    internal sealed record FileIdentity(string Name, long Length, DateTime LastWriteUtc, string Sha256First1MiB);
     private sealed class Case
     {
         public required string Id { get; init; }
@@ -249,7 +249,7 @@ internal static class LiveValidation
             selected.ProjectorPathFingerprint == current.ProjectorPathFingerprint &&
             VlmRuntimeInfo.SameVisualFacts(selected.VisualProcessing, current.VisualProcessing);
     }
-    private static FileIdentity Identify(string path)
+    internal static FileIdentity Identify(string path)
     {
         var info=new FileInfo(path); using var stream=File.OpenRead(path);byte[] prefix=new byte[Math.Min(info.Length,1024*1024)];stream.ReadExactly(prefix);
         return new(info.Name,info.Length,info.LastWriteTimeUtc,Convert.ToHexString(SHA256.HashData(prefix)));

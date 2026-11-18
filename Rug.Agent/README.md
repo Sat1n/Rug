@@ -22,6 +22,7 @@ explicit [live validation harness](../Rug.Agent.Validation/README.md).
 | [LlamaCppRouterOptions](LlamaCppRouterProvider.cs#class:LlamaCppRouterOptions) | Trusted origin/model/credential/temperature/limits; ToString redacts credentials |
 | [LlamaCppModelDiscovery](LlamaCppDiscovery.cs#class:LlamaCppModelDiscovery) | Bounded immutable list/runtime facts; no automatic registry promotion |
 | [VlmRecoveryExecutor](VlmRecoveryExecutor.cs#class:VlmRecoveryExecutor) | Explicit detached image/JSON advice, ordinary service gates, independent host verification; [4A-03](../docs/phase4/4A-03.md) |
+| [VlmRecoveryScene](VlmRecoveryExecutor.cs#class:VlmRecoveryScene) | Optional bounded host rule scoped to an exact installation and scenario; [4A-05 joint sample](../docs/phase4/4A-05.md) |
 | [VlmImageConfiguration](VlmImageConfiguration.cs#class:VlmImageConfiguration) | Bounded versioned local JSON, atomic explicit reload, information-only discovery association; [4A-04](../docs/phase4/4A-04.md) |
 | [Shared interfaces](../Rug.UI.Core/Abstractions/IVlmProvider.cs#class:IVlmProvider) / [data](../Rug.UI.Core/Models/Vlm.cs#class:VlmRequest) | Provider-independent boundary in Core |
 

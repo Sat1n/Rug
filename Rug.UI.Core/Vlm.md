@@ -8,6 +8,10 @@ tags: [vlm, contracts, bounded, phase4]
 
 # 4A-01 — Host VLM contract
 
+[4A-05 joint validation](../docs/phase4/4A-05.md) links real diagnostic HTTP
+calls and window observations. Call records preserve the reported model when
+available, separately from the configured model ID.
+
 Current image extension: [4A-04 original policy](../docs/phase4/4A-04.md) pins a
 versioned resource/provider budget through service, recovery and transport;
 legacy no-catalog limits remain. `ImageBudgetExceeded` carries bounded typed

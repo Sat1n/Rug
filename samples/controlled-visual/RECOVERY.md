@@ -12,6 +12,9 @@ tags: [sample, recovery, observation, trace]
 使用真实 WGC、OpenCV、Gateway、共享输入仲裁、ClickObserved 和 PostMessage。
 输入调用、目标接收、新画面确认、轨迹完整性分别断言。
 
+4A-05 在独立安装副本中复用同一 Lua 示例，通过真实模型诊断后再走独立视觉验证。
+入口、固定场景、受控面板变化与证据格式见 [4A-05 联合验收](../../docs/phase4/4A-05.md)。
+
 ## 自动验证
 
 仓库根目录运行，需要对应 x64 原生 DLL：

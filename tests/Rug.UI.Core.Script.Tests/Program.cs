@@ -16,6 +16,12 @@ using Rug.UI.Core.Security;
 using Rug.UI.Core.Schema;
 using RugTaskScheduler = Rug.UI.Core.Services.TaskScheduler;
 
+if (args.FirstOrDefault() == "--live-vlm-recovery")
+{
+    Environment.ExitCode = await LiveVlmRecoverySample.RunAsync(args);
+    return;
+}
+
 if (args.Contains("--vlm-recovery-tests")) { await RecoveryTests.RunVlmAsync(); return; }
 if (args.Contains("--original-image-tests")) { await RecoveryTests.RunOriginalImagesAsync(); return; }
 if (args.Contains("--vlm-host-regressions"))
