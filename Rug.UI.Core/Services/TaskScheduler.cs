@@ -275,6 +275,8 @@ public sealed partial class TaskScheduler : ITaskScheduler
             };
             if (declaresInput)
             {
+                context.ValidateRecoveryInput = () => _inputArbiter.ValidateTarget(target!, requireControl: true);
+                if (_inputArbiter is InputArbiter arbiter) context.CommitRecoveryInput = arbiter.TryCommitRecoveryInput;
                 inputCancellation.Dispose();
                 context.AttachInput(inputEpoch);
                 context.HandoffRecovery = async () =>

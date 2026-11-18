@@ -29,6 +29,10 @@ these do not send real inference or operate a desktop.
 `--semantic-preview-tests` with real Lua/coordinator and controlled fake
 capture, matching, model and input.
 
+4A-06B [semantic recovery action matrix](../docs/phase4/4A-06B.md) runs via
+`--semantic-action-tests`. The fixture exercises actual recovery, input
+arbitration and observed-click processing with controlled offline doubles.
+
 Stage-wide evidence/configuration audit: [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md)
 and [evidence index](../docs/phase3.5/EVIDENCE.md). Historical and current Native
 configuration claims are kept separate.

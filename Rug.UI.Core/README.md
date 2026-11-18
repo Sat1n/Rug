@@ -39,6 +39,11 @@ It adds host-controlled red/green scene transitions and visible receipt counters
 [same-frame composition](Services/SemanticTargetPreviewComposition.cs#class:SemanticTargetPreviewComposition).
 Preview publication remains separate from recovery verification and input admission.
 
+4A-06B [controlled semantic recovery](../docs/phase4/4A-06B.md) adds an opt-in
+[one-shot action transaction](Services/SemanticRecoveryAction.cs#class:SemanticTargetPreviewComposition).
+Fresh template localization, recovery input admission and an independent
+post-click validator precede resuming the original Lua coroutine.
+
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later
 production integration, user acceptance and still-open limitations.

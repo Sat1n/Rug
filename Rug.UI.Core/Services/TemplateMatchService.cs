@@ -75,7 +75,8 @@ public sealed class TemplateMatchService : ITemplateMatchService
         count = Math.Clamp(count, 0, Capacity);
         var results = new List<TemplateMatchResult>(count);
         for (int i = 0; i < count; i++)
-            results.Add(new TemplateMatchResult(boxes[i].X, boxes[i].Y, boxes[i].Confidence));
+            results.Add(new TemplateMatchResult(boxes[i].X, boxes[i].Y, boxes[i].Confidence)
+                { Width = boxes[i].Width, Height = boxes[i].Height });
         return results;
     }
 }

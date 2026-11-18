@@ -24,6 +24,7 @@ if (args.FirstOrDefault() == "--live-vlm-recovery")
 
 if (args.Contains("--vlm-recovery-tests")) { await RecoveryTests.RunVlmAsync(); return; }
 if (args.Contains("--semantic-preview-tests")) { await RecoveryTests.RunSemanticPreviewAsync(); return; }
+if (args.Contains("--semantic-action-tests")) { await RecoveryTests.RunSemanticActionAsync(); return; }
 if (args.Contains("--original-image-tests")) { await RecoveryTests.RunOriginalImagesAsync(); return; }
 if (args.Contains("--vlm-host-regressions"))
 {
@@ -1172,6 +1173,7 @@ await GatewayTests.RunAsync();
 await RecoveryTests.RunAsync();
 await RecoveryTests.RunVlmAsync();
 await RecoveryTests.RunSemanticPreviewAsync();
+await RecoveryTests.RunSemanticActionAsync();
 await RecoveryTests.RunOriginalImagesAsync();
 await CheckpointTests.RunAsync();
 await CheckpointTests.RunPluginUpdatesAsync();
@@ -1332,7 +1334,7 @@ sealed class FakeInput : IInputService
     public Task MoveMouseRelativeAsync(int dx, int dy, TrajectoryType trajectory = TrajectoryType.CubicBezier, bool smooth = true, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ClickAsync(MouseButton button = MouseButton.Left, int holdMs = 0, CancellationToken cancellationToken = default)
     { Button = button; return Task.CompletedTask; }
-    public Task MouseDownAsync(MouseButton button, CancellationToken cancellationToken = default) {MouseDownCalls++;return OnDown?.Invoke()??Task.CompletedTask;}
+    public Task MouseDownAsync(MouseButton button, CancellationToken cancellationToken = default) {Button=button;MouseDownCalls++;return OnDown?.Invoke()??Task.CompletedTask;}
     public Task MouseUpAsync(MouseButton button, CancellationToken cancellationToken = default) {MouseUpCalls++;return OnUp?.Invoke()??Task.CompletedTask;}
     public Task DragAndDropAsync(int sx, int sy, int ex, int ey, TrajectoryType trajectory = TrajectoryType.CubicBezier, bool smooth = true, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task KeyDownAsync(int virtualKey, CancellationToken cancellationToken = default)

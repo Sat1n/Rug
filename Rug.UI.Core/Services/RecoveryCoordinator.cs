@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Rug.UI.Core.Abstractions;
+using Rug.UI.Core.Exceptions;
 using Rug.UI.Core.Models;
 
 namespace Rug.UI.Core.Services;
@@ -10,14 +11,25 @@ namespace Rug.UI.Core.Services;
 /// <summary>Trusted registration keyed by catalog installation and exact scenario.</summary>
 public sealed class RecoveryValidatorRegistry : IRecoveryValidatorRegistry
 {
-    private readonly ConcurrentDictionary<(PluginInstallation, string), IRecoveryValidator> _validators = new();
+    private readonly ConcurrentDictionary<(PluginInstallation, string), RecoveryValidatorBinding> _validators = new();
+    private readonly object _gate = new();
     public IDisposable Register(PluginInstallation installation, string scenario, IRecoveryValidator validator)
     {
         var key = (installation, scenario);
-        if (!_validators.TryAdd(key, validator)) throw new InvalidOperationException("Validator already registered.");
-        return new Registration(() => _validators.TryRemove(new KeyValuePair<(PluginInstallation, string), IRecoveryValidator>(key, validator)));
+        var binding = new RecoveryValidatorBinding(validator);
+        lock (_gate)
+            if (!_validators.TryAdd(key, binding)) throw new InvalidOperationException("Validator already registered.");
+        return new Registration(() =>
+        {
+            lock (_gate) _validators.TryRemove(new KeyValuePair<(PluginInstallation, string), RecoveryValidatorBinding>(key, binding));
+        });
     }
-    public IRecoveryValidator? Find(PluginInstallation installation, string scenario) => _validators.GetValueOrDefault((installation, scenario));
+    public IRecoveryValidator? Find(PluginInstallation installation, string scenario) => FindBinding(installation, scenario)?.Validator;
+    public RecoveryValidatorBinding? FindBinding(PluginInstallation installation, string scenario) => _validators.GetValueOrDefault((installation, scenario));
+    public bool TryCommitCurrent(PluginInstallation installation, string scenario, RecoveryValidatorBinding expected, Func<bool> commit)
+    {
+        lock (_gate) return ReferenceEquals(FindBinding(installation, scenario), expected) && commit();
+    }
     private sealed class Registration(Action remove) : IDisposable
     { private int _disposed; public void Dispose() { if (Interlocked.Exchange(ref _disposed, 1) == 0) remove(); } }
 }
@@ -39,6 +51,9 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         public VlmImageRejection? ImageRejection;
         public VlmImageTransfer? ImageTransfer;
         public TraceObservation? DiagnosticObservation;
+        public SemanticTargetPreviewComposition.Execution? SemanticAction;
+        public RecoveryValidatorBinding? SemanticValidator;
+        public SemanticTargetRegistry.Registration? SemanticRegistration;
     }
     private readonly ConcurrentDictionary<Guid, Session> _sessions = new();
     private readonly IAnomalyLogger _logger;
@@ -126,7 +141,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
                     if (registration is not null)
                     {
                         attemptedPreview = await PreviewAsync(session, registration, budget, attemptToken).ConfigureAwait(false);
-                        return Result(session, RecoveryStatus.NeedsHuman);
+                        return await ExecuteSelectedAsync(session, registration, attemptedPreview, budget, attemptToken).ConfigureAwait(false);
                     }
                     if (_executor is not IRecoveryEvidenceExecutor diagnostic)
                         return await _executor!.TryRecoverAsync(session.Request, attemptToken).ConfigureAwait(false);
@@ -159,6 +174,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
                 {
                     advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.AttemptTimedOut);
                     preview = new(SemanticPreviewStatus.Cancelled, Error: VlmError.DeadlineExceeded);
+                    Volatile.Read(ref session.SemanticAction)?.Record(SemanticExecutionStage.Cancelled, "AttemptTimedOut");
                 }
                 catch (RecoveryFailedException error) when ((_executor is IRecoveryEvidenceExecutor || registration is not null) && error.Error == RecoveryError.Busy)
                 {
@@ -176,7 +192,8 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             Check(session);
             session.Advice = advice.ModelAdvice;
             session.ImageRejection = advice.ImageRejection;
-            Trace(session, session.Advice is not null ? "ModelSuggestion" : _executor is null ? "NoExecutor" : "ExecutorOutcome", advice.Error);
+            Trace(session, registration is not null ? "SemanticAttempt" :
+                session.Advice is not null ? "ModelSuggestion" : _executor is null ? "NoExecutor" : "ExecutorOutcome", advice.Error);
             // Executor responses are suggestions, never authority or identity.
             if (!Enum.IsDefined(advice.Status) || !Enum.IsDefined(advice.Error)) throw new RecoveryFailedException(RecoveryError.ExecutorFailed);
             if (advice.Status == RecoveryStatus.Failed) throw new RecoveryFailedException(RecoveryError.ExecutorFailed);
@@ -188,12 +205,129 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             else await WaitHumanAsync(session, advice.Error).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (session.Context.IsBusinessClosed || session.Context.Cancellation.IsCancellationRequested)
-        { session.Result.TrySetCanceled(); }
+        {
+            Volatile.Read(ref session.SemanticAction)?.Record(SemanticExecutionStage.Cancelled, "RunCancelled");
+            session.Result.TrySetCanceled();
+        }
+        catch (PermissionDeniedException) when (session.SemanticAction is not null && session.Context.AuthorizationLease?.IsRevoked == true)
+        {
+            CancelForLostSemanticInput(session);
+            session.Result.TrySetCanceled();
+        }
         catch (Exception error) { Fail(session, error); }
     }
-    /// <summary>@shape result: original-size PNG within pinned host/provider budget; no client transform.
-    /// @source capture: ObservationFramePool.cs#class:ObservationFramePool</summary>
     private static readonly string[] PreviewPermissions = [Permission.Agent, Permission.Capture, Permission.VisionMatch];
+    private static readonly string[] ActionPermissions = [Permission.Agent, Permission.Capture, Permission.VisionMatch, Permission.ControlInput];
+
+    private async Task<RecoveryResult> ExecuteSelectedAsync(Session session, SemanticTargetRegistry.Registration registration,
+        SemanticTargetPreview preview, RecoveryAttemptBudget budget, CancellationToken token)
+    {
+        var composition = _previews!;
+        if (preview.Status != SemanticPreviewStatus.Selected ||
+            composition.PermissionFor(registration, preview.TargetId) is not { } permission ||
+            composition.BindSelection(registration, session.Request, preview, permission) is not { } selected)
+            return Result(session, RecoveryStatus.NeedsHuman);
+        var context = session.Context;
+        budget.Check(token);
+        Check(session);
+        if (!context.ClaimSemanticAttempt(session.Request)) return Result(session, RecoveryStatus.NeedsHuman);
+        Volatile.Write(ref session.SemanticAction, selected);
+        selected.Record(SemanticExecutionStage.Selected);
+        var validator = _validators.FindBinding(session.Request.Installation, session.Request.Scenario);
+        if (validator is null)
+        {
+            selected.Record(SemanticExecutionStage.Rejected, "NoCommitCapableValidator");
+            return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.NoValidator);
+        }
+        var ticket = context.RecoveryAuthorization!;
+        if (_authorization.Missing(ticket, ActionPermissions).Count != 0 || context.ValidateRecoveryInput is null ||
+            context.CommitRecoveryInput is null)
+        {
+            selected.Record(SemanticExecutionStage.Rejected, "InputNotAuthorized");
+            return Result(session, RecoveryStatus.NeedsHuman);
+        }
+        using var work = context.EnterRecoveryWork(session.Request.RecoveryId);
+        try
+        {
+            using var admission = _authorization.Admit(ticket, ActionPermissions);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, admission.Token, context.InputEpochToken);
+            void Guard()
+            {
+                budget.Check(token);
+                Check(session);
+                if (!ReferenceEquals(composition.Registry.Find(registration.Installation, registration.Scenario), registration))
+                    throw new SemanticActionRejected("RegistrationSuperseded");
+                if (!ReferenceEquals(_validators.FindBinding(registration.Installation, registration.Scenario), validator))
+                    throw new SemanticActionRejected("ValidatorSuperseded");
+                context.ValidateRecoveryInput();
+                context.CheckSemanticAttempt(session.Request);
+                if (admission.IsRevoked) throw new OperationCanceledException("Action authorization revoked.");
+                budget.Check(token);
+                linked.Token.ThrowIfCancellationRequested();
+            }
+            void CommitCurrent(Action commit)
+            {
+                bool committed = false;
+                composition.Registry.Commit(registration, current =>
+                {
+                    if (current)
+                        committed = _validators.TryCommitCurrent(session.Request.Installation, session.Request.Scenario, validator,
+                            () => context.CommitRecoveryInput(() =>
+                                context.CommitSemanticBoundary(session.Request, budget, token, admission, commit)));
+                });
+                if (!committed) throw new SemanticActionRejected("ActionAdmissionChanged");
+            }
+            Guard();
+            if (!await composition.RelocateAndClickAsync(selected, registration, context, _frames, Guard, CommitCurrent, linked.Token).ConfigureAwait(false))
+                return Result(session, RecoveryStatus.NeedsHuman);
+            session.SemanticValidator = validator;
+            session.SemanticRegistration = registration;
+            return Result(session, RecoveryStatus.Resolved);
+        }
+        catch (SemanticActionRejected error)
+        {
+            if (SemanticInputRevoked(session)) throw CancelForLostSemanticInput(session);
+            selected.Record(SemanticExecutionStage.Rejected, error.Message);
+            return Result(session, RecoveryStatus.NeedsHuman);
+        }
+        catch (ObservedClickException error)
+        { selected.Record(SemanticExecutionStage.Rejected, error.Reason.ToString()); return Result(session, RecoveryStatus.NeedsHuman); }
+        catch (ObservationCapacityException)
+        { selected.Record(SemanticExecutionStage.Rejected, "FrameCapacity"); return Result(session, RecoveryStatus.NeedsHuman); }
+        catch (InputUnavailableException)
+        {
+            if (SemanticInputRevoked(session)) throw CancelForLostSemanticInput(session);
+            selected.Record(SemanticExecutionStage.Rejected, "InputUnavailable");
+            return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.ResourceUnavailable);
+        }
+        catch (OperationCanceledException)
+        {
+            if (SemanticInputRevoked(session)) throw CancelForLostSemanticInput(session);
+            selected.Record(SemanticExecutionStage.Cancelled, "ActionCancelled"); throw;
+        }
+        catch (PermissionDeniedException) when (context.AuthorizationLease?.IsRevoked == true)
+        { throw CancelForLostSemanticInput(session); }
+        catch (Exception error)
+        {
+            selected.Record(SemanticExecutionStage.Failed, error.GetType().Name);
+            context.RecordFailure(error);
+            context.Cancel(); // Includes late actual cleanup failure after logical timeout.
+            throw;
+        }
+    }
+    private sealed class SemanticActionRejected(string reason) : Exception(reason);
+    private static bool SemanticInputRevoked(Session session) => session.SemanticAction is not null &&
+        (session.Context.AuthorizationLease?.IsRevoked == true ||
+         (session.Context.InputEpochToken.IsCancellationRequested ||
+          session.Context.CommitRecoveryInput is { } admit && !admit(() => true)) && !session.Context.PreservedForHuman);
+
+    private static OperationCanceledException CancelForLostSemanticInput(Session session)
+    {
+        session.SemanticAction?.Record(SemanticExecutionStage.Cancelled, session.Context.AuthorizationLease?.IsRevoked == true
+            ? "AuthorizationRevoked" : "InputControlRevoked");
+        session.Context.Cancel();
+        return new OperationCanceledException("Semantic recovery lost automatic input control.");
+    }
 
     private async Task<SemanticTargetPreview> PreviewAsync(Session session, SemanticTargetRegistry.Registration registration,
         RecoveryAttemptBudget budget, CancellationToken token)
@@ -221,6 +355,8 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         }
     }
 
+    /// <summary>@shape result: original-size PNG and optional same-frame matches within the host/provider budget.
+    /// @source capture: ObservationFramePool.cs#class:ObservationFramePool</summary>
     private async Task<(RecoveryDiagnosticEvidence Evidence, SemanticCandidateSnapshot? Snapshot)> CaptureEvidenceAsync(
         Session session, RecoveryAttemptBudget budget, CancellationToken token, VlmImagePolicy imagePolicy,
         SemanticTargetRegistry.Registration? registration = null)
@@ -308,7 +444,11 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             }).ConfigureAwait(false);
         Check(session);
         Update(session, RecoveryPhase.HandingOff, error);
-        if (session.Context.HandoffRecovery is { } handoff) await handoff().ConfigureAwait(false);
+        if (session.Context.HandoffRecovery is { } handoff)
+        {
+            try { await handoff().ConfigureAwait(false); }
+            catch (InputUnavailableException) when (SemanticInputRevoked(session)) { throw CancelForLostSemanticInput(session); }
+        }
         Check(session);
         Update(session, RecoveryPhase.AwaitingHuman, error);
     }
@@ -342,6 +482,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
     }
     private async Task<RecoveryResult> VerifyAsync(Session session, bool automatic, CancellationToken callerToken, DateTimeOffset? requestDeadline)
     {
+        var semantic = automatic ? session.SemanticAction : null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(session.Context.Cancellation.Token, callerToken);
         DateTimeOffset expiresAt = DateTimeOffset.MaxValue;
         try
@@ -349,16 +490,20 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             callerToken.ThrowIfCancellationRequested();
             Check(session);
             if (!automatic && session.Context.AcquireRecoveryInput is { } acquire) await acquire().ConfigureAwait(false);
-            var validator = _validators.Find(session.Request.Installation, session.Request.Scenario);
-            if (validator is null)
-            { await WaitHumanAsync(session, RecoveryError.NoValidator).ConfigureAwait(false); return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.NoValidator); }
+            var binding = semantic is null ? null : _validators.FindBinding(session.Request.Installation, session.Request.Scenario);
+            var validator = semantic is null ? _validators.Find(session.Request.Installation, session.Request.Scenario) : binding?.Validator;
+            if (validator is null || (semantic is not null && !ReferenceEquals(binding, session.SemanticValidator)))
+                return await NeedsHuman(RecoveryError.NoValidator).ConfigureAwait(false);
+            if (semantic is not null && !ReferenceEquals(session.SemanticRegistration,
+                _previews!.Registry.Find(session.Request.Installation, session.Request.Scenario)))
+                return await NeedsHuman(RecoveryError.StaleRecovery).ConfigureAwait(false);
             long generation = Interlocked.Increment(ref session.ValidationGeneration);
             Update(session, RecoveryPhase.Validating, validation: generation);
             expiresAt = _clock.GetUtcNow() + _options.ValidationTimeout;
             if (requestDeadline is { } requested && requested < expiresAt) expiresAt = requested;
             deadline.CancelAfter(_options.ValidationTimeout);
             using var validation = new RecoveryValidationContext(session.Request, session.Context,
-                _authorization, () => Check(session), deadline.Token);
+                _authorization, () => Check(session), deadline.Token, semantic is null ? null : semantic.IsPostClickEvidence);
             CancellationToken validationToken = deadline.Token;
             Task<bool> actual = AdviceAsync(() => validator.ValidateAsync(validation, validationToken));
             Observe(actual);
@@ -366,9 +511,16 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             bool valid;
             try { valid = await actual.WaitAsync(deadline.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (deadline.IsCancellationRequested && !session.Context.IsBusinessClosed && !session.Context.Cancellation.IsCancellationRequested)
-            { await WaitHumanAsync(session, RecoveryError.ValidationTimedOut).ConfigureAwait(false); return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.ValidationTimedOut); }
+            { return await NeedsHuman(RecoveryError.ValidationTimedOut).ConfigureAwait(false); }
             deadline.Token.ThrowIfCancellationRequested();
             Check(session);
+            valid = valid && (semantic is null || validation.HasFreshEvidence);
+            if (semantic is not null)
+            {
+                if (!ReferenceEquals(_validators.FindBinding(session.Request.Installation, session.Request.Scenario), binding))
+                    return await NeedsHuman(RecoveryError.NoValidator).ConfigureAwait(false);
+                if (valid) semantic.Record(SemanticExecutionStage.ValidationPassed);
+            }
             var result = Result(session, valid ? RecoveryStatus.Resolved : RecoveryStatus.NeedsHuman,
                 valid ? RecoveryError.None : RecoveryError.ValidationRejected);
             if (session.Record is { } record)
@@ -381,8 +533,41 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             deadline.Token.ThrowIfCancellationRequested();
             Check(session);
             if (!ReferenceEquals(_validators.Find(session.Request.Installation, session.Request.Scenario), validator))
-            { await WaitHumanAsync(session, RecoveryError.NoValidator).ConfigureAwait(false); return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.NoValidator); }
-            if (!valid) { await WaitHumanAsync(session, result.Error).ConfigureAwait(false); return result; }
+                return await NeedsHuman(RecoveryError.NoValidator).ConfigureAwait(false);
+            if (!valid) return await NeedsHuman(result.Error).ConfigureAwait(false);
+            if (semantic is not null)
+            {
+                var context = session.Context;
+                Check(session);
+                context.ValidateRecoveryInput!();
+                deadline.Token.ThrowIfCancellationRequested();
+                using var admission = _authorization.Admit(context.RecoveryAuthorization!, ActionPermissions);
+                bool committed = false;
+                bool validatorCurrent = false;
+                bool registrationCurrent = false;
+                _previews!.Registry.Commit(session.SemanticRegistration!, current =>
+                {
+                    registrationCurrent = current;
+                    if (current)
+                        validatorCurrent = _validators.TryCommitCurrent(session.Request.Installation, session.Request.Scenario, binding!, () =>
+                        {
+                            committed = context.CommitRecoveryInput!(() => context.ResolveRecovery(session.Request, result, generation,
+                                deadline.Token, expiresAt, _clock, session.Result, admission, notify: false));
+                            return true;
+                        });
+                });
+                if (!registrationCurrent) return await NeedsHuman(RecoveryError.StaleRecovery).ConfigureAwait(false);
+                if (!validatorCurrent) return await NeedsHuman(RecoveryError.NoValidator).ConfigureAwait(false);
+                if (!committed)
+                {
+                    if (SemanticInputRevoked(session)) throw CancelForLostSemanticInput(session);
+                    throw new OperationCanceledException();
+                }
+                semantic.Record(SemanticExecutionStage.LuaReleased);
+                context.NotifyRecoveryCommit();
+                Trace(session, "Resolved");
+                return result;
+            }
             // The last registry/service lookup may block or run user code. Commit checks must follow it
             // under the same lifecycle lock as Stop and include the original request deadline.
             if (!session.Context.ResolveRecovery(session.Request, result, generation, deadline.Token, expiresAt, _clock, session.Result))
@@ -390,24 +575,34 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             Trace(session, "Resolved");
             return result;
         }
-        catch (OperationCanceledException) when (session.Context.IsBusinessClosed || session.Context.Cancellation.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) when (session.Context.IsBusinessClosed || session.Context.Cancellation.IsCancellationRequested)
+        { semantic?.Record(SemanticExecutionStage.Cancelled, "ValidationCancelled"); throw; }
         catch (OperationCanceledException) when (callerToken.IsCancellationRequested)
         {
-            await WaitHumanAsync(session, RecoveryError.Cancelled).ConfigureAwait(false);
-            return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.Cancelled);
+            return await NeedsHuman(RecoveryError.Cancelled).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested || _clock.GetUtcNow() >= expiresAt)
         {
-            await WaitHumanAsync(session, RecoveryError.ValidationTimedOut).ConfigureAwait(false);
-            return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.ValidationTimedOut);
+            return await NeedsHuman(RecoveryError.ValidationTimedOut).ConfigureAwait(false);
         }
         catch (InputUnavailableException)
         {
             // Return-control is required, not implicit; detector/control failures never resume Lua.
             if (session.Context.IsBusinessClosed) throw new OperationCanceledException();
-            return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.ResourceUnavailable);
+            if (automatic && SemanticInputRevoked(session)) throw CancelForLostSemanticInput(session);
+            return semantic is not null ? await NeedsHuman(RecoveryError.ResourceUnavailable).ConfigureAwait(false) :
+                Result(session, RecoveryStatus.NeedsHuman, RecoveryError.ResourceUnavailable);
         }
-        catch (Exception error) { Fail(session, error); throw; }
+        catch (PermissionDeniedException) when (semantic is not null && session.Context.AuthorizationLease?.IsRevoked == true)
+        { throw CancelForLostSemanticInput(session); }
+        catch (Exception error) { semantic?.Record(SemanticExecutionStage.Failed, error.GetType().Name); Fail(session, error); throw; }
+
+        async Task<RecoveryResult> NeedsHuman(RecoveryError error)
+        {
+            semantic?.Record(SemanticExecutionStage.ValidationRejected, error.ToString());
+            await WaitHumanAsync(session, error).ConfigureAwait(false);
+            return Result(session, RecoveryStatus.NeedsHuman, error);
+        }
     }
     private async Task<T> AdviceAsync<T>(Func<Task<T>> execute)
     {
@@ -452,11 +647,14 @@ public sealed class RecoveryValidationContext : IDisposable
     private readonly IPluginAuthorization _authorization;
     private readonly Action _check;
     private readonly CancellationToken _token;
+    private readonly Predicate<CapturedFrame>? _acceptFrame;
+    private int _freshEvidence;
     private int _disposed;
     internal RecoveryValidationContext(RecoveryRequest request, TaskExecutionContext context,
-        IPluginAuthorization authorization, Action check, CancellationToken token)
-    { Request = request; _context = context; _authorization = authorization; _check = check; _token = token; }
+        IPluginAuthorization authorization, Action check, CancellationToken token, Predicate<CapturedFrame>? acceptFrame = null)
+    { Request = request; _context = context; _authorization = authorization; _check = check; _token = token; _acceptFrame = acceptFrame; }
     public RecoveryRequest Request { get; }
+    internal bool HasFreshEvidence => Volatile.Read(ref _freshEvidence) != 0;
     /// <summary>@shape result: owned managed BGRA; no native pointer/cache; actual leaves drain before disposal.
     /// @source capture: ../Contracts/Services/ICaptureService.cs#interface:ICaptureService</summary>
     public async Task<CapturedFrame> CaptureFreshAsync()
@@ -484,7 +682,11 @@ public sealed class RecoveryValidationContext : IDisposable
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, System.Threading.Tasks.TaskScheduler.Default);
             var frame = await actual.WaitAsync(executionToken).ConfigureAwait(false);
             executionToken.ThrowIfCancellationRequested(); _check();
-            if (frame is not null) return frame;
+            if (frame is not null && (_acceptFrame?.Invoke(frame) ?? true))
+            {
+                Volatile.Write(ref _freshEvidence, 1);
+                return frame;
+            }
             // WGC TryGetNextFrame can return no newly available frame on a static window.
             // Wait within the validator deadline; never substitute the visual cache.
             await Task.Delay(16, executionToken).ConfigureAwait(false);

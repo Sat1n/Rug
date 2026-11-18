@@ -39,6 +39,16 @@ public sealed class InputArbiter(IInputWindowValidator? windows = null, int capa
         lock (_gate) CheckAvailable();
     }
 
+    // Only a bounded host-memory decision. Window/guard validation runs before this fence.
+    internal bool TryCommitRecoveryInput(Func<bool> commit)
+    {
+        lock (_gate)
+        {
+            if (_state != InputControlState.AutomationAvailable || _epoch.IsCancellationRequested) return false;
+            return commit();
+        }
+    }
+
     private sealed class Pending(InputOwner owner, InputTarget target, bool foreground, CancellationTokenSource cancellation, Action validate)
     {
         public InputOwner Owner { get; } = owner;

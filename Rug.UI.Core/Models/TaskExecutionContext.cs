@@ -90,6 +90,8 @@ public sealed partial class TaskExecutionContext
     internal CancellationTokenRegistration LifetimeCancellation { get; set; }
     // Never query a later input epoch after Return control.
     internal CancellationToken InputEpochToken { get; set; }
+    internal Action? ValidateRecoveryInput { get; set; }
+    internal Func<Func<bool>, bool>? CommitRecoveryInput { get; set; }
     internal bool DeclaresInput { get; set; }
     internal IInputSession? InputSession { get; set; }
     internal Action? ValidateResume { get; set; }
@@ -344,7 +346,53 @@ public sealed partial class TaskExecutionContext
         if (_recovery?.RecoveryId != id || _status is not (AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman))
             throw new AutomationGateway.GatewayRejectedException(OperationError.InvalidLifecycleState);
     }
-    private bool IsTerminalLocked() => HostAdmission?.IsClosed==true || _status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted;
+    private bool IsTerminalLocked() => HostAdmission?.IsClosed==true || SwitchGroup is { IsInterrupted: true } ||
+        _status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted;
+    private Guid _semanticAttempt;
+
+    internal bool ClaimSemanticAttempt(RecoveryRequest request)
+    {
+        lock (_gate)
+        {
+            CheckSemanticPhaseLocked(request);
+            if (_semanticAttempt == request.RecoveryId) return false;
+            _semanticAttempt = request.RecoveryId;
+            return true;
+        }
+    }
+
+    internal void CheckSemanticAttempt(RecoveryRequest request)
+    {
+        lock (_gate)
+        {
+            CheckSemanticPhaseLocked(request);
+            if (_semanticAttempt != request.RecoveryId) throw new OperationCanceledException("No current semantic attempt.");
+        }
+    }
+
+    internal bool CommitSemanticBoundary(RecoveryRequest request, RecoveryAttemptBudget budget,
+        CancellationToken token, AuthorizationLease authorization, Action commit)
+    {
+        lock (_gate)
+        {
+            CheckSemanticPhaseLocked(request);
+            if (_semanticAttempt != request.RecoveryId || authorization.IsRevoked) return false;
+            budget.Check(token);
+            commit();
+            return true;
+        }
+    }
+
+    private void CheckSemanticPhaseLocked(RecoveryRequest request)
+    {
+        CheckRecoveryLocked(request.RecoveryId);
+        if (_status != AutomationTaskStatus.Recovering || _recovery is not { Phase: RecoveryPhase.Attempting } active ||
+            active.Generation != request.RecoveryGeneration || request.PluginId != PluginId || request.InstanceId != InstanceId ||
+            request.RunGeneration != RunGeneration || request.TargetBindingId != TargetBindingId ||
+            request.Installation != RecoveryAuthorization?.Installation || LastError is not null)
+            throw new OperationCanceledException("Semantic attempt no longer applies to this recovery.");
+        InputEpochToken.ThrowIfCancellationRequested();
+    }
     internal void PublishSelectionPreview(SemanticTargetRegistry registry, SemanticTargetRegistry.Registration registration,
         RecoveryRequest request, SemanticTargetPreview preview, RecoveryAttemptBudget budget,
         CancellationToken token, AuthorizationLease authorization)
@@ -399,11 +447,13 @@ public sealed partial class TaskExecutionContext
     /// <summary>Commit linearizes at the in-lock token/deadline check; Stop shares this lock.
     /// Only immutable identity checks and asynchronous TCS publication run here, never services/observers.</summary>
     internal bool ResolveRecovery(RecoveryRequest request, RecoveryResult result, long validationGeneration,
-        CancellationToken token, DateTimeOffset expiresAt, TimeProvider clock, TaskCompletionSource<RecoveryResult> completion)
+        CancellationToken token, DateTimeOffset expiresAt, TimeProvider clock, TaskCompletionSource<RecoveryResult> completion,
+        AuthorizationLease? actionAuthorization = null, bool notify = true)
     {
         lock (_gate)
         {
-            if (_status is not (AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman) ||
+            if (IsTerminalLocked() || _status is not (AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman) ||
+                (actionAuthorization is not null && (actionAuthorization.IsRevoked || InputEpochToken.IsCancellationRequested)) ||
                 Cancellation.IsCancellationRequested || LastError is not null ||
                 request.PluginId != PluginId || request.InstanceId != InstanceId || request.RunGeneration != RunGeneration ||
                 request.TargetBindingId != TargetBindingId || RecoveryAuthorization?.Installation != request.Installation ||
@@ -416,8 +466,10 @@ public sealed partial class TaskExecutionContext
             _status = _beforeRecovery; _preservedForHuman = false; _revision++; PulseActivation();
             completion.TrySetResult(result); // RunContinuationsAsynchronously; inseparable from state commitment.
         }
-        Notify(); return true;
+        if (notify) Notify();
+        return true;
     }
+    internal void NotifyRecoveryCommit() => Notify();
     internal Task DrainRecoveryBoundaryAsync() { lock (_gate) return Task.WhenAll(_inputDrained.Task, _segmentsDrained.Task); }
     internal IDisposable EnterRecoveryWork(Guid id)
     {

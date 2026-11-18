@@ -29,4 +29,13 @@ public interface IRecoveryValidator
 public interface IRecoveryValidatorRegistry
 {
     IRecoveryValidator? Find(PluginInstallation installation, string scenario);
+    /// <summary>Semantic execution requires an atomic registration/commit fence. The callback only mutates host memory.</summary>
+    RecoveryValidatorBinding? FindBinding(PluginInstallation installation, string scenario) => null;
+    bool TryCommitCurrent(PluginInstallation installation, string scenario, RecoveryValidatorBinding expected, Func<bool> commit)
+        => false;
+}
+/// <summary>Reference identity changes on every registration, even when the validator object is reused.</summary>
+public sealed class RecoveryValidatorBinding(IRecoveryValidator validator)
+{
+    public IRecoveryValidator Validator { get; } = validator;
 }

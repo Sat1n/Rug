@@ -46,6 +46,7 @@ internal sealed class ObservedClickTransaction : IDisposable
     private readonly ObservedClickRequest _request;
     private readonly Action _validateRun;
     private readonly Action _demandCapture;
+    private readonly Action<Action>? _commitSideEffect;
     private readonly List<ObservedValidationFrame> _validations=[];
     private string? _verificationStage;
     private int _candidateNumber;
@@ -54,10 +55,12 @@ internal sealed class ObservedClickTransaction : IDisposable
     internal MouseButton Button => _request.Button;
     internal ObservedClickTransaction(ObservationFramePool pool, ObservationFramePool.Session session,
         ObservationFramePool.ActionLease source, ICaptureService capture, RunIdentity run,
-        ObservedClickServices services, ObservedClickRequest request, Action validateRun, Action demandCapture)
+        ObservedClickServices services, ObservedClickRequest request, Action validateRun, Action demandCapture,
+        Action<Action>? commitSideEffect = null)
     {
         _pool=pool;_session=session;_source=source;_capture=capture;_run=run;_request=request;
         _environment=services.Environment;_policy=services.Policy(request);_validateRun=validateRun;_demandCapture=demandCapture;
+        _commitSideEffect = commitSideEffect;
         var geometry=source.Observation.Geometry;
         if(!geometry.ClientGeometryVerified || geometry.ClientWidth is not >0 || geometry.ClientHeight is not >0 ||
             geometry.ImageToClient is not { } transform)
@@ -146,7 +149,9 @@ internal sealed class ObservedClickTransaction : IDisposable
         // Shared final boundary for foreground activation, movement and button-down.
         // No IO/callback inside the pool decision; necessary releases do not use it.
         Validate(token,validateInput);
-        _source.Consume(); InputExecutionBoundary.MarkStarted();
+        if (_commitSideEffect is null) _source.Consume();
+        else _commitSideEffect(_source.Consume);
+        InputExecutionBoundary.MarkStarted();
     }
     private enum CandidateTime { Valid, Missing, NativeInvalid, Future, NotNewerThanDiscarded, NotFresh }
     private int VerificationMilliseconds => Math.Min(750,_policy.VerificationTimeoutMs);

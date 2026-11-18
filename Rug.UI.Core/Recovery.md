@@ -17,6 +17,12 @@ private image with live grants/work ownership and gives Agent detached evidence.
 An explicit composition uses one 20s diagnostic budget + 5s independent validation;
 defaults remain5s/5s and manual. See [contract and offline evidence](../docs/phase4/4A-03.md).
 
+[4A-06B](../docs/phase4/4A-06B.md) adds an optional one-shot left PostMessage
+action during the automatic attempt. Its separate host gate uses fresh
+template localization and observes the same arbiter, grants and lifecycle
+through input and final post-click validation. Manual verification does not
+schedule a semantic action.
+
 08C-02 composes this unchanged protocol in the [persistent visual recovery sample](../samples/controlled-visual/RECOVERY.md):
 real observed BEFORE, planned handoff, explicit fresh capture verification, retained
 on_init locals, AFTER-only input and new visual confirmation. Actual PNG/v1 JSON

@@ -36,6 +36,10 @@ separate processing facts and exact JSON-body checks. Recovery has no fixed1024
 gate; [configuration/CLI/defaults](../docs/phase4/4A-04.md) are explicitly opt-in,
 without changing capability evidence or production enablement.
 
+[4A-06B](../docs/phase4/4A-06B.md) uses the existing semantic selection reply.
+Action authorization, fresh localization, input, and business verification are
+owned by the host.
+
 ## llama.cpp router protocol assumptions
 
 Reference consulted: upstream [llama.cpp server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md),

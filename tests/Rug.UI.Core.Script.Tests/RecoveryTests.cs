@@ -504,9 +504,10 @@ internal static partial class RecoveryTests
     private sealed class Archive : IAnomalyLogger
     {
         public bool Fail;
+        public Func<Task>? BeforeUpdate;
         public RecoveryVerificationSummary? Summary;
-        public Task UpdateRecoveryAsync(string recordPath, RecoveryVerificationSummary summary)
-        { Summary = summary; return Task.CompletedTask; }
+        public async Task UpdateRecoveryAsync(string recordPath, RecoveryVerificationSummary summary)
+        { if (BeforeUpdate is { } before) await before(); Summary = summary; }
         public async Task<string> LogAnomalyAsync(TaskExecutionContext context, string reason, string detail)
         { if (Fail) throw new IOException("archive failed"); await context.Capture.GrabFrameAsync(); return "test-only.json"; }
     }
@@ -534,11 +535,12 @@ internal static partial class RecoveryTests
         public static async Task<Fixture> CreateAsync(string script, bool input = false, IRecoveryExecutor? executor = null, RecoveryOptions? options = null, bool agent = true,
             Func<RecoveryValidatorRegistry, IRecoveryValidatorRegistry>? wrapRegistry = null, TimeProvider? clock = null,
             Action<Capture>? configureCapture = null, bool realArchive = false, ExecutionTraceRecorder? traces = null,
-            SemanticTargetPreviewComposition? previews = null, bool visionMatch = false)
+            SemanticTargetPreviewComposition? previews = null, bool visionMatch = false,
+            Func<PluginInstallation, SemanticTargetPreviewComposition>? createPreviews = null, bool captureAllowed = true)
         {
             var f = new Fixture { Root = Path.Combine(AppContext.BaseDirectory, "recovery-" + Guid.NewGuid().ToString("N")), Bus = null!, Scheduler = null!, Coordinator = null!, Arbiter = null!, Monitor = null! };
             string directory = Path.Combine(f.Root, "recovery"); Directory.CreateDirectory(directory);
-            var permissions = new List<string> { Permission.Capture, Permission.Timer }; if (agent) permissions.Add(Permission.Agent); if (input) permissions.Add(Permission.ControlInput);
+            var permissions = new List<string> { Permission.Timer }; if (captureAllowed) permissions.Add(Permission.Capture); if (agent) permissions.Add(Permission.Agent); if (input) permissions.Add(Permission.ControlInput);
             if (visionMatch) permissions.Add(Permission.VisionMatch);
             await File.WriteAllTextAsync(Path.Combine(directory, "manifest.json"), JsonSerializer.Serialize(new { id = "recovery", name = "Recovery", version = "1", targetProcess = "isolated", permissions, backgroundInput = true }));
             await File.WriteAllTextAsync(Path.Combine(directory, "main.lua"), script);
@@ -546,7 +548,8 @@ internal static partial class RecoveryTests
             f.Bus = new(f.Store); f.Arbiter = new(f.Windows); f.Monitor = new(f.Source, f.Arbiter, NullLogger<InputInterventionCoordinator>.Instance);
             await f.Monitor.StartAsync();
             IAnomalyLogger archive = realArchive ? new AnomalyLogger(NullLogger<AnomalyLogger>.Instance, Path.Combine(f.Root, "incidents")) : f.Archive;
-            f.Coordinator = new(archive, f.Auth, wrapRegistry?.Invoke(f.Registry) ?? f.Registry, executor, options, clock: clock, previews: previews);
+            f.Coordinator = new(archive, f.Auth, wrapRegistry?.Invoke(f.Registry) ?? f.Registry, executor, options, clock: clock,
+                previews: previews ?? createPreviews?.Invoke(f.Installation));
             f.Scheduler = new(new PluginManager(NullLogger<PluginManager>.Instance), f.Root,
                 () => { var capture = new Capture(); configureCapture?.Invoke(capture); f.Captures.Add(capture); return capture; },
                 () => { var service = new FakeInput(); f.Inputs.Add(service); return service; },

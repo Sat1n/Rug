@@ -7,7 +7,11 @@ public readonly record struct Rect(int X, int Y, int Width, int Height);
 public record OcrTextBlock(string Text, float Score, Rect BoundingBox);
 
 /// <summary>One template-match hit.</summary>
-public record TemplateMatchResult(int X, int Y, double Score);
+public record TemplateMatchResult(int X, int Y, double Score)
+{
+    public int Width { get; init; }
+    public int Height { get; init; }
+}
 
 /// <summary>OCR back-end selection (mirrors the native RugOcrEngineType).</summary>
 public enum OcrEngineType
