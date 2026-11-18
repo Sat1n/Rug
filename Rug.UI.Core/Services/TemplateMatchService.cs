@@ -11,7 +11,7 @@ namespace Rug.UI.Core.Services;
 /// </summary>
 public sealed class TemplateMatchService : ITemplateMatchService
 {
-    private const int Capacity = 64;
+    private const int Capacity = ITemplateMatchService.ResultCapacity;
 
     public Task<IReadOnlyList<TemplateMatchResult>> MatchAsync(
         string targetImagePath, string templateImagePath, float threshold = 0.8f,

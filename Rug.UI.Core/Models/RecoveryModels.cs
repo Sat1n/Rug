@@ -11,7 +11,7 @@ public sealed record RecoveryModelAdvice(Guid RequestId, bool JsonObjectValid, b
 public sealed record RecoveryResult(RecoveryStatus Status, Guid RecoveryId, string Reason, RecoveryError Error = RecoveryError.None,
     RecoveryModelAdvice? ModelAdvice = null, VlmImageRejection? ImageRejection = null);
 public sealed record RecoverySnapshot(Guid RecoveryId, long Generation, RecoveryPhase Phase, string Reason,
-    RecoveryResult Result, long ValidationGeneration = 0);
+    RecoveryResult Result, long ValidationGeneration = 0, SemanticTargetPreview? SelectionPreview = null);
 public sealed record RecoveryVerificationSummary(Guid RecoveryId, long Generation, string Status, string Error,
     string Reason, DateTime Timestamp);
 /// <summary>Detached host identity. Contains neither services nor HWND/native objects.</summary>

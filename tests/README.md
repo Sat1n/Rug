@@ -25,6 +25,10 @@ provider/validator/input, real incident files; no desktop or model network.
 `--original-image-tests` and offline `--show-image-policy --image-config` CLI;
 these do not send real inference or operate a desktop.
 
+4A-06A [semantic preview acceptance](../docs/phase4/4A-06A.md) runs via
+`--semantic-preview-tests` with real Lua/coordinator and controlled fake
+capture, matching, model and input.
+
 Stage-wide evidence/configuration audit: [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md)
 and [evidence index](../docs/phase3.5/EVIDENCE.md). Historical and current Native
 configuration claims are kept separate.

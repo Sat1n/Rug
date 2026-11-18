@@ -345,6 +345,35 @@ public sealed partial class TaskExecutionContext
             throw new AutomationGateway.GatewayRejectedException(OperationError.InvalidLifecycleState);
     }
     private bool IsTerminalLocked() => HostAdmission?.IsClosed==true || _status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted;
+    internal void PublishSelectionPreview(SemanticTargetRegistry registry, SemanticTargetRegistry.Registration registration,
+        RecoveryRequest request, SemanticTargetPreview preview, RecoveryAttemptBudget budget,
+        CancellationToken token, AuthorizationLease authorization)
+    {
+        bool changed = false;
+        registry.Commit(registration, current =>
+        {
+            lock (_gate)
+            {
+                CheckRecoveryLocked(request.RecoveryId);
+                if (_recovery is not { Phase: RecoveryPhase.Attempting, SelectionPreview: null } active ||
+                    active.Generation != request.RecoveryGeneration || request.PluginId != PluginId ||
+                    request.InstanceId != InstanceId || request.RunGeneration != RunGeneration ||
+                    request.TargetBindingId != TargetBindingId || request.Installation != RecoveryAuthorization?.Installation ||
+                    LastError is not null) return;
+                if (authorization.IsRevoked) throw new OperationCanceledException("Preview authorization revoked.");
+                if (token.IsCancellationRequested || budget.Remaining <= TimeSpan.Zero)
+                    preview = preview with { Status = SemanticPreviewStatus.Cancelled, CandidateId = null,
+                        TargetId = null, Summary = null, Error = VlmError.DeadlineExceeded };
+                else if (!current)
+                    preview = preview with { Status = SemanticPreviewStatus.Superseded, CandidateId = null,
+                        TargetId = null, Summary = null };
+                _recovery = active with { SelectionPreview = preview };
+                _revision++;
+                changed = true;
+            }
+        });
+        if (changed) Notify();
+    }
     internal void UpdateRecovery(Guid id, RecoveryPhase phase, RecoveryResult result, long validation = 0)
     {
         lock (_gate)

@@ -178,21 +178,9 @@ public sealed class VisualEngineBridge : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(templatePath);
         string full = Path.GetFullPath(_pluginDirectory is null || Path.IsPathFullyQualified(templatePath)
             ? templatePath : Path.Combine(_pluginDirectory, templatePath));
-        bool inside = _pluginDirectory is not null &&
-            full.StartsWith(_pluginDirectory.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase);
+        bool inside = _pluginDirectory is not null && TemplateResourcePath.IsInside(_pluginDirectory, full);
         if (!inside) _permissions.Demand(Permission.FileSystem, "rug.find_image.external_template");
-        if (!File.Exists(full)) throw new FileNotFoundException("Template image was not found.", full);
-        if (inside)
-        {
-            string? part = full;
-            while (part is not null && !part.Equals(_pluginDirectory, StringComparison.OrdinalIgnoreCase))
-            {
-                if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                    throw new InvalidDataException("Template path crosses a symbolic link.");
-                part = Path.GetDirectoryName(part);
-            }
-        }
+        TemplateResourcePath.RequireFile(full, inside ? _pluginDirectory : null);
         return full;
     }
 

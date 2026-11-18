@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "parent": "1de5ef7",
+  "sdk": "10.0.402",
+  "platform": "x64",
+  "mode": "Offline. Lua, scheduler, coordinator and model request service are real; capture, matcher, provider and input are controlled doubles.",
+  "notRun": [
+    "real llama.cpp",
+    "native WGC or template matching",
+    "real desktop or input",
+    "human acceptance"
+  ],
+  "records": [
+    {
+      "configuration": "Debug",
+      "commands": [
+        {
+          "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-build-script.log",
+          "sha256": "59A945E8D1225880D6916246A2D312946EBDF6CB053932504B4EA978CAABFA42",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet build Rug.Agent.Tests/Rug.Agent.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-build-agent.log",
+          "sha256": "B0F10F25C3BEED2323B02A3A03FD2B261E746CFC95960BEBBD9760AD2A999DF4",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-build-ui.log",
+          "sha256": "12E763531416C49D93409E84A7ABDC4FF8E1525B49432FF89EF863EFEBFBA0D6",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet build Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-build-uiTests.log",
+          "sha256": "32DAD71016936C065863CA5B6CEEF51945E0961E7234A409A5E3C3A914008E38",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet run --project Rug.Agent.Tests/Rug.Agent.Tests.csproj -c Debug -p:Platform=x64 --no-build",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-run-agent.log",
+          "sha256": "81401165EE9334D51C93DE73C30EF3F8038A6E6C6E9C25C56CCD34FB9BF5F320"
+        },
+        {
+          "command": "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 --no-build",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-run-uiTests.log",
+          "sha256": "3130F90E73ECBFE211C69A93711EE7E320DF75B181FB143673649D9CCB374E8C"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --semantic-preview-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-semantic-preview-tests.log",
+          "sha256": "93E29769B0C898B5AEA4BCE2BBE138741A000EBA95416B8ED0AC67E0228393CF"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --original-image-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-original-image-tests.log",
+          "sha256": "2F71AEB2DC0AF65EB8B522357D75A781C3F4A5F8956C92225951E73793930283"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --vlm-recovery-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-vlm-recovery-tests.log",
+          "sha256": "640AA9F62DAE29F3EE9886E001602EEE7335CC8A851CA80A3097F474CFC30665"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-recovery-tests.log",
+          "sha256": "B9E4CF4ED6C314746163F214C6CEE5C5EE8BA5B510AC321ACBBE62F4DE0C2071"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-lifecycle-tests.log",
+          "sha256": "DAC3F0B2C3C45ACEEDFBFF005996AC10A09A671F88309099F902EF64781706C6"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --vlm-host-regressions",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-vlm-host-regressions.log",
+          "sha256": "EEB9D4C7EABCDFF2C518C0B5065340EF0E1A44A3677A0C868B218719B083F4D6"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --observation-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-observation-tests.log",
+          "sha256": "BC7BC31B1AAFF137E1B893E652D27FC67594E04C0E2BA9768D566AAFE56F18F4"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --observed-click-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-observed-click-tests.log",
+          "sha256": "0BDC78D810950D5E03D339B17F5140A01EE9029DAE7E78BF7BEE86102DD23AA4"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --execution-trace-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-execution-trace-tests.log",
+          "sha256": "A9B0FC706E62A596AA2D0CBCF76FA620C94C80DF7A74A051DDCF02308B128ADF"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --trace-review-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-trace-review-tests.log",
+          "sha256": "6667C5D2FE651ED5977F065FFCEEEA687C2EE855D2CA33B7BD817158C5932D6E"
+        }
+      ],
+      "finalDistinctFrameFixture": [
+        {
+          "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-distinct-frame-build.log",
+          "sha256": "372A517A5E619FEA1387072D02DB5CD346B4162A0596D1CE63733F8FA389C8B4",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --semantic-preview-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Debug-distinct-frame-test.log",
+          "sha256": "93E29769B0C898B5AEA4BCE2BBE138741A000EBA95416B8ED0AC67E0228393CF"
+        }
+      ]
+    },
+    {
+      "configuration": "Release",
+      "commands": [
+        {
+          "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-build-script.log",
+          "sha256": "CB77D261241398C4CE0C14D4355B6FCB0B37F0ED910FA78039B900CA4EFB723E",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet build Rug.Agent.Tests/Rug.Agent.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-build-agent.log",
+          "sha256": "B52CA525B14E2E34698E8CA688B74B0EAFA21E65EA8D45AC68D3B3B452B06B41",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-build-ui.log",
+          "sha256": "1C1BEE3121CEFE5801942030FD344FC3C233AE74A5025ABA21B1ABCB6C50C1AC",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet build Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-build-uiTests.log",
+          "sha256": "96E9ED478658C41B32B216F33268812F5482C92DB68330CD570829C5FACA9AD4",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet run --project Rug.Agent.Tests/Rug.Agent.Tests.csproj -c Release -p:Platform=x64 --no-build",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-run-agent.log",
+          "sha256": "81401165EE9334D51C93DE73C30EF3F8038A6E6C6E9C25C56CCD34FB9BF5F320"
+        },
+        {
+          "command": "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 --no-build",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-run-uiTests.log",
+          "sha256": "3130F90E73ECBFE211C69A93711EE7E320DF75B181FB143673649D9CCB374E8C"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --semantic-preview-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-semantic-preview-tests.log",
+          "sha256": "93E29769B0C898B5AEA4BCE2BBE138741A000EBA95416B8ED0AC67E0228393CF"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --original-image-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-original-image-tests.log",
+          "sha256": "2F71AEB2DC0AF65EB8B522357D75A781C3F4A5F8956C92225951E73793930283"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --vlm-recovery-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-vlm-recovery-tests.log",
+          "sha256": "640AA9F62DAE29F3EE9886E001602EEE7335CC8A851CA80A3097F474CFC30665"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-recovery-tests.log",
+          "sha256": "B9E4CF4ED6C314746163F214C6CEE5C5EE8BA5B510AC321ACBBE62F4DE0C2071"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-lifecycle-tests.log",
+          "sha256": "DAC3F0B2C3C45ACEEDFBFF005996AC10A09A671F88309099F902EF64781706C6"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --vlm-host-regressions",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-vlm-host-regressions.log",
+          "sha256": "EEB9D4C7EABCDFF2C518C0B5065340EF0E1A44A3677A0C868B218719B083F4D6"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --observation-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-observation-tests.log",
+          "sha256": "BC7BC31B1AAFF137E1B893E652D27FC67594E04C0E2BA9768D566AAFE56F18F4"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --observed-click-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-observed-click-tests.log",
+          "sha256": "0BDC78D810950D5E03D339B17F5140A01EE9029DAE7E78BF7BEE86102DD23AA4"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --execution-trace-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-execution-trace-tests.log",
+          "sha256": "A9B0FC706E62A596AA2D0CBCF76FA620C94C80DF7A74A051DDCF02308B128ADF"
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --trace-review-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-trace-review-tests.log",
+          "sha256": "6667C5D2FE651ED5977F065FFCEEEA687C2EE855D2CA33B7BD817158C5932D6E"
+        }
+      ],
+      "finalDistinctFrameFixture": [
+        {
+          "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-distinct-frame-build.log",
+          "sha256": "77EC285682F8819513CE39FE71C019BDDB5ECAF9E39E8F90D51EF5E6A9DBFE14",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --semantic-preview-tests",
+          "exitCode": 0,
+          "log": "artifacts/4a06a-final-efd25d77ae7f4d549335c37abbad6b4f/Release-distinct-frame-test.log",
+          "sha256": "93E29769B0C898B5AEA4BCE2BBE138741A000EBA95416B8ED0AC67E0228393CF"
+        }
+      ]
+    }
+  ]
+}

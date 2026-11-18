@@ -34,6 +34,11 @@ client scaling or action-policy change.
 `CaptureGeometryDiagnosticWindow` for an opt-in, isolated, large WGC target.
 It adds host-controlled red/green scene transitions and visible receipt counters.
 
+4A-06A [semantic target preview](../docs/phase4/4A-06A.md) adds a trusted
+[registry](Services/SemanticTargetRegistry.cs#class:SemanticTargetRegistry) and
+[same-frame composition](Services/SemanticTargetPreviewComposition.cs#class:SemanticTargetPreviewComposition).
+Preview publication remains separate from recovery verification and input admission.
+
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later
 production integration, user acceptance and still-open limitations.

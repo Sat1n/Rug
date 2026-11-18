@@ -44,13 +44,17 @@ public sealed class AuthorizationLease : IDisposable
     private readonly Action<AuthorizationLease> _release;
     private readonly CancellationTokenSource _cancellation = new();
     private int _disposed;
+    private int _revoked;
     /// <summary>For trusted authorization implementations; disposal unregisters this lease.</summary>
     public AuthorizationLease(string[] permissions, Action<AuthorizationLease> release, long? revision = null)
     { Permissions = permissions.ToArray(); _release = release; Token = _cancellation.Token; Revision=revision; }
     public long? Revision { get; }
     internal string[] Permissions { get; }
+    internal bool IsRevoked => Volatile.Read(ref _revoked) != 0 || Token.IsCancellationRequested;
+    internal void MarkRevoked() => Volatile.Write(ref _revoked, 1);
     public void Cancel()
     {
+        MarkRevoked();
         try { _cancellation.Cancel(); }
         catch (ObjectDisposedException) { }
         catch (AggregateException) { /* All callbacks have been attempted; one observer cannot prevent other leases cancelling. */ }

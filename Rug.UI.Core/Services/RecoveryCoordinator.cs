@@ -49,6 +49,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
     private readonly ILogger<RecoveryCoordinator> _diagnostics;
     private readonly TimeProvider _clock;
     private readonly ObservationFramePool _frames;
+    private readonly SemanticTargetPreviewComposition? _previews;
     private int _adviceInFlight;
     public const int AdviceCapacity = 32;
     public int ActiveRecoveries => _sessions.Count;
@@ -56,12 +57,13 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
 
     public RecoveryCoordinator(IAnomalyLogger logger, IPluginAuthorization authorization,
         IRecoveryValidatorRegistry validators, IRecoveryExecutor? executor = null, RecoveryOptions? options = null, ILogger<RecoveryCoordinator>? diagnostics = null,
-        TimeProvider? clock = null, ObservationFramePool? frames = null)
+        TimeProvider? clock = null, ObservationFramePool? frames = null, SemanticTargetPreviewComposition? previews = null)
     {
         _logger = logger; _authorization = authorization; _validators = validators; _executor = executor;
         _options = options ?? RecoveryOptions.Default; _diagnostics = diagnostics ?? NullLogger<RecoveryCoordinator>.Instance;
         _clock = clock ?? TimeProvider.System;
         _frames = frames ?? ObservationFramePool.Shared;
+        _previews = previews;
         if (_options.AttemptTimeout <= TimeSpan.Zero || _options.ValidationTimeout <= TimeSpan.Zero ||
             _options.AttemptTimeout > TimeSpan.FromMinutes(1) || _options.ValidationTimeout > TimeSpan.FromMinutes(1))
             throw new ArgumentOutOfRangeException(nameof(options));
@@ -107,8 +109,9 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             Check(session);
             session.Request = session.Request with { IncidentId = context.RecoveryIncidentId,
                 TraceId = context.Trace?.TraceId, HostSessionId = context.Trace?.Owner.HostSessionId };
+            var registration = _previews?.Registry.Find(session.Request.Installation, session.Request.Scenario);
             RecoveryResult advice;
-            if (_executor is null) advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.NoExecutor);
+            if (_executor is null && registration is null) advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.NoExecutor);
             else
             {
                 Update(session, RecoveryPhase.Attempting);
@@ -116,17 +119,24 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
                 deadline.CancelAfter(_options.AttemptTimeout);
                 var budget = new RecoveryAttemptBudget(_options.AttemptTimeout, _clock);
                 CancellationToken attemptToken = deadline.Token;
+                SemanticTargetPreview? attemptedPreview = null;
+                SemanticTargetPreview? preview = null;
                 Task<RecoveryResult> attempt = AdviceAsync(async () =>
                 {
+                    if (registration is not null)
+                    {
+                        attemptedPreview = await PreviewAsync(session, registration, budget, attemptToken).ConfigureAwait(false);
+                        return Result(session, RecoveryStatus.NeedsHuman);
+                    }
                     if (_executor is not IRecoveryEvidenceExecutor diagnostic)
-                        return await _executor.TryRecoverAsync(session.Request, attemptToken).ConfigureAwait(false);
+                        return await _executor!.TryRecoverAsync(session.Request, attemptToken).ConfigureAwait(false);
                     if (session.Request.TargetBindingId is null ||
                         !context.RecoveryAuthorization!.Capabilities.Contains(Permission.Capture))
                         return Result(session, RecoveryStatus.NeedsHuman, RecoveryError.EvidenceUnavailable);
                     try
                     {
                         var imagePolicy = diagnostic.GetImagePolicy(session.Request) ?? VlmImagePolicy.Legacy("recovery", "unconfigured", VlmImage.AbsoluteMaxBytes);
-                        var evidence = await CaptureEvidenceAsync(session, budget, attemptToken, imagePolicy).ConfigureAwait(false);
+                        var (evidence, _) = await CaptureEvidenceAsync(session, budget, attemptToken, imagePolicy).ConfigureAwait(false);
                         budget.Check(attemptToken); Check(session); budget.Check(attemptToken);
                         var suggestion = await diagnostic.DiagnoseAsync(session.Request, evidence, budget, attemptToken).ConfigureAwait(false);
                         budget.Check(attemptToken); Check(session); budget.Check(attemptToken);
@@ -143,11 +153,25 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
                     advice = await attempt.WaitAsync(deadline.Token).ConfigureAwait(false);
                     // Identity/authorization queries can themselves consume time or block cancellation callbacks.
                     Check(session); budget.Check(attemptToken);
+                    preview = attemptedPreview;
                 }
                 catch (OperationCanceledException) when ((deadline.IsCancellationRequested || budget.Remaining <= TimeSpan.Zero) && !context.IsBusinessClosed && !context.Cancellation.IsCancellationRequested)
-                { advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.AttemptTimedOut); }
-                catch (RecoveryFailedException error) when (_executor is IRecoveryEvidenceExecutor && error.Error == RecoveryError.Busy)
-                { advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.Busy); }
+                {
+                    advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.AttemptTimedOut);
+                    preview = new(SemanticPreviewStatus.Cancelled, Error: VlmError.DeadlineExceeded);
+                }
+                catch (RecoveryFailedException error) when ((_executor is IRecoveryEvidenceExecutor || registration is not null) && error.Error == RecoveryError.Busy)
+                {
+                    advice = Result(session, RecoveryStatus.NeedsHuman, RecoveryError.Busy);
+                    preview = new(SemanticPreviewStatus.Busy, Error: VlmError.Busy);
+                }
+                if (registration is not null && preview is not null)
+                {
+                    Check(session);
+                    using var admission = _authorization.Admit(context.RecoveryAuthorization!, PreviewPermissions);
+                    context.PublishSelectionPreview(_previews!.Registry, registration, session.Request, preview, budget,
+                        attemptToken, admission);
+                }
             }
             Check(session);
             session.Advice = advice.ModelAdvice;
@@ -169,18 +193,51 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
     }
     /// <summary>@shape result: original-size PNG within pinned host/provider budget; no client transform.
     /// @source capture: ObservationFramePool.cs#class:ObservationFramePool</summary>
-    private async Task<RecoveryDiagnosticEvidence> CaptureEvidenceAsync(Session session, RecoveryAttemptBudget budget, CancellationToken token, VlmImagePolicy imagePolicy)
+    private static readonly string[] PreviewPermissions = [Permission.Agent, Permission.Capture, Permission.VisionMatch];
+
+    private async Task<SemanticTargetPreview> PreviewAsync(Session session, SemanticTargetRegistry.Registration registration,
+        RecoveryAttemptBudget budget, CancellationToken token)
     {
-        try { return await CaptureEvidenceCoreAsync(session, budget, token, imagePolicy).ConfigureAwait(false); }
+        var ticket = session.Context.RecoveryAuthorization!;
+        if (session.Request.TargetBindingId is null)
+            return new(SemanticPreviewStatus.Rejected, Error: VlmError.InvalidRequest);
+        using var admission = _authorization.Admit(ticket, PreviewPermissions);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, admission.Token);
+        var imagePolicy = _previews!.GetImagePolicy() ?? VlmImagePolicy.Legacy("recovery", "unconfigured", VlmImage.AbsoluteMaxBytes);
+        try
+        {
+            var (evidence, snapshot) = await CaptureEvidenceAsync(session, budget, linked.Token, imagePolicy, registration).ConfigureAwait(false);
+            budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested();
+            var result = await _previews.SelectAsync(registration, session.Request, evidence, snapshot!, budget, linked.Token).ConfigureAwait(false);
+            budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested();
+            var age = _frames.HostReceiptAge(evidence.Observation);
+            return result with { SourceAge = age < TimeSpan.Zero ? null : age };
+        }
+        catch (ObservationCapacityException) { return new(SemanticPreviewStatus.Rejected); }
+        catch (VlmImageBudgetException error)
+        {
+            session.ImageRejection = error.Rejection;
+            return new(SemanticPreviewStatus.Rejected, Error: VlmError.ImageBudgetExceeded);
+        }
+    }
+
+    private async Task<(RecoveryDiagnosticEvidence Evidence, SemanticCandidateSnapshot? Snapshot)> CaptureEvidenceAsync(
+        Session session, RecoveryAttemptBudget budget, CancellationToken token, VlmImagePolicy imagePolicy,
+        SemanticTargetRegistry.Registration? registration = null)
+    {
+        try { return await CaptureEvidenceCoreAsync(session, budget, token, imagePolicy, registration).ConfigureAwait(false); }
         catch (Exception error) when (error is not (OperationCanceledException or ObservationCapacityException or VlmImageBudgetException))
         { session.Context.RecordFailure(error); session.Context.Cancel(); throw; }
     }
-    private async Task<RecoveryDiagnosticEvidence> CaptureEvidenceCoreAsync(Session session, RecoveryAttemptBudget budget, CancellationToken token, VlmImagePolicy imagePolicy)
+    private async Task<(RecoveryDiagnosticEvidence Evidence, SemanticCandidateSnapshot? Snapshot)> CaptureEvidenceCoreAsync(
+        Session session, RecoveryAttemptBudget budget, CancellationToken token, VlmImagePolicy imagePolicy,
+        SemanticTargetRegistry.Registration? registration)
     {
         var context = session.Context;
         budget.Check(token); Check(session);
         using var work = context.EnterRecoveryWork(session.Request.RecoveryId);
-        using var admission = _authorization.Admit(context.RecoveryAuthorization!, [Permission.Agent, Permission.Capture]);
+        using var admission = _authorization.Admit(context.RecoveryAuthorization!,
+            registration is null ? [Permission.Agent, Permission.Capture] : PreviewPermissions);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, admission.Token);
         CancellationToken captureToken = linked.Token;
         using var owner = _frames.Open(context.Identity);
@@ -206,13 +263,17 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         var frame = lease.Detach(captured);
         lease.PublishPrivate(frame, requestedUtc, requested, receivedUtc, received, captureToken);
         session.DiagnosticObservation = new(lease.Observation.ObservationId, lease.Observation.FrameId);
-        byte[] png = AnomalyLogger.EncodePng(frame, imagePolicy, () => { budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested(); });
+        void CheckEvidence() { budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested(); }
+        var snapshot = registration is null ? null :
+            await _previews!.LocateAsync(registration, session.Request, frame, lease.Observation, CheckEvidence, captureToken)
+                .ConfigureAwait(false);
+        byte[] png = AnomalyLogger.EncodePng(frame, imagePolicy, CheckEvidence);
         budget.Check(token); Check(session); admission.Token.ThrowIfCancellationRequested();
         var image = new VlmImage(png, "image/png", frame.Width, frame.Height);
         if (imagePolicy.CheckEncoded(image) is {} rejected) throw new VlmImageBudgetException(rejected);
         session.ImageTransfer = imagePolicy.Transfer(image);
         Trace(session, "Evidence", observation: new(lease.Observation.ObservationId, lease.Observation.FrameId));
-        return new(image, lease.Observation, imagePolicy);
+        return (new(image, lease.Observation, imagePolicy), snapshot);
     }
     private RecoveryResult Result(Session session, RecoveryStatus status, RecoveryError error = RecoveryError.None) =>
         new(status, session.Request.RecoveryId, session.Request.Scenario, error, session.Advice, session.ImageRejection);

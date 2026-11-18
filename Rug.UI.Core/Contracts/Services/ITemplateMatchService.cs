@@ -5,6 +5,8 @@ namespace Rug.UI.Core.Contracts.Services;
 /// <summary>High-level OpenCV template matching over image files.</summary>
 public interface ITemplateMatchService
 {
+    /// <summary>Native result ceiling. A full list does not prove all matches were returned.</summary>
+    public const int ResultCapacity = 64;
     /// <summary>
     /// Locate every occurrence of <paramref name="templateImagePath"/> inside
     /// <paramref name="targetImagePath"/> scoring at least <paramref name="threshold"/>.

@@ -23,6 +23,7 @@ if (args.FirstOrDefault() == "--live-vlm-recovery")
 }
 
 if (args.Contains("--vlm-recovery-tests")) { await RecoveryTests.RunVlmAsync(); return; }
+if (args.Contains("--semantic-preview-tests")) { await RecoveryTests.RunSemanticPreviewAsync(); return; }
 if (args.Contains("--original-image-tests")) { await RecoveryTests.RunOriginalImagesAsync(); return; }
 if (args.Contains("--vlm-host-regressions"))
 {
@@ -1170,6 +1171,7 @@ await using (var runtime = new LuaRuntime(new FakeCapture(), new FakeOcr(), new 
 await GatewayTests.RunAsync();
 await RecoveryTests.RunAsync();
 await RecoveryTests.RunVlmAsync();
+await RecoveryTests.RunSemanticPreviewAsync();
 await RecoveryTests.RunOriginalImagesAsync();
 await CheckpointTests.RunAsync();
 await CheckpointTests.RunPluginUpdatesAsync();
