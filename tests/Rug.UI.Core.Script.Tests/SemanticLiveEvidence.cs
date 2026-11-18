@@ -135,11 +135,13 @@ internal static class SemanticLiveEvidence
             using var bmp = new BinaryWriter(stream);
             const int bytes = Scene.Tile * Scene.Tile * 3;
             bmp.Write((ushort)0x4d42); bmp.Write(54 + bytes); bmp.Write(0); bmp.Write(54);
-            bmp.Write(40); bmp.Write(Scene.Tile); bmp.Write(-Scene.Tile); bmp.Write((ushort)1); bmp.Write((ushort)24);
+            bmp.Write(40); bmp.Write(Scene.Tile); bmp.Write(Scene.Tile); bmp.Write((ushort)1); bmp.Write((ushort)24);
             bmp.Write(0); bmp.Write(bytes); bmp.Write(0); bmp.Write(0); bmp.Write(0); bmp.Write(0);
             var random = new Random(1806 + tile);
             var pattern = Enumerable.Range(0, 64).Select(_ => random.Next(3)).ToArray();
-            for (int y = 0; y < Scene.Tile; y++)
+            // LoadImageW creates device-dependent bitmaps from these files.
+            // Write bottom-up rows while keeping the rendered pattern unchanged.
+            for (int y = Scene.Tile - 1; y >= 0; y--)
             for (int x = 0; x < Scene.Tile; x++)
             {
                 uint color = (x, y) == (Scene.Tile / 2, Scene.Tile / 2) ? colors[tile] :
@@ -161,10 +163,17 @@ internal static class SemanticLiveEvidence
             Check(tiles.Count == 6 && tiles.Values.Select(b => Convert.ToHexString(b)).Distinct().Count() == 6 &&
                 tiles.Values.All(b => b.Length == 54 + 3 * Scene.Tile * Scene.Tile &&
                     BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(18)) == Scene.Tile &&
-                    BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(22)) == -Scene.Tile), "Fixture bitmap shape or identity changed.");
+                    BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(22)) == Scene.Tile), "Fixture bitmap shape or identity changed.");
             WriteTiles(path);
             Check(tiles.All(item => item.Value.SequenceEqual(File.ReadAllBytes(Path.Combine(path, item.Key)))),
                 "Regenerating the tiles changed evidence.");
+            if (OperatingSystem.IsWindows())
+            {
+                // Use the target's real bitmap loader without creating any window.
+                var resources = new Scene(path, "A");
+                try { resources.Load(); }
+                finally { resources.Release(); }
+            }
             var repo = ControlledRecoverySample.Repo();
             using var lua = new NLua.Lua();
             using var chunk = lua.LoadString(File.ReadAllText(Path.Combine(repo, "samples", "controlled-visual", "semantic-plugin", "main.lua")),
@@ -193,7 +202,7 @@ internal static class SemanticLiveEvidence
             foreach (var rejected in new[] { "https://example.com/", "http://127.0.0.1/x", "http://localhost/?x", "file://localhost/" })
                 Check(!LiveSemanticRecoverySample.IsTrustedOrigin(new Uri(rejected)), "Unsafe origin accepted.");
             Check(LiveSemanticRecoverySample.IsTrustedOrigin(new Uri("http://127.0.0.1:9090/")), "Local origin rejected.");
-            Console.WriteLine("4A-06C offline PASS: deterministic BMP bytes, Lua syntax, receiver transitions, local origin guard. No desktop or network.");
+            Console.WriteLine("4A-06C offline PASS: deterministic BMP bytes, Windows resource loader when available, Lua syntax, receiver transitions, local origin guard. No window or network.");
         }
         finally { Directory.Delete(path, recursive: true); }
     }

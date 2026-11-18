@@ -41,7 +41,7 @@ internal sealed partial class CaptureGeometryDiagnosticWindow
             foreach (string name in Tiles)
             {
                 nint value = LoadImageW(0, Path.Combine(assets, name + ".bmp"), 0, 0, 0, 0x10);
-                if (value == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+                if (value == 0) throw new Win32Exception(Marshal.GetLastPInvokeError(), $"LoadImageW failed for semantic tile {name}.");
                 _bitmaps.Add(name, value);
             }
             foreach (uint color in new uint[] { 0x00EDE9DF, ReadyPanel, WaitingPanel, BlockedPixel, RecoveredPixel, ReceiptPixel, 0, 0x00FFFFFF })
