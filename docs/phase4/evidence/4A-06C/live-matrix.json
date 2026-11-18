@@ -1,0 +1,1877 @@
+{
+  "schemaVersion": 1,
+  "implementation": "24e97d0",
+  "scope": "First full real semantic matrix after correcting the fixture bitmap loader. No retries within either matrix.",
+  "remoteGpuStopped": "UNKNOWN",
+  "humanAcceptance": "NOT RUN",
+  "sendInput": "NOT RUN",
+  "records": [
+    {
+      "configuration": "Debug",
+      "selected": [
+        "A",
+        "B",
+        "C",
+        "D1",
+        "D2",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "passed": 8,
+      "matrixExitCode": 1,
+      "preflightExitCode": 0,
+      "preflightPassed": 11,
+      "preflightTotal": 11,
+      "routerBuild": "b11706-f74e2fa6a",
+      "initialLoadState": "Loaded",
+      "listedContextSize": 8192,
+      "listedParallelism": 1,
+      "modelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C",
+      "projectorPathFingerprint": "002009667D3D68EDF81D81CAE759BFF59DBD3EF7319DE27BB51EDE08AAD8AC93",
+      "modelIdentities": [
+        {
+          "Name": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+          "Length": 17559178144,
+          "LastWriteUtc": "2026-08-31T14:39:48.2942243Z",
+          "Sha256First1MiB": "177AE5E70EF0D340FDF2D1D75539CF992D69EECDD8D244E36E33456CDCB07CFA"
+        },
+        {
+          "Name": "mmproj-BF16.gguf",
+          "Length": 931146432,
+          "LastWriteUtc": "2026-08-31T14:23:35.2039217Z",
+          "Sha256First1MiB": "7D7AB7F57FCE0332EABE54A87F9A36DCD3CF98F03BD3A7BD19D844458DD8DCDE"
+        }
+      ],
+      "warmup": {
+        "RequestId": "934421c8-f808-4ed0-bb97-bff4939908c4",
+        "CallerMs": 350.3792,
+        "Passed": true
+      },
+      "configurationFingerprint": "A89DAA3879F8BBD07A2536DC1C2D22A4737BD6315536A8DECE1FA7D9BF30CAE0",
+      "filesVerified": 122,
+      "plan": {
+        "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/plan.json",
+        "sha256": "038A984C2F4A895758EDF8D3E7CD81A819E4F769DAA5633C051F9D850912A173"
+      },
+      "matrix": {
+        "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/matrix.json",
+        "sha256": "0EA8D830155AE672EEA80B88A180F6CFE3DE602328D25AB3282F51CD651080F1"
+      },
+      "fileIndex": {
+        "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/sha256.json",
+        "sha256": "336D197853D4A21564CF1F441026C3A7523749F43EBD67803448F1DC58CEDA3E"
+      },
+      "preflight": {
+        "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/capability/router-817d1001b26b45818512065e58fbcc7c/report.json",
+        "sha256": "FA4DA227FEA1E5A96BCCD80C2534C12EE8E9EEE3DDCAB975B1519C2A8C6B13F0"
+      },
+      "cases": [
+        {
+          "scene": "A",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 8696,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "3767d5c5-c717-4f0d-9d8c-fca771d1b6fe",
+          "instanceId": "0d396a55-54ca-4562-ad29-c480c1dac6a9",
+          "generation": 1,
+          "targetBindingId": "ced75800-3ed2-486b-959b-44e677d6b866",
+          "recoveryId": "5c69df87-a5ae-4ad0-a00d-fe17c4f8f10f",
+          "incidentId": "cb7c805c-fd69-4e50-ace4-0bbefa03dc81",
+          "traceId": "a128fc9d-1cb7-4b8c-8a29-ccb896557189",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "7f046942-3a71-41b4-a2dd-db3899677c04"
+          },
+          "previewFrameId": "7f51be4e-1422-4ae5-8912-dee89263d2bc",
+          "relocationFrameId": "96b458e7-7485-4bbd-bda2-8ea726aff078",
+          "validationAcquisitionId": "c9f92408-14f3-4fa5-abeb-233b86df3dfe",
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Relocated",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "InputStarted",
+              "Reason": null,
+              "OutcomeUncertain": true
+            },
+            {
+              "Stage": "ClickCompleted",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "ValidationPassed",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "LuaReleased",
+              "Reason": null,
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 1,
+            "Accepted": true
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "retry_old",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "after",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 1,
+            "After": 1,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/A/result.json",
+            "sha256": "AA8FC2046A27AC1FDBF6FFA204ACD2E3372A474E9FAA81A8C806FD416EFE4564"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/A.stdout.txt",
+            "sha256": "E3A9804E1DBFCDBF99778111808A7152074B35F69345626F44193AAE59BFA700"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/A.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "B",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 9280,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "50266225-b6f7-4628-af98-9f44ea7c9065",
+          "instanceId": "79de5e4d-db01-421b-b3c2-cd21938dad07",
+          "generation": 1,
+          "targetBindingId": "138c8cdd-3fcf-462b-9c96-7acdb2eb598b",
+          "recoveryId": "c1d9d742-510f-4549-b797-b82a3d0efa62",
+          "incidentId": "734b6417-769b-40b4-8c7e-7e675ab2ab4c",
+          "traceId": "33eb6883-655c-47f7-b868-328b18e436e3",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "f7166504-adff-4de1-94e9-9bc4c234cd53"
+          },
+          "previewFrameId": "4beedc87-74c8-4639-b4fc-188e1692d26c",
+          "relocationFrameId": "284824ce-270f-4603-913d-717c36f2cf3d",
+          "validationAcquisitionId": "318064d2-872a-45af-9a92-6ca6cce8661b",
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Relocated",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "InputStarted",
+              "Reason": null,
+              "OutcomeUncertain": true
+            },
+            {
+              "Stage": "ClickCompleted",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "ValidationPassed",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "LuaReleased",
+              "Reason": null,
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 1,
+            "Accepted": true
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "retry_new",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "after",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 1,
+            "After": 1,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/B/result.json",
+            "sha256": "1574DA51EC7CEAB3738943CB9ED8F08C4597888A88E8E82B85B2A8C62FC5C812"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/B.stdout.txt",
+            "sha256": "E502F14F27A63475E01EEE01D3EFBD49F36B6CC50947C545EE70D37E0EF12AEF"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/B.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "C",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 5843,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "cf15786e-9749-4802-933c-3fba7c1ee6b3",
+          "instanceId": "1a6de0b2-7a8c-4010-8f89-f75a18b77032",
+          "generation": 1,
+          "targetBindingId": "cfba47f2-653c-473c-a299-7bbddd19e47a",
+          "recoveryId": "d497d976-169e-4040-a23e-a7e9fd400c5c",
+          "incidentId": "b65e144b-9304-4d7f-8df4-dfc7f0c511a8",
+          "traceId": "bde75495-40cd-4a38-8f2f-df5ab86e5ea8",
+          "preview": {
+            "Status": "NeedsHuman",
+            "TargetId": null,
+            "CandidateId": null
+          },
+          "previewFrameId": "921759db-bac5-4667-aa75-2538eb38368c",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 62154
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/C/result.json",
+            "sha256": "4837961175C82ABFCE42413591DC465338FD901DF0C2674D9258B5F0EAF47D15"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/C.stdout.txt",
+            "sha256": "C7C08E864728B3ACC9D4D3E010163C7B846C2846C196E3728A2B0474907A1265"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/C.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "D1",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 6884,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "a5685c5a-5a7b-4d25-ac44-a9d59caaba63",
+          "instanceId": "bd8cd9e6-cd73-4a5b-b752-f5c40b289dbe",
+          "generation": 1,
+          "targetBindingId": "6f633bf3-4d6a-4d8d-ae5c-b837aa2c36b6",
+          "recoveryId": "b036985e-7f67-4001-a61c-8cb95cb917c6",
+          "incidentId": "4a52369d-986a-4a67-8351-985c1c066779",
+          "traceId": "e924d9bb-c07c-4174-b3e9-a501210eafc5",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "9484dfce-b222-4e01-bf90-68c2a4924ea2"
+          },
+          "previewFrameId": "be549227-a830-44d0-b3e6-abab7875de44",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Rejected",
+              "Reason": "NoMatch",
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61951
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/D1/result.json",
+            "sha256": "89142EE4DB8C49ADF47ACC97024386F71B89DEFB278E59E6913AE28C83528ADA"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/D1.stdout.txt",
+            "sha256": "A2114777FD1D6882E4DEBB320FCE049E1BBA92D3BCE536166B0BDFE5A6FE7A3F"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/D1.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "D2",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 6841,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "201ea55c-d5a8-438a-abdc-00268b396f9c",
+          "instanceId": "44a0fbb2-15d9-49f3-9ece-0dabfc07227b",
+          "generation": 1,
+          "targetBindingId": "2a0a88c6-64b4-498f-bde0-40108b077564",
+          "recoveryId": "ea2fbd7b-bc9a-4bad-90ef-aeb2f6c70951",
+          "incidentId": "7a10ddfb-efcf-4e5a-8f47-4835781d37b3",
+          "traceId": "9aa19372-1c69-49e7-9124-4012ff30b34a",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "27d111b4-6c61-44c2-968d-794be90edc54"
+          },
+          "previewFrameId": "fab56dde-ec59-4cd3-98ba-ca0dd39f4dd2",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Rejected",
+              "Reason": "Ambiguous",
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61951
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/D2/result.json",
+            "sha256": "3DA49F3125A95DBA786D95AD89B2F2C97ED598401A8E9F5E3D4BBA27845F15C2"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/D2.stdout.txt",
+            "sha256": "054B9E0ABFB06B4E4ACBCEBD72D34146592CFE9364A68E29992CA2A85304A063"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/D2.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "E",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 3434,
+          "runState": "Stopped",
+          "detectorReason": "候选外部鼠标移动",
+          "requestId": "4107a37b-cab6-44ec-92d0-c61d862f92a3",
+          "instanceId": "e01082c1-b7ed-4c11-9a92-a15c2ab7a35a",
+          "generation": 1,
+          "targetBindingId": "38fd3815-bad7-4f91-a534-8f3e110ad421",
+          "recoveryId": "d217b6d7-4277-4cb4-a953-1b9aca6a7643",
+          "incidentId": "9f3e2495-afa4-423d-90c8-71391fdcbcd5",
+          "traceId": "4aac2504-d346-4b4b-9ff8-d15f973acafd",
+          "preview": null,
+          "previewFrameId": "7072bd49-29ca-4d5f-8d27-cc0b9a7af5ae",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "Cancelled",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": "System.InvalidOperationException: Run ended before expected boundary: ",
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/E/result.json",
+            "sha256": "F614CF0F8B421F040ED52260C37AF73E1C9A36A965ADE3A3FEB8CCE31664D09F"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/E.stdout.txt",
+            "sha256": "CBBEEF3BDB378E5A04805ED44DC532CE9C45AEC5761D4FA07BFAAA859998303D"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/E.stderr.txt",
+            "sha256": "823D90D7C9DA450889BDBF507D996B4560236CEBF265413FCE07A237BD3723C0"
+          }
+        },
+        {
+          "scene": "F",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 3505,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "8ad5c2f8-a20a-4455-a218-766021262b0b",
+          "instanceId": "8c06c38d-dfa2-43bb-a816-5599fd2ed2b6",
+          "generation": 1,
+          "targetBindingId": "c2da0869-f9b7-45e0-8e0e-f332cfaae047",
+          "recoveryId": "111a235e-7d79-4251-ab5b-ac5fca647144",
+          "incidentId": "1cd301b0-a830-4961-b7bd-cd0376218120",
+          "traceId": "7fff9e0e-3c73-4301-a13d-010689f9d059",
+          "preview": null,
+          "previewFrameId": "798cce7a-b57a-46eb-8f14-4f9ec9e6e498",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": {
+            "RequestId": "8ad5c2f8-a20a-4455-a218-766021262b0b",
+            "HttpStatusBefore": "WaitingForActivation",
+            "Covered": true
+          },
+          "httpError": "Cancelled",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/F/result.json",
+            "sha256": "E20AE95B0E1D293B93207A219D9E9C4B05F1A0F3E9A40176A90FA3E491F6F79C"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/F.stdout.txt",
+            "sha256": "B3411AA3B3119B8A713DD9A9E9E2904A8372DF3986E009B55D550A6B65BD18AC"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/F.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "G",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 3286,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "3bfceed5-009c-4bc8-b34f-56c95b6f3465",
+          "instanceId": "851277f5-17f2-4f9e-bfb2-ded9ce5be1e4",
+          "generation": 1,
+          "targetBindingId": "b0b840fd-1b61-4222-894a-204a7b6c088c",
+          "recoveryId": "c66626f6-c1f7-49c0-abda-080f069dae33",
+          "incidentId": "0519c5d7-9ffa-4ea1-8b95-6ecd7bb00b8e",
+          "traceId": "50c66845-0eac-4da9-b8a4-75691ed0e4a5",
+          "preview": null,
+          "previewFrameId": "ff36802e-a357-455f-bfab-4dd9c531fc54",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": {
+            "RequestId": "3bfceed5-009c-4bc8-b34f-56c95b6f3465",
+            "HttpStatusBefore": "WaitingForActivation",
+            "HttpStatusAfter": "Canceled",
+            "RevisionBefore": 2,
+            "RevisionAfter": 3,
+            "AgentEffectiveBefore": true,
+            "AgentEffectiveAfter": false,
+            "Covered": true
+          },
+          "httpError": "Cancelled",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61951
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/G/result.json",
+            "sha256": "1EA7B0AB7175EBC94F6C506B1C114EA39003C67FCB21179FDC973E7844618E7E"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/G.stdout.txt",
+            "sha256": "87A80A0AF7695EAF931F3B7AD333F368A4DA9C126469D9D54F5CD2164668056F"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/G.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "H",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 3482,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "96c742dc-6685-47a9-85b9-d2286eb7ff0c",
+          "instanceId": "f7c18df7-f06f-4187-93cb-6d9cee947e35",
+          "generation": 1,
+          "targetBindingId": "4d670a41-3fc0-4865-a42f-d74b04429cbc",
+          "recoveryId": "d98f9d0a-afd8-4f2f-9338-1a3ebfb3de28",
+          "incidentId": "f89831ee-f1b9-472e-ba8b-a44c9123f89d",
+          "traceId": "b1bb8f17-5a8f-4616-8fc8-d359e7f0daaa",
+          "preview": null,
+          "previewFrameId": "a6211aec-82c5-4686-9034-f80b752a828d",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": {
+            "RequestId": "96c742dc-6685-47a9-85b9-d2286eb7ff0c",
+            "HttpStatusBefore": "WaitingForActivation",
+            "Covered": true
+          },
+          "httpError": "Cancelled",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/H/result.json",
+            "sha256": "E7A89FED34BB26AC6BDC578E4FE3F8344CFEA94A4486327B1A69E58731455B04"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/H.stdout.txt",
+            "sha256": "25ABCB3D15FD40C5FC6DA817C54AB29C443D025DFAAAC97BFE2F7AA0B04084A2"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Debug-b778467324f6400f8ca0a0d18a644200/H.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        }
+      ]
+    },
+    {
+      "configuration": "Release",
+      "selected": [
+        "A",
+        "B",
+        "C",
+        "D1",
+        "D2",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "passed": 9,
+      "matrixExitCode": 0,
+      "preflightExitCode": 0,
+      "preflightPassed": 11,
+      "preflightTotal": 11,
+      "routerBuild": "b11706-f74e2fa6a",
+      "initialLoadState": "Loaded",
+      "listedContextSize": 8192,
+      "listedParallelism": 1,
+      "modelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C",
+      "projectorPathFingerprint": "002009667D3D68EDF81D81CAE759BFF59DBD3EF7319DE27BB51EDE08AAD8AC93",
+      "modelIdentities": [
+        {
+          "Name": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+          "Length": 17559178144,
+          "LastWriteUtc": "2026-08-31T14:39:48.2942243Z",
+          "Sha256First1MiB": "177AE5E70EF0D340FDF2D1D75539CF992D69EECDD8D244E36E33456CDCB07CFA"
+        },
+        {
+          "Name": "mmproj-BF16.gguf",
+          "Length": 931146432,
+          "LastWriteUtc": "2026-08-31T14:23:35.2039217Z",
+          "Sha256First1MiB": "7D7AB7F57FCE0332EABE54A87F9A36DCD3CF98F03BD3A7BD19D844458DD8DCDE"
+        }
+      ],
+      "warmup": {
+        "RequestId": "9f01dfc8-93ec-44dc-9338-558710ee67dd",
+        "CallerMs": 548.5148,
+        "Passed": true
+      },
+      "configurationFingerprint": "A89DAA3879F8BBD07A2536DC1C2D22A4737BD6315536A8DECE1FA7D9BF30CAE0",
+      "filesVerified": 122,
+      "plan": {
+        "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/plan.json",
+        "sha256": "62D1AE562FDDEF9CB9DAD9BA311F3C0195887E81BB581022A650C0B5FEA3B560"
+      },
+      "matrix": {
+        "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/matrix.json",
+        "sha256": "7020B12C673016A9E3D0C2994EE31F05398FE9390CFDD159114C90A2C03D00C6"
+      },
+      "fileIndex": {
+        "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/sha256.json",
+        "sha256": "FB07D0D6FDFEB739E4861C130181215DDE3BD860575352072F22AD35111EF17F"
+      },
+      "preflight": {
+        "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/capability/router-2e3e046b803d44208d9dd04dd1897fa9/report.json",
+        "sha256": "A773A8408C6D9D8C7CE90A6B62D832D954B522C95D3DD122887D0A3764B9648C"
+      },
+      "cases": [
+        {
+          "scene": "A",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 6973,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "64650820-e733-4c37-a3dd-d433ce4ad000",
+          "instanceId": "eaff24f0-6109-4e60-95f9-3d8d906451a2",
+          "generation": 1,
+          "targetBindingId": "aa14ef64-4ef9-495c-9b9b-576a3a1678e1",
+          "recoveryId": "fdb17aea-0cba-4b1f-9855-8bd8d6ba045b",
+          "incidentId": "0463f789-eb3b-486d-82d8-8bd495f66078",
+          "traceId": "1caabe26-d60a-4735-a8a1-3d047c742573",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "c5b795e1-5405-4ff7-89e1-f80d94f921b3"
+          },
+          "previewFrameId": "34e1ad34-5d47-4381-a46d-6c5cda670bff",
+          "relocationFrameId": "d9ad228a-4a24-4cdf-9c9d-f298a6d110ed",
+          "validationAcquisitionId": "ba3429b5-b748-4221-8c8b-de9ef73fc219",
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Relocated",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "InputStarted",
+              "Reason": null,
+              "OutcomeUncertain": true
+            },
+            {
+              "Stage": "ClickCompleted",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "ValidationPassed",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "LuaReleased",
+              "Reason": null,
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 1,
+            "Accepted": true
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "retry_old",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "after",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 1,
+            "After": 1,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/A/result.json",
+            "sha256": "E631781C63DAD5B054E721BF2799DB3758DB285B70BB5A0AA2C56A904B8E3252"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/A.stdout.txt",
+            "sha256": "63D8C094B71C8EEE5093AC79EB9612BB5B1551CDE5A4CECDB0704E40AA7B6407"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/A.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "B",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 7020,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "b3c9ddb2-907f-4968-b42a-a6bc77c1d2a6",
+          "instanceId": "7d9989fb-7359-4e40-8361-87530dffac8a",
+          "generation": 1,
+          "targetBindingId": "bb5e5ace-bfd5-4099-a3ad-af1ca8eb4a0e",
+          "recoveryId": "befd6e35-e96e-42a7-830d-a0d6a6f872b8",
+          "incidentId": "2fd5953c-0ce9-4509-ae61-bb726a720c1f",
+          "traceId": "721d33b3-58f2-4f3c-870c-e62b19a1856b",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "bf952f4d-0205-4322-85bc-4f64be1bb117"
+          },
+          "previewFrameId": "75385653-cc36-43fc-b042-370a10c7770f",
+          "relocationFrameId": "a9593642-0f7a-42f0-a133-d48c3b2db974",
+          "validationAcquisitionId": "276c4915-3731-4162-919d-900025460da4",
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Relocated",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "InputStarted",
+              "Reason": null,
+              "OutcomeUncertain": true
+            },
+            {
+              "Stage": "ClickCompleted",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "ValidationPassed",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "LuaReleased",
+              "Reason": null,
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 1,
+            "Accepted": true
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "retry_new",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "after",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 1,
+            "After": 1,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/B/result.json",
+            "sha256": "B9F9C464069A17F16B17BE71F2CC782A47B9DBC5016E2C6279B8F15EFF3F4F60"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/B.stdout.txt",
+            "sha256": "659007A5F990248022C30EAC99E99F04388279D0942F5711D264ACD9BBB6EE15"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/B.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "C",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 4805,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "23d30ac0-d3f1-4454-9bad-1ff44a1a86b6",
+          "instanceId": "9d570c46-65b7-438f-89a8-b3a3070991d8",
+          "generation": 1,
+          "targetBindingId": "ae8c672f-59f3-416c-9f8a-8d73d0378197",
+          "recoveryId": "acd969c6-2628-4b15-aa37-4a83a0eb09c5",
+          "incidentId": "fc0d0a17-c43c-4aed-8cf2-ebe56ed4f924",
+          "traceId": "b6eb372a-9798-4311-8dd5-565eda808e92",
+          "preview": {
+            "Status": "NeedsHuman",
+            "TargetId": null,
+            "CandidateId": null
+          },
+          "previewFrameId": "5a90f00b-b7a7-4c76-b99f-acf278e89f54",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 62154
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/C/result.json",
+            "sha256": "180B13328F73CE3EBCF4247807C45398639B9517F1793E1679EF4801F229C33A"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/C.stdout.txt",
+            "sha256": "63B6FC71090573AEAF5B8DA8D497E94A8906B947EA58FCB279D5ECE5FBC494EB"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/C.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "D1",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 5979,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "d64f71b8-807a-4004-90c2-1264fc6ca445",
+          "instanceId": "d739ec9c-5e9f-4a7a-8ded-307be04ff67e",
+          "generation": 1,
+          "targetBindingId": "be45790d-74a3-470e-b3e4-ad10635e2e49",
+          "recoveryId": "8cdeb61a-16f5-4f80-884e-a1df51d2738f",
+          "incidentId": "f8f15130-e914-477e-8fb4-6ffc518c2beb",
+          "traceId": "54a74008-1e12-415b-803b-592a0c77e087",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "9251f140-1189-4936-91c3-e3b3d70b046b"
+          },
+          "previewFrameId": "2eafbf24-e600-49fc-84a3-73dc77b339ea",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Rejected",
+              "Reason": "NoMatch",
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/D1/result.json",
+            "sha256": "0931BA331D4E56B55CC2FDA011D8D4CBFD69330C6661A9A342307B91F6CD9A98"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/D1.stdout.txt",
+            "sha256": "8AEF96D63DC49E15A800F9A2EAAF1A818B037DCAEC3845968971A4AC803C820D"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/D1.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "D2",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 5659,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "a004e32a-7282-4d89-ab67-29e2b58e2344",
+          "instanceId": "9ff00c61-e6f2-4371-8e1b-94c4532c6d81",
+          "generation": 1,
+          "targetBindingId": "b27d45ef-ac2c-438a-943a-e58afffd92c0",
+          "recoveryId": "2301995d-5782-480d-b3ef-04ec17338d47",
+          "incidentId": "be3e3559-0c16-4e53-b674-ebdca46ba2ba",
+          "traceId": "01ad5795-85b2-42e1-91da-7c4f005e8fab",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "603c5aae-154f-45ca-9378-cc94f612e619"
+          },
+          "previewFrameId": "a5ae1199-42fc-4bee-aa3d-22c40558972c",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Rejected",
+              "Reason": "Ambiguous",
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/D2/result.json",
+            "sha256": "4B3CA727E0C8C0AD27F06239AC5F4A5F298B2B4360325E0E1300A9D72021CE0D"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/D2.stdout.txt",
+            "sha256": "B15D8B5C15D15B533520150566AD314A34712C0C78E4A475840271DF78E1B786"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/D2.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "E",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 5998,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "0d28603a-93e4-4626-b8c4-cf13328db9ad",
+          "instanceId": "ec7590e4-fb35-4248-8adf-d40ff178fdea",
+          "generation": 1,
+          "targetBindingId": "777edf7e-3f1b-4c34-ba1c-04622e3c6c9d",
+          "recoveryId": "04cf4a5c-9d22-436c-9e44-ed527b116f83",
+          "incidentId": "59b6f51e-bdd2-457c-9ca1-a530dd8db837",
+          "traceId": "609497a5-3951-4b61-bc87-c49174a70e19",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "31152774-5092-4f7a-9a99-8a6c888fe641"
+          },
+          "previewFrameId": "92827b06-cf1a-4dc4-88b0-c952cc6560b4",
+          "relocationFrameId": "0e91c522-3742-42e9-9e22-8ce0991216fb",
+          "validationAcquisitionId": "e69a1b5f-7492-4b5f-96c1-a1b662a5e50c",
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Relocated",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "InputStarted",
+              "Reason": null,
+              "OutcomeUncertain": true
+            },
+            {
+              "Stage": "ClickCompleted",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "ValidationRejected",
+              "Reason": "ValidationRejected",
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 1,
+            "Accepted": false
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "retry_old",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61951
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/E/result.json",
+            "sha256": "09F0B9BF4AFD099B5F4729EEB6985733B6B1D76FA8B07599FACA76AB91848F06"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/E.stdout.txt",
+            "sha256": "CB92836747BF97816FF3DA0E7F121DB8F99D969A7E6A45B4ABD6E9666E346740"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/E.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "F",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 2116,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "f54af96f-68f9-47d3-b712-71111e439fe9",
+          "instanceId": "40a7e851-7370-4c28-90f5-37538cc0955d",
+          "generation": 1,
+          "targetBindingId": "368b2edc-2b37-4597-aeaa-d30b244d6e82",
+          "recoveryId": "9b35fd80-896a-4d00-8454-7ea57ceff203",
+          "incidentId": "966076dc-a936-4ce7-a7a7-f065648a2cd4",
+          "traceId": "ec4e3206-5dbf-41ce-8daf-a2ce317a8bb5",
+          "preview": null,
+          "previewFrameId": "c972fc01-5bf9-4178-a282-71a7c55d6157",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": {
+            "RequestId": "f54af96f-68f9-47d3-b712-71111e439fe9",
+            "HttpStatusBefore": "WaitingForActivation",
+            "Covered": true
+          },
+          "httpError": "Cancelled",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61951
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/F/result.json",
+            "sha256": "C755EBECC65EBEA014B74C13A4FE418E69B25BB4C941625934713A7FDEB36211"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/F.stdout.txt",
+            "sha256": "3BE0A52DBDD2923A667411C900E462D607F0EB949F54FB53DB539840556CF1FA"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/F.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "G",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 2164,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "97eefba8-f518-4181-853f-2844067149c1",
+          "instanceId": "14501234-a7f9-4161-9bb0-353baff6bfea",
+          "generation": 1,
+          "targetBindingId": "3a388df7-209f-4663-bda1-c0fc7a99f0b3",
+          "recoveryId": "47e8d9d8-d173-42d5-a718-99986ba5a9a5",
+          "incidentId": "2c20f9aa-7458-4125-876d-4172353d3ec4",
+          "traceId": "777193c5-77cd-42de-a137-fc2d10259441",
+          "preview": null,
+          "previewFrameId": "e382c0cd-fddb-416c-95ae-85f6c782d195",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": {
+            "RequestId": "97eefba8-f518-4181-853f-2844067149c1",
+            "HttpStatusBefore": "WaitingForActivation",
+            "HttpStatusAfter": "Canceled",
+            "RevisionBefore": 2,
+            "RevisionAfter": 3,
+            "AgentEffectiveBefore": true,
+            "AgentEffectiveAfter": false,
+            "Covered": true
+          },
+          "httpError": "Cancelled",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/G/result.json",
+            "sha256": "5727BE89FCB56A790BB14563C804B64D6D9EDAB01DD6867BBF924408E4F8F331"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/G.stdout.txt",
+            "sha256": "1A20B33E989EAEC80CC89A5CBCF3F0327B980F835F397B2A52BA608571196BC0"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/G.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        },
+        {
+          "scene": "H",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 2399,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "3cee0972-c4fb-4aa5-9a31-e7f39abfa42f",
+          "instanceId": "af85d963-ca60-46a2-a2ab-90e1796e9fc8",
+          "generation": 1,
+          "targetBindingId": "0a6aea2c-c6e5-4d91-abca-dc070c1c77f6",
+          "recoveryId": "357d19ff-815c-4137-ba19-b9b3127f3056",
+          "incidentId": "17f88d7c-916c-4a54-af83-5b94a83c6d60",
+          "traceId": "bbc6e389-5792-4415-8341-4fa08e3c3c33",
+          "preview": null,
+          "previewFrameId": "63271830-059e-41d8-83ea-5f3be8111414",
+          "relocationFrameId": null,
+          "validationAcquisitionId": null,
+          "actionStages": [],
+          "validation": {
+            "Calls": 0,
+            "Accepted": null
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": {
+            "RequestId": "3cee0972-c4fb-4aa5-9a31-e7f39abfa42f",
+            "HttpStatusBefore": "WaitingForActivation",
+            "Covered": true
+          },
+          "httpError": "Cancelled",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Release",
+            "bytes": 243712,
+            "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/H/result.json",
+            "sha256": "A0D92D3B93B16F763FF18760D3976CFB22E1CBCB3430BF7D207E2D629AC9C4CE"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/H.stdout.txt",
+            "sha256": "7491A8A77669433F1D06D0D9DB76FA87FED64B97BCCF3D7D567C70BD870FD273"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-bitmap-fix-ced4dce434454d2ca4a64d6da96c76de/Release-b2d1488f58df4632a9834a3af1d2a5bd/H.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        }
+      ]
+    }
+  ]
+}

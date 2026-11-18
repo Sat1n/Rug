@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "implementation": "24e97d0",
+  "scope": "One separately coordinated Debug E after the earlier matrix E was interrupted by candidate mouse movement. Earlier records preserved.",
+  "remoteGpuStopped": "UNKNOWN",
+  "humanAcceptance": "NOT RUN",
+  "earlierMatrix": "live-matrix.json",
+  "records": [
+    {
+      "configuration": "Debug",
+      "selected": [
+        "E"
+      ],
+      "passed": 1,
+      "matrixExitCode": 0,
+      "preflightExitCode": 0,
+      "preflightPassed": 11,
+      "preflightTotal": 11,
+      "routerBuild": "b11706-f74e2fa6a",
+      "initialLoadState": "Loaded",
+      "listedContextSize": 8192,
+      "listedParallelism": 1,
+      "modelPathFingerprint": "710392D53B52B4D4CE1C312281D770BF6E237BC64957298FF2F438A1116BA73C",
+      "projectorPathFingerprint": "002009667D3D68EDF81D81CAE759BFF59DBD3EF7319DE27BB51EDE08AAD8AC93",
+      "modelIdentities": [
+        {
+          "Name": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+          "Length": 17559178144,
+          "LastWriteUtc": "2026-08-31T14:39:48.2942243Z",
+          "Sha256First1MiB": "177AE5E70EF0D340FDF2D1D75539CF992D69EECDD8D244E36E33456CDCB07CFA"
+        },
+        {
+          "Name": "mmproj-BF16.gguf",
+          "Length": 931146432,
+          "LastWriteUtc": "2026-08-31T14:23:35.2039217Z",
+          "Sha256First1MiB": "7D7AB7F57FCE0332EABE54A87F9A36DCD3CF98F03BD3A7BD19D844458DD8DCDE"
+        }
+      ],
+      "warmup": {
+        "RequestId": "00c8db5b-9b4a-4790-9e6c-da8f9a2000f2",
+        "CallerMs": 447.2122,
+        "Passed": true
+      },
+      "configurationFingerprint": "A89DAA3879F8BBD07A2536DC1C2D22A4737BD6315536A8DECE1FA7D9BF30CAE0",
+      "filesVerified": 34,
+      "plan": {
+        "path": "artifacts/4a06c-debug-e-2cd44ca5e78f45d1ac418e30a359871f/Debug-9c245c015abb485daf45d957e33256e9/plan.json",
+        "sha256": "613E742C73B20E0A1C5E1072778929396E575926570A09F165C7606B44E3FCA2"
+      },
+      "matrix": {
+        "path": "artifacts/4a06c-debug-e-2cd44ca5e78f45d1ac418e30a359871f/Debug-9c245c015abb485daf45d957e33256e9/matrix.json",
+        "sha256": "C9938814771DD7E340DC407EB048AD2ACC1C2E5F076440768B50B5C419963486"
+      },
+      "fileIndex": {
+        "path": "artifacts/4a06c-debug-e-2cd44ca5e78f45d1ac418e30a359871f/Debug-9c245c015abb485daf45d957e33256e9/sha256.json",
+        "sha256": "3607AA8E8D64ED2136F28BB077B6A9E53072C6723E8B213E4BC4F8442F62C4CC"
+      },
+      "preflight": {
+        "path": "artifacts/4a06c-debug-e-2cd44ca5e78f45d1ac418e30a359871f/Debug-9c245c015abb485daf45d957e33256e9/capability/router-b8a26e54bdf74d81959701cc378d3747/report.json",
+        "sha256": "5A85083727182F716DB0EC498D114918876096B207657A37914312A65DE3FE6A"
+      },
+      "cases": [
+        {
+          "scene": "E",
+          "status": "PASS",
+          "exitCode": 0,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "elapsedMs": 7226,
+          "runState": "Stopped",
+          "detectorReason": null,
+          "requestId": "93484be7-dd30-485d-b54b-c94de41d1380",
+          "instanceId": "a0f740e8-752f-4c0b-aa05-c9b300d77cdd",
+          "generation": 1,
+          "targetBindingId": "c8e27e54-de50-4efc-aded-e010351ec8ce",
+          "recoveryId": "649f1b33-8981-4f73-8b2a-4f3f1407fc4d",
+          "incidentId": "7fe8a335-1a03-4b5d-bcfb-3793178fd875",
+          "traceId": "6cd03ca7-dee4-4045-9429-19d4570abf61",
+          "preview": {
+            "Status": "Selected",
+            "TargetId": "retry_button",
+            "CandidateId": "50123a8e-cae5-43db-b9de-7143f57f2654"
+          },
+          "previewFrameId": "5ece70dc-afa9-451d-9a4c-9a76ea66939a",
+          "relocationFrameId": "d78e0e6b-9b37-4790-a30d-29f5c205539f",
+          "validationAcquisitionId": "1bcf88a3-5ec0-4c55-b2f4-79a82dffe13c",
+          "actionStages": [
+            {
+              "Stage": "Selected",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "Relocated",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "InputStarted",
+              "Reason": null,
+              "OutcomeUncertain": true
+            },
+            {
+              "Stage": "ClickCompleted",
+              "Reason": null,
+              "OutcomeUncertain": false
+            },
+            {
+              "Stage": "ValidationRejected",
+              "Reason": "ValidationRejected",
+              "OutcomeUncertain": false
+            }
+          ],
+          "validation": {
+            "Calls": 1,
+            "Accepted": false
+          },
+          "targetCounts": [
+            {
+              "Target": "before",
+              "Down": 1,
+              "Up": 1
+            },
+            {
+              "Target": "retry_old",
+              "Down": 1,
+              "Up": 1
+            }
+          ],
+          "luaHookCounts": {
+            "Inits": 1,
+            "Continued": 0,
+            "After": 0,
+            "Stops": 1
+          },
+          "httpInterruption": null,
+          "httpError": "None",
+          "originalImage": {
+            "OriginalWidth": 1282,
+            "OriginalHeight": 771,
+            "SentWidth": 1282,
+            "SentHeight": 771,
+            "EncodedBytes": 61948
+          },
+          "nativeDll": {
+            "configuration": "Debug",
+            "bytes": 2678272,
+            "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+          },
+          "cleanup": {
+            "TransportDisposedAfterDrain": true,
+            "Usage": {
+              "ResidentBytes": 0,
+              "ReservedBytes": 0,
+              "Frames": 0,
+              "Operations": 0,
+              "Sessions": 0
+            },
+            "IsCapturing": false,
+            "ActiveRecoveries": 0,
+            "AdviceInFlight": 0
+          },
+          "failure": null,
+          "result": {
+            "path": "artifacts/4a06c-debug-e-2cd44ca5e78f45d1ac418e30a359871f/Debug-9c245c015abb485daf45d957e33256e9/E/result.json",
+            "sha256": "009F6F7173FDB068C9B5B4076BCF036E453D02009EA54A79D218B3FF4E1F0312"
+          },
+          "stdout": {
+            "path": "artifacts/4a06c-debug-e-2cd44ca5e78f45d1ac418e30a359871f/Debug-9c245c015abb485daf45d957e33256e9/E.stdout.txt",
+            "sha256": "CE5B23534B28F3095C618917187FBE70A4C8584CEB966A3673F1A7D62072516E"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-debug-e-2cd44ca5e78f45d1ac418e30a359871f/Debug-9c245c015abb485daf45d957e33256e9/E.stderr.txt",
+            "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+          }
+        }
+      ]
+    }
+  ]
+}

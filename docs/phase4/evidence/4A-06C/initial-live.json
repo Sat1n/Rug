@@ -1,0 +1,359 @@
+{
+  "schemaVersion": 1,
+  "implementation": "8d1fbf3",
+  "scope": "First coordinated live attempt. Router preflights passed. Each child exited before creating its scenario window; no semantic inference, capture, validation or PostMessage was exercised.",
+  "failure": "LoadImageW returned Win32 error 87 for the generated top-down bitmap",
+  "localReproduction": {
+    "configuration": "Debug",
+    "exitCode": -532462766,
+    "log": {
+      "path": "artifacts/4a06c-bitmap-before-a09e50b667834353a50ff1e992a1f97a/test.log",
+      "sha256": "A21A8CF5553AB40C2A3A2FD920391B7B40BCFA5FB5CBDF4E97FB6ADAC367074A"
+    },
+    "scope": "same Windows resource loader, no window"
+  },
+  "records": [
+    {
+      "configuration": "Debug",
+      "matrixExitCode": 1,
+      "preflightExitCode": 0,
+      "capabilityPassed": 11,
+      "capabilityTotal": 11,
+      "routerBuild": "b11706-f74e2fa6a",
+      "filesVerified": 50,
+      "plan": {
+        "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/plan.json",
+        "sha256": "038A984C2F4A895758EDF8D3E7CD81A819E4F769DAA5633C051F9D850912A173"
+      },
+      "matrix": {
+        "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/matrix.json",
+        "sha256": "E62C3EBBB4D2FFB85FFE063F18190A3866C2C2DA6589A1FA52104DBE520D2687"
+      },
+      "fileIndex": {
+        "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/sha256.json",
+        "sha256": "2FAA1F5752D06DC3554A6F307B9C0C9F481304EE1BDF1A90C06AA6CE881570C2"
+      },
+      "preflight": {
+        "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/capability/router-4a15b268ebc843eb9708ca07c5d5de96/report.json",
+        "sha256": "8BC5747DFF12E1DF56DBD7DB6FB532D7D26C24682870E2A1A1344C28CFA46431"
+      },
+      "scenes": [
+        {
+          "scene": "A",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/A/result.json",
+            "sha256": "CB11691B6148E356239572858E826594D0AD2A9E4780785214E70FE4A162A461"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/A.stderr.txt",
+            "sha256": "5E6F17590895097FE51A5225AB4E8A768A4C7C92E9C2BAAD402B39BCB3A20346"
+          }
+        },
+        {
+          "scene": "B",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/B/result.json",
+            "sha256": "6C2D411F19A9ED723F05965B09B1C61D4497A0DAE7769469D7649F5052591D69"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/B.stderr.txt",
+            "sha256": "308F18308463AA8FD1F9AA295FD8728A19C05E22357BB6AA0240A9FD9F7254AB"
+          }
+        },
+        {
+          "scene": "C",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/C/result.json",
+            "sha256": "355696D720CD0E33F0E27675BFDFC03FF149A66216B8CE8548B6DE1A324F3A95"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/C.stderr.txt",
+            "sha256": "0300DF7EE71CD05CE4F12956D3F2E68ACDBCA3B37DF009EE469A80B69A9B3399"
+          }
+        },
+        {
+          "scene": "D1",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/D1/result.json",
+            "sha256": "D13F448AF7884025DE2BDED30F22784355612625A15C718B56EF00DB7E49E081"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/D1.stderr.txt",
+            "sha256": "DBB8E34D8C6EF7FE0847F8DF89EA9AB8CDBA19E6140F4E4469EFDDE533699C7A"
+          }
+        },
+        {
+          "scene": "D2",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/D2/result.json",
+            "sha256": "0678A4FA632ECCFB71640F89FFA38A63C7F28D8BB9415302E3F85B07D975119D"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/D2.stderr.txt",
+            "sha256": "51455D8799D2098654254B9B6C11A5438CC1230ECB4D74463654EC33055D141E"
+          }
+        },
+        {
+          "scene": "E",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/E/result.json",
+            "sha256": "AD2C489DE3571DA9D801473B43B3DAC8D3BD407CF82655DB40C9C61952F76220"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/E.stderr.txt",
+            "sha256": "44DBF444944C4F04191755A9D810136D11D083D53E19AC8F67E75BA8F08BA508"
+          }
+        },
+        {
+          "scene": "F",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/F/result.json",
+            "sha256": "5D089F89EBB21B1EFC49A8E4B2D63F3F4EA5A54524EE5B173E20F8C33EBCAFDA"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/F.stderr.txt",
+            "sha256": "3AA4A83113C0EC9F2B33A7D82EA6F1973BC45030690084D21B361B3036827DCA"
+          }
+        },
+        {
+          "scene": "G",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/G/result.json",
+            "sha256": "3BEA55E37FC724C4029BD2D3D15B7EFFE009CC6A18EA5ED6376D62B17C4BCBEE"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/G.stderr.txt",
+            "sha256": "CF9E4A67F7EDA8348A11E606576202EAFF2EE226E54584DCB09E7E228A7C5427"
+          }
+        },
+        {
+          "scene": "H",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/H/result.json",
+            "sha256": "67C80E1556EA532470116120ADC99CD104F8C0E572B4FC874A405974922E1A64"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Debug-a1fe86ef89b840678c149591bd08ec1a/H.stderr.txt",
+            "sha256": "8F1DDD3697FC25A4A1D60977E2D52FB5BFDABF7FB538CF3CFB80A7C111C1DD25"
+          }
+        }
+      ]
+    },
+    {
+      "configuration": "Release",
+      "matrixExitCode": 1,
+      "preflightExitCode": 0,
+      "capabilityPassed": 11,
+      "capabilityTotal": 11,
+      "routerBuild": "b11706-f74e2fa6a",
+      "filesVerified": 50,
+      "plan": {
+        "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/plan.json",
+        "sha256": "62D1AE562FDDEF9CB9DAD9BA311F3C0195887E81BB581022A650C0B5FEA3B560"
+      },
+      "matrix": {
+        "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/matrix.json",
+        "sha256": "DCB4971A974E9104425B14D706B08F67266AD5DB76A4591E79D56275E9EEDC76"
+      },
+      "fileIndex": {
+        "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/sha256.json",
+        "sha256": "EAA76441931B27F03EF9ADBF8304CC1B8877349B006CACFD9E5853FD789A3FDF"
+      },
+      "preflight": {
+        "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/capability/router-3ddf0dafc7d94f02907992bd3859811f/report.json",
+        "sha256": "0566F24DA1ABE8E6D406F575E316979D5274CD5CDA78F53C2BE315E12C3727EA"
+      },
+      "scenes": [
+        {
+          "scene": "A",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/A/result.json",
+            "sha256": "838EF2AABC9D81E6BC869F05FC52B0AE83BFB908A021D49A29F4D4972342D355"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/A.stderr.txt",
+            "sha256": "5E6F17590895097FE51A5225AB4E8A768A4C7C92E9C2BAAD402B39BCB3A20346"
+          }
+        },
+        {
+          "scene": "B",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/B/result.json",
+            "sha256": "C8E5F2D009330BC58C35D3C27BF9EE3D84D51F7BD162E990EDEB3414854F0976"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/B.stderr.txt",
+            "sha256": "308F18308463AA8FD1F9AA295FD8728A19C05E22357BB6AA0240A9FD9F7254AB"
+          }
+        },
+        {
+          "scene": "C",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/C/result.json",
+            "sha256": "59F70A2E7313827FC01BA4092E7CC12DEC05C951094C25CE5B56995F7834D8DF"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/C.stderr.txt",
+            "sha256": "0300DF7EE71CD05CE4F12956D3F2E68ACDBCA3B37DF009EE469A80B69A9B3399"
+          }
+        },
+        {
+          "scene": "D1",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/D1/result.json",
+            "sha256": "7E78B896EDC985D50D5B5B17C51777211E22472A54E26E5334232E3B338D0F3E"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/D1.stderr.txt",
+            "sha256": "DBB8E34D8C6EF7FE0847F8DF89EA9AB8CDBA19E6140F4E4469EFDDE533699C7A"
+          }
+        },
+        {
+          "scene": "D2",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/D2/result.json",
+            "sha256": "6E2535AD7C9E645231C6723ACEE886C510721EB7531B43F005C0681B1265E5E3"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/D2.stderr.txt",
+            "sha256": "51455D8799D2098654254B9B6C11A5438CC1230ECB4D74463654EC33055D141E"
+          }
+        },
+        {
+          "scene": "E",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/E/result.json",
+            "sha256": "845EB7FB5568E738374449A55EE2AD88368B87405874DB01F96F868B90E02EEF"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/E.stderr.txt",
+            "sha256": "44DBF444944C4F04191755A9D810136D11D083D53E19AC8F67E75BA8F08BA508"
+          }
+        },
+        {
+          "scene": "F",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/F/result.json",
+            "sha256": "442A5273D5BA7990782316A32BD80AA320A3FBD60A7D9222260E95574727BF24"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/F.stderr.txt",
+            "sha256": "3AA4A83113C0EC9F2B33A7D82EA6F1973BC45030690084D21B361B3036827DCA"
+          }
+        },
+        {
+          "scene": "G",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/G/result.json",
+            "sha256": "037B560929BE145FB9FFFBA300550870966EE8F53C15A62F5715608E54ABD436"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/G.stderr.txt",
+            "sha256": "CF9E4A67F7EDA8348A11E606576202EAFF2EE226E54584DCB09E7E228A7C5427"
+          }
+        },
+        {
+          "scene": "H",
+          "status": "FAIL",
+          "exitCode": 1,
+          "naturalExit": true,
+          "clrAssertion": false,
+          "stage": "GDI resource load before window creation and scenario run",
+          "result": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/H/result.json",
+            "sha256": "6AF2DB7704BFEFE39DB9B8153C95E8E50581FDE90EA5A514F6F35B213E1BFA66"
+          },
+          "stderr": {
+            "path": "artifacts/4a06c-live-c6892965f33f431eb1e50ce6296cac68/Release-5240f78411274e4db17c31545ca165ce/H.stderr.txt",
+            "sha256": "8F1DDD3697FC25A4A1D60977E2D52FB5BFDABF7FB538CF3CFB80A7C111C1DD25"
+          }
+        }
+      ]
+    }
+  ]
+}
