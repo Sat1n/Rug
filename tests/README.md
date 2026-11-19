@@ -12,6 +12,10 @@ tags: [tests, native, cabi]
 Client/stdio child in `Rug.Mcp.Tests --test` from the actual Lua/scheduler
 projection in `Rug.UI.Core.Script.Tests --inspection-tests`. Both run offline.
 
+4B-02A [offline bridge acceptance](../docs/phase4/4B-02A.md) uses a real MCP
+Client, independent stdio relay and independent host with actual windowless
+Lua. Deterministic transport and query barriers have separate evidence.
+
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its
 [validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred

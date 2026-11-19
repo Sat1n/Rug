@@ -22,3 +22,9 @@ using the official MCP C# SDK. The module has no WinUI or Native reference.
   delegates message negotiation and dispatch to the SDK.
 
 See the [4B-01 contract, example and acceptance](../docs/phase4/4B-01.md).
+
+[4B-02A](../docs/phase4/4B-02A.md) adds a Windows-only
+[pipe host](InspectionPipeHost.cs#class:InspectionPipeHost) with one-shot grants
+and an independent [stdio relay executable](../Rug.Mcp.Relay/Program.cs).
+Protocol and membership checks stay in the host's existing session. The
+normal WinUI composition has no bridge registration.

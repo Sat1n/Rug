@@ -4,6 +4,25 @@ using Rug.UI.Core.Services;
 
 internal static partial class RecoveryTests
 {
+    internal sealed record InspectionFixture(
+        IRugInspectionSource Source, PluginInstallation Installation, IAsyncDisposable Owner,
+        Func<Task<InspectionIdentity>> Start, Func<Guid, Task> Stop);
+
+    internal static async Task<InspectionFixture> OpenInspectionFixtureAsync()
+    {
+        var host = await Fixture.CreateAsync(Script(true), captureAllowed: false);
+        var catalog = new PluginManager(NullLogger<PluginManager>.Instance);
+        var source = new SchedulerInspectionSource(host.Scheduler, () => catalog.ScanPlugins(host.Root));
+        async Task<InspectionIdentity> Start()
+        {
+            var id = await host.Scheduler.StartTaskAsync("recovery", 0);
+            var context = host.Scheduler.Instances.Single(run => run.InstanceId == id);
+            await Until(() => context.Snapshot.Status == AutomationTaskStatus.AwaitingHuman);
+            return InspectionIdentity.From(context.Identity);
+        }
+        return new(source, host.Installation, host, Start, async id => { await host.Scheduler.StopTaskAsync(id); });
+    }
+
     public static async Task RunSchedulerInspectionAsync()
     {
         await using var host = await Fixture.CreateAsync(Script(true), captureAllowed: false);

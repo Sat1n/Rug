@@ -40,6 +40,7 @@ Rug/
 ├── Rug.UI.Core/     # C# host logic — scheduler, plugins, Lua (L2: Rug.UI.Core/README.md)
 ├── Rug.Agent/       # Bounded VLM service and providers       (L2: Rug.Agent/README.md)
 ├── Rug.Mcp/         # Host-scoped read-only inspection       (L2: Rug.Mcp/README.md)
+├── Rug.Mcp.Relay/   # Standalone Windows stdio relay         (L2: Rug.Mcp/README.md)
 ├── Rug.UI/          # C# WinUI 3 app — views, VMs, P/Invoke   (L2: Rug.UI/README.md)
 ├── Rug.Poc/         # C++ sandbox — pipeline validator        (L2: Rug.Poc/README.md)
 └── tests/           # Rug.Core C-ABI test harness             (see tests/README.md)

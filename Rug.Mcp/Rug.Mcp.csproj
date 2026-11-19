@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Rug.Mcp.Tests" />
+    <InternalsVisibleTo Include="Rug.Mcp.Bridge.Tests" />
     <ProjectReference Include="../Rug.UI.Core/Rug.UI.Core.csproj" />
     <PackageReference Include="ModelContextProtocol.Core" Version="[2.3.1]" />
   </ItemGroup>

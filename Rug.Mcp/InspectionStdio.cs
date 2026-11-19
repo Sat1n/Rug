@@ -14,7 +14,7 @@ public static class InspectionStdio
     public static async Task RunAsync(InspectionSession session, Stream stdin, Stream stdout, CancellationToken stopping = default)
     {
         using var cancellation = stopping.Register(() => { _ = session.CloseAsync(); });
-        var transport = new BoundedStdio(stdin, stdout, session);
+        var transport = new BoundedStdio(stdin, stdout, session, stopping);
         await using var server = McpServer.Create(transport, new()
         {
             ServerInfo = new() { Name = "Rug read-only inspection", Version = "1.0.0" },
@@ -43,7 +43,8 @@ internal sealed class BoundedStdio : ITransport
     { SingleReader = true, SingleWriter = true });
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _write = new(1);
-    private readonly Dictionary<RequestId, string> _pending = [];
+    private readonly HashSet<RequestId> _pending = [];
+    private readonly CancellationToken _hostStopping;
     private readonly Task _reading;
     private int _disposed;
     private int _otherMessages;
@@ -51,9 +52,10 @@ internal sealed class BoundedStdio : ITransport
     public string? SessionId => null;
     public ChannelReader<JsonRpcMessage> MessageReader => _incoming.Reader;
 
-    internal BoundedStdio(Stream input, Stream output, InspectionSession session)
+    internal BoundedStdio(Stream input, Stream output, InspectionSession session, CancellationToken hostStopping = default)
     {
         _input = input; _output = output; _session = session;
+        _hostStopping = hostStopping;
         _reading = Task.Run(ReadAsync);
     }
 
@@ -92,6 +94,7 @@ internal sealed class BoundedStdio : ITransport
         {
             _ = _session.CloseAsync(); // Stop admits before exposing EOF or disconnect to the SDK.
             _incoming.Writer.TryComplete(ReadFailure);
+            _ = _stop.CancelAsync();
         }
     }
 
@@ -104,7 +107,7 @@ internal sealed class BoundedStdio : ITransport
             if (_pending.Count + _otherMessages == MaxPending) throw new InvalidDataException("MCP outstanding message limit.");
             if (message is JsonRpcRequest request)
             {
-                if (!_pending.TryAdd(request.Id, request.Method)) throw new InvalidDataException("MCP request ID collision.");
+                if (!_pending.Add(request.Id)) throw new InvalidDataException("MCP request ID collision.");
             }
             else _otherMessages++;
         }
@@ -114,6 +117,7 @@ internal sealed class BoundedStdio : ITransport
     internal McpMessageHandler TrackCompletion(McpMessageHandler next)
         => async (context, token) =>
         {
+            if (_hostStopping.IsCancellationRequested) _ = _session.CloseAsync();
             try { await next(context, token).ConfigureAwait(false); }
             finally
             {
@@ -128,21 +132,25 @@ internal sealed class BoundedStdio : ITransport
 
     public async Task SendMessageAsync(JsonRpcMessage message, CancellationToken cancellationToken = default)
     {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stop.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stop.Token, _hostStopping);
         await _write.WaitAsync(linked.Token).ConfigureAwait(false);
         try
         {
-            if (message is JsonRpcResponse response && _session.IsClosed && IsToolResponse(response.Id))
-                response.Result = JsonSerializer.SerializeToNode(InspectionTools.Failure("ScopeClosed"), WireJson);
             byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(message, WireJson);
+            // This check is the send decision. Issued writes may already be visible to the peer.
+            if (_session.IsClosed || _hostStopping.IsCancellationRequested || cancellationToken.IsCancellationRequested)
+                throw new OperationCanceledException("MCP write admission closed.", linked.Token);
+            linked.Token.ThrowIfCancellationRequested();
             await _output.WriteAsync(bytes, linked.Token).ConfigureAwait(false);
+            linked.Token.ThrowIfCancellationRequested();
             await _output.WriteAsync("\n"u8.ToArray(), linked.Token).ConfigureAwait(false);
+            linked.Token.ThrowIfCancellationRequested();
             await _output.FlushAsync(linked.Token).ConfigureAwait(false);
         }
         catch (IOException)
         {
             _ = _session.CloseAsync();
-            _stop.Cancel();
+            _ = _stop.CancelAsync();
             _input.Dispose();
             throw;
         }
@@ -154,17 +162,16 @@ internal sealed class BoundedStdio : ITransport
         }
     }
 
-    private bool IsToolResponse(RequestId id)
-    { lock (_pending) return _pending.GetValueOrDefault(id) == "tools/call"; }
-
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         var closing = _session.CloseAsync();
         await _stop.CancelAsync().ConfigureAwait(false);
         _input.Dispose();
-        _output.Dispose();
+        if (!ReferenceEquals(_input, _output)) _output.Dispose();
         await _reading.ConfigureAwait(false);
+        await _write.WaitAsync().ConfigureAwait(false);
+        _write.Release();
         await closing.ConfigureAwait(false);
     }
 }

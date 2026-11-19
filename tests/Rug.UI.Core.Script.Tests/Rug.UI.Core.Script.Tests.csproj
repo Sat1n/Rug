@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Rug.Mcp.Bridge.Tests" />
     <ProjectReference Include="../../Rug.UI.Core/Rug.UI.Core.csproj" />
     <ProjectReference Include="../../Rug.Agent/Rug.Agent.csproj" />
     <ProjectReference Include="../../Rug.Agent.Validation/Rug.Agent.Validation.csproj" />
