@@ -221,8 +221,10 @@ public sealed partial class MainWindow : WindowEx
     {
         var app=(App)Application.Current;
         Task settingsCallbacks=_settingsCallbacks.Close();
-        // DisposeAsync closes scheduler admission synchronously, before cancellation callbacks/IO.
-        Task schedulerStop=_scheduler?.DisposeAsync().AsTask()??Task.CompletedTask;
+        Task? bridgeStop = app.CreatedMcpConnections?.CloseAsync();
+        _scheduler?.CloseHostAdmission();
+        // Preserve admission closure at entry. When a bridge exists, keep its source alive until drain.
+        Task? schedulerStop = bridgeStop is null ? _scheduler?.DisposeAsync().AsTask() : null;
         Task<IReadOnlyList<string>>? toolsStop=app.CreatedDevTools?.ShutdownAsync();
         var errors=await _shutdown.RunAsync(new (string,Func<Task>)[] {
             ("ui-admission",()=>{HostShutdownSequence.RunActions(
@@ -242,10 +244,11 @@ public sealed partial class MainWindow : WindowEx
             ("theme-callbacks",()=>settingsCallbacks),
             ("notifications",()=>app.CreatedNotifications?.ShutdownAsync()??Task.CompletedTask),
             ("viewer",()=>{HostShutdownSequence.RunActions(()=>_traceWindow?.Close(),()=>_traceReviews?.Dispose());return Task.CompletedTask;}),
+            ("mcp",()=>bridgeStop??Task.CompletedTask),
             ("hot-reload",()=>_reload?.DisposeAsync().AsTask()??Task.CompletedTask),
             ("input-sessions",()=>_intervention?.DisposeAsync().AsTask()??Task.CompletedTask),
             ("devtools",async()=>{if(toolsStop is not null){var failures=await toolsStop;if(failures.Count>0)throw new InvalidOperationException(string.Join("; ",failures));}}),
-            ("scheduler",()=>schedulerStop),
+            ("scheduler",()=>schedulerStop??_scheduler?.DisposeAsync().AsTask()??Task.CompletedTask),
             ("dynamic-ui",()=>{HostShutdownSequence.RunActions(()=>{PluginContent.Content=null;_host=null;},()=>_demo?.Dispose());return Task.CompletedTask;}),
             ("host-stop",()=>app.Host.StopAsync()),
             ("container",async()=>{if(app.Host is IAsyncDisposable asyncHost)await asyncHost.DisposeAsync();else app.Host.Dispose();})
@@ -272,6 +275,17 @@ public sealed partial class MainWindow : WindowEx
     private async void PluginNavigation_SelectionChanged(NavigationView sender,
         NavigationViewSelectionChangedEventArgs args)
     {
+        if (!_closingInput && args.SelectedItem is NavigationViewItem { Tag: "__settings" })
+        {
+            _checkpointCancellation?.Cancel();
+            _host = null;
+            _activePlugin = null;
+            _selectedInstanceId = null;
+            EmptyMessage.Visibility = Visibility.Collapsed;
+            PluginContent.Content = App.GetService<SettingsPage>();
+            RefreshInstancePicker();
+            return;
+        }
         if (!_closingInput && args.SelectedItem is NavigationViewItem item && item.Tag is string id)
         {
             if (id != _activePlugin) _checkpointCancellation?.Cancel();
@@ -294,7 +308,8 @@ public sealed partial class MainWindow : WindowEx
         if (_activePlugin == pluginId && _host is not null) return;
         var snapshot = (await _scheduler!.GetPluginSnapshotsAsync()).FirstOrDefault(item => item.PluginId == pluginId);
         var plugin = snapshot?.Manifest;
-        if (_closingInput || plugin is null) return;
+        if (_closingInput || plugin is null ||
+            PluginNavigation.SelectedItem is not NavigationViewItem item || item.Tag as string != pluginId) return;
         var next = new DynamicUIHost();
         try { next.LoadJson(snapshot!.UiJson ?? "{\"type\":\"Page\",\"id\":\"empty-plugin-ui\"}", pluginId: plugin.Id); }
         catch (Exception error) { next.ShowLoadError(error); }

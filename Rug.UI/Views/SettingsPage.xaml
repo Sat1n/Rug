@@ -10,7 +10,7 @@
     <Page.Resources>
         <helpers:EnumToBooleanConverter x:Key="EnumToBooleanConverter" />
     </Page.Resources>
-    <Grid>
+    <ScrollViewer AutomationProperties.AutomationId="McpSettingsScroll">
         <StackPanel
             x:Name="ContentArea">
             <TextBlock x:Uid="Settings_Personalization" Style="{ThemeResource SubtitleTextBlockStyle}" />
@@ -62,6 +62,34 @@
                     Style="{ThemeResource BodyTextBlockStyle}" />
                 <HyperlinkButton x:Uid="SettingsPage_PrivacyTermsLink" Margin="{StaticResource SettingsPageHyperlinkButtonMargin}" />
             </StackPanel>
+            <StackPanel Margin="0,20,0,0" Spacing="8" MaxWidth="680" HorizontalAlignment="Left">
+                <TextBlock Text="只读 MCP 连接" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <TextBlock Text="客户端只能查看所授权插件安装或运行实例的状态。" TextWrapping="Wrap"/>
+                <TextBlock x:Name="McpHostIdentity" AutomationProperties.AutomationId="McpHostIdentity" Text="尚未创建连接"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="McpScopes" Width="380" PlaceholderText="选择安装或运行实例"
+                              AutomationProperties.AutomationId="McpScopes"
+                              SelectionChanged="McpSelectionChanged"/>
+                    <Button Content="刷新范围" AutomationProperties.AutomationId="McpRefresh" Click="McpRefresh_Click"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="McpCreate" Content="创建连接" AutomationProperties.AutomationId="McpCreate"
+                            IsEnabled="False" Click="McpCreate_Click"/>
+                    <Button x:Name="McpCancel" Content="取消创建" IsEnabled="False" Click="McpCancel_Click"/>
+                    <Button x:Name="McpRevokeAll" Content="撤销全部" IsEnabled="False" Click="McpRevokeAll_Click"/>
+                    <Button x:Name="McpRevoke" Content="撤销所选连接" IsEnabled="False"
+                            AutomationProperties.AutomationId="McpRevoke" Click="McpRevoke_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="McpStatus" TextWrapping="Wrap" AutomationProperties.AutomationId="McpStatus"/>
+                <ComboBox x:Name="McpGrants" PlaceholderText="查看连接" Width="560"
+                          AutomationProperties.AutomationId="McpGrants"
+                          SelectionChanged="McpSelectionChanged"/>
+                <TextBox x:Name="McpLaunch" Header="客户端启动参数" IsReadOnly="True" TextWrapping="Wrap"
+                         AutomationProperties.AutomationId="McpLaunch"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="McpCopy" Content="复制启动参数" IsEnabled="False" Click="McpCopy_Click"/>
+                </StackPanel>
+            </StackPanel>
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </Page>

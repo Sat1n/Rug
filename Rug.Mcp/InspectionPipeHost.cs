@@ -6,6 +6,10 @@ using Rug.UI.Core.Models;
 
 namespace Rug.Mcp;
 
+public enum InspectionConnectionState { Creating, Waiting, Connected, Revoking, Expired, Ended, Failed }
+public enum InspectionConnectionIssue { None, ActiveCapacity, Transport, Setup }
+public sealed record InspectionConnectionSnapshot(Guid Id, InspectionConnectionState State, InspectionConnectionIssue Issue);
+
 /// <summary>Owns one local endpoint per grant and shares only the host's inspection source.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider? timeProvider = null) : IAsyncDisposable
@@ -15,6 +19,7 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
     private readonly object _gate = new();
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
     private readonly Dictionary<Guid, Grant> _grants = [];
+    private readonly Queue<InspectionConnectionSnapshot> _ended = [];
     private Task? _close;
 
     public Guid HostInstanceId { get; } = Guid.NewGuid();
@@ -27,15 +32,18 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
         public Task Cancellation = Task.CompletedTask;
         public bool Revoked;
         public InspectionSession? Session;
+        public InspectionConnectionState State;
+        public InspectionConnectionIssue Issue;
     }
 
     /// <summary>Creates a protected, delete-on-close descriptor at a new file in a host-selected directory.</summary>
-    public Task<Guid> AuthorizeAsync(InspectionAccess access, string descriptorPath)
+    public Task<Guid> AuthorizeAsync(InspectionAccess access, string descriptorPath, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(access);
         lock (_gate)
         {
             if (_close is not null) throw new InvalidOperationException("HostClosed");
+            cancellationToken.ThrowIfCancellationRequested();
             if (_grants.Values.Count(g => g.Session is null) >= MaxPending)
                 throw new InvalidOperationException("PendingCapacity");
             var id = Guid.NewGuid();
@@ -45,8 +53,29 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
             // Observe isolated transport failures even when grant cleanup preceded host shutdown.
             _ = grant.Work.ContinueWith(task => _ = task.Exception, CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-            return grant.Ready.Task;
+            return AwaitReadyAsync(id, grant, cancellationToken);
         }
+    }
+
+    private async Task<Guid> AwaitReadyAsync(Guid id, Grant grant, CancellationToken token)
+    {
+        try
+        {
+            await grant.Ready.Task.WaitAsync(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return id;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            await RevokeAsync(id).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    public IReadOnlyList<InspectionConnectionSnapshot> Snapshot()
+    {
+        lock (_gate) return Array.AsReadOnly(_grants.Select(p => new InspectionConnectionSnapshot(
+            p.Key, p.Value.State, p.Value.Issue)).Concat(_ended).ToArray());
     }
 
     public Task RevokeAsync(Guid connectionId)
@@ -74,6 +103,7 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
     {
         if (grant.Revoked) return;
         grant.Revoked = true;
+        grant.State = InspectionConnectionState.Revoking;
         if (grant.Session is { } session) _ = session.CloseAsync();
         grant.Cancellation = grant.Stop.CancelAsync();
     }
@@ -81,6 +111,8 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
     private async Task RunGrantAsync(Guid id, Grant grant, InspectionAccess access, string path)
     {
         var token = grant.Stop.Token;
+        long? issuedAt = null;
+        bool failed = false;
         try
         {
             token.ThrowIfCancellationRequested();
@@ -92,12 +124,14 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
             {
                 // Begin credential lifetime as soon as the descriptor can become readable.
                 var issued = _clock.GetTimestamp();
+                issuedAt = issued;
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(descriptor, PipeConnectionDescriptor.Json);
                 await file.WriteAsync(bytes, token).ConfigureAwait(false);
                 await file.FlushAsync(token).ConfigureAwait(false);
                 lock (_gate)
                 {
                     token.ThrowIfCancellationRequested();
+                    grant.State = InspectionConnectionState.Waiting;
                     grant.Ready.TrySetResult(id);
                 }
 
@@ -129,7 +163,13 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
                             _clock.GetElapsedTime(issued) < GrantLifetime)
                         {
                             activeCapacity = _grants.Values.Count(g => g.Session is not null) >= MaxActive;
-                            if (!activeCapacity) grant.Session = new InspectionSession(source, access);
+                            if (activeCapacity) grant.Issue = InspectionConnectionIssue.ActiveCapacity;
+                            else
+                            {
+                                grant.Session = new InspectionSession(source, access);
+                                grant.State = InspectionConnectionState.Connected;
+                                grant.Issue = InspectionConnectionIssue.None;
+                            }
                         }
                     }
                     if (grant.Session is not null)
@@ -163,6 +203,7 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
         }
         catch (Exception e)
         {
+            failed = true;
             // A rejected connection or bad framing should only end its own session.
             if (!grant.Ready.TrySetException(e) && e is not (IOException or InvalidDataException)) throw;
         }
@@ -172,8 +213,15 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
             finally
             {
                 Task cancellation;
+                InspectionConnectionSnapshot end;
                 lock (_gate)
                 {
+                    var expired = !grant.Revoked && grant.Session is null && issuedAt is { } time &&
+                        _clock.GetElapsedTime(time) >= GrantLifetime;
+                    end = new(id, failed ? InspectionConnectionState.Failed :
+                        expired ? InspectionConnectionState.Expired : InspectionConnectionState.Ended,
+                        failed ? grant.Ready.Task.IsCompletedSuccessfully ? InspectionConnectionIssue.Transport :
+                        InspectionConnectionIssue.Setup : grant.Issue);
                     Stop(grant);
                     cancellation = grant.Cancellation;
                 }
@@ -181,7 +229,12 @@ public sealed class InspectionPipeHost(IRugInspectionSource source, TimeProvider
                 finally
                 {
                     grant.Stop.Dispose();
-                    lock (_gate) _grants.Remove(id);
+                    lock (_gate)
+                    {
+                        _grants.Remove(id);
+                        if (_ended.Count == 16) _ended.Dequeue();
+                        _ended.Enqueue(end);
+                    }
                 }
             }
         }

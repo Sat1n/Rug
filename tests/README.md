@@ -16,6 +16,11 @@ projection in `Rug.UI.Core.Script.Tests --inspection-tests`. Both run offline.
 Client, independent stdio relay and independent host with actual windowless
 Lua. Deterministic transport and query barriers have separate evidence.
 
+4B-02B [WinUI MCP acceptance](../docs/phase4/4B-02B.md) adds an opt-in
+`Rug.UI.Tests/McpWinUi.ps1 -Live` matrix against an isolated production
+WinUI process. The bridge suite separately tests the real manager with a
+controlled catalog read.
+
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its
 [validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred

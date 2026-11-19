@@ -15,6 +15,11 @@ and an adapter over the host's existing
 connection. The projection exposes lifecycle and bounded recovery enums without
 input or control capabilities.
 
+The [4B-02B](../docs/phase4/4B-02B.md) WinUI source reads
+`GetPublishedPluginSnapshotsAsync`. This accessor supplies only the
+effective catalog and never initializes it from disk. WinUI closes business
+admission before draining MCP and disposes the scheduler after that drain.
+
 4A-01 adds detached [VLM contracts](Vlm.md), implemented by
 [Rug.Agent](../Rug.Agent/README.md). Core has no Agent reference; the new API is
 host-only, not a Lua API, recovery executor or input capability.

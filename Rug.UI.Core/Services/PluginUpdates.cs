@@ -8,6 +8,13 @@ public sealed partial class TaskScheduler
 {
     public const int MaxPluginSnapshots = 64;
     private Dictionary<string, PluginSnapshot>? _snapshots;
+    /// <summary>Reads the effective catalog without initializing or refreshing it from disk.</summary>
+    public async Task<IReadOnlyList<PluginSnapshot>> GetPublishedPluginSnapshotsAsync(CancellationToken token = default)
+    {
+        await _catalogGate.WaitAsync(token).ConfigureAwait(false);
+        try { return Array.AsReadOnly(_snapshots?.Values.ToArray() ?? []); }
+        finally { _catalogGate.Release(); }
+    }
     /// <summary>@shape return: <=64 validated effective installations, detached manifest/config getters.
     /// @source candidate: Services/PluginUpdatePipeline.cs#class:PluginUpdatePipeline</summary>
     public async Task<IReadOnlyList<PluginSnapshot>> GetPluginSnapshotsAsync(CancellationToken token = default)

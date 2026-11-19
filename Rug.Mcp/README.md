@@ -27,4 +27,5 @@ See the [4B-01 contract, example and acceptance](../docs/phase4/4B-01.md).
 [pipe host](InspectionPipeHost.cs#class:InspectionPipeHost) with one-shot grants
 and an independent [stdio relay executable](../Rug.Mcp.Relay/Program.cs).
 Protocol and membership checks stay in the host's existing session. The
-normal WinUI composition has no bridge registration.
+WinUI composition in [4B-02B](../docs/phase4/4B-02B.md) creates endpoints
+only after an explicit scoped grant in Settings.

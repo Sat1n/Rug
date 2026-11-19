@@ -14,6 +14,8 @@
 	<UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- The relay reference builds an independent executable and does not link its output. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
     <!-- Same SDK reference resolved by .NET 10; 1.6's version guard predates the renamed framework reference. -->
     <WindowsSdkPackageVersion>10.0.22621.57</WindowsSdkPackageVersion>
   </PropertyGroup>
@@ -34,7 +36,21 @@
   <ItemGroup>
     <ProjectReference Include="..\Rug.UI.Core\Rug.UI.Core.csproj" />
     <ProjectReference Include="..\Rug.Agent\Rug.Agent.csproj" />
+    <ProjectReference Include="..\Rug.Mcp\Rug.Mcp.csproj" />
+    <ProjectReference Include="..\Rug.Mcp.Relay\Rug.Mcp.Relay.csproj" ReferenceOutputAssembly="false" Private="false"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;WindowsAppSDKSelfContained" />
   </ItemGroup>
+  <Target Name="IncludeMcpRelay" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_McpRelayFile Include="$(MSBuildProjectDirectory)\..\Rug.Mcp.Relay\bin\$(Platform)\$(Configuration)\net10.0\*.dll;$(MSBuildProjectDirectory)\..\Rug.Mcp.Relay\bin\$(Platform)\$(Configuration)\net10.0\Rug.Mcp.Relay.exe;$(MSBuildProjectDirectory)\..\Rug.Mcp.Relay\bin\$(Platform)\$(Configuration)\net10.0\Rug.Mcp.Relay.*.json"/>
+      <Content Include="@(_McpRelayFile)">
+        <Link>mcp-relay\%(_McpRelayFile.Filename)%(_McpRelayFile.Extension)</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </Content>
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <None Update="appsettings.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>

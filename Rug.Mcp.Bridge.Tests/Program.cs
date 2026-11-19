@@ -6,6 +6,9 @@ using Rug.Mcp;
 using Rug.UI.Core.Models;
 
 if (!OperatingSystem.IsWindows()) return 2;
+if (args is ["--winui-describe", var description]) return await BridgeTests.PrintDescriptorIdentityAsync(description);
+if (args is ["--winui-client", var relay, var descriptor]) return await BridgeTests.RunWinUiClientAsync(relay, descriptor);
+if (args is ["--winui-expiry", var exe, var original, var copy]) return await BridgeTests.RunWinUiExpiryAsync(exe, original, copy);
 if (args is ["--fixture-host", var root]) return await BridgeTests.RunHostAsync(root);
 if (args is ["--test"])
 {
@@ -73,6 +76,7 @@ internal static partial class BridgeTests
             await AcrossProcessesAsync(root);
             await AuthorizationBoundariesAsync(root);
             await DrainBoundariesAsync(root);
+            await WinUiManagerAsync(root);
             Console.WriteLine("4B-02A bridge acceptance PASS");
         }
         finally { Directory.Delete(root, recursive: true); }

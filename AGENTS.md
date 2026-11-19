@@ -90,6 +90,6 @@ Rug/
 * **Phase 1 foundation:** `Rug.Core` decoupling — `WgcCapturer`, `WinRtOcr`, `InputController`, C-ABI.
 * **Phase 2:** `Rug.UI.Core` host logic — Lua runtime, `TaskScheduler`, permission interceptor.
 * **Phase 3:** JSON-Schema dynamic UI, `CommandBus`, hot reload.
-* **Phase 4:** [VLM foundation and controlled local-router validation](Rug.Agent/README.md);
-  recovery integration, MCP and webhooks remain subsequent work.
+* **Phase 4:** [VLM and controlled recovery](Rug.Agent/README.md) and
+  [read-only MCP inspection](Rug.Mcp/README.md). Webhooks remain subsequent work.
 * **Phase 5:** DevTools frame tracing/annotation, WebView2 container, demo plugin.

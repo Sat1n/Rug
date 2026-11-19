@@ -621,6 +621,15 @@ public sealed partial class TaskScheduler : ITaskScheduler
         catch (Exception ex) { _logger.LogError(ex, "Failed during {Stage}", stage); }
     }
 
+    public void CloseHostAdmission()
+    {
+        lock (_lifecycleGate)
+        {
+            _disposed = true;
+            _hostAdmission.Close();
+        }
+    }
+
     public ValueTask DisposeAsync()
     {
         Task drained;

@@ -9,5 +9,6 @@
     <ProjectReference Include="../Rug.Mcp/Rug.Mcp.csproj" />
     <ProjectReference Include="../Rug.Mcp.Relay/Rug.Mcp.Relay.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj" />
+    <Compile Include="../Rug.UI/Services/McpConnections.cs" Link="McpConnections.cs" />
   </ItemGroup>
 </Project>

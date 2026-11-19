@@ -6,6 +6,7 @@ internal static partial class RecoveryTests
 {
     internal sealed record InspectionFixture(
         IRugInspectionSource Source, PluginInstallation Installation, IAsyncDisposable Owner,
+        Rug.UI.Core.Abstractions.ITaskScheduler Scheduler,
         Func<Task<InspectionIdentity>> Start, Func<Guid, Task> Stop);
 
     internal static async Task<InspectionFixture> OpenInspectionFixtureAsync()
@@ -20,7 +21,7 @@ internal static partial class RecoveryTests
             await Until(() => context.Snapshot.Status == AutomationTaskStatus.AwaitingHuman);
             return InspectionIdentity.From(context.Identity);
         }
-        return new(source, host.Installation, host, Start, async id => { await host.Scheduler.StopTaskAsync(id); });
+        return new(source, host.Installation, host, host.Scheduler, Start, async id => { await host.Scheduler.StopTaskAsync(id); });
     }
 
     public static async Task RunSchedulerInspectionAsync()

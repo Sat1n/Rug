@@ -5,10 +5,13 @@ using Rug.UI.Core.Models;
 namespace Rug.UI.Core.Services;
 
 /// <summary>Projects the host's existing catalog and scheduler without opening any control surface.</summary>
-public sealed class SchedulerInspectionSource(ITaskScheduler scheduler, Func<IEnumerable<PluginManifest>> catalog)
+public sealed class SchedulerInspectionSource(ITaskScheduler scheduler, Func<CancellationToken, ValueTask<IEnumerable<PluginManifest>>> catalog)
     : IRugInspectionSource
 {
-    public ValueTask<InspectionSnapshot> CaptureAsync(InspectionAccess access, CancellationToken cancellationToken)
+    public SchedulerInspectionSource(ITaskScheduler scheduler, Func<IEnumerable<PluginManifest>> catalog)
+        : this(scheduler, _ => ValueTask.FromResult(catalog())) { }
+
+    public async ValueTask<InspectionSnapshot> CaptureAsync(InspectionAccess access, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var runs = ImmutableArray.CreateBuilder<InspectionRunEntry>();
@@ -33,7 +36,7 @@ public sealed class SchedulerInspectionSource(ITaskScheduler scheduler, Func<IEn
         var plugins = ImmutableArray.CreateBuilder<InspectionPluginEntry>();
         if (visible.Count > 0)
         {
-            foreach (var manifest in catalog())
+            foreach (var manifest in await catalog(cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var installation = PluginInstallation.From(manifest);
@@ -42,6 +45,6 @@ public sealed class SchedulerInspectionSource(ITaskScheduler scheduler, Func<IEn
                 plugins.Add(new(installation, new(manifest.Id, manifest.Name, manifest.Version)));
             }
         }
-        return ValueTask.FromResult(new InspectionSnapshot(plugins.ToImmutable(), runs.ToImmutable()));
+        return new InspectionSnapshot(plugins.ToImmutable(), runs.ToImmutable());
     }
 }

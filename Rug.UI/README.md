@@ -1,12 +1,18 @@
 ---
 id: rug_ui
 type: logic_node
-inputs: [rug_core, rug_ui_core, rug_agent]
+inputs: [rug_core, rug_ui_core, rug_agent, rug_mcp]
 outputs: []
 tags: [host, winui, ui]
 ---
 
 # Rug.UI Index (L2)
+
+[4B-02B](../docs/phase4/4B-02B.md) adds an explicit read-only MCP area in
+[Settings](Views/SettingsPage.xaml.cs#class:SettingsPage). The host-owned
+[connection manager](Services/McpConnections.cs#class:McpConnections) uses
+the published catalog and existing scheduler and drains before scheduler
+disposal. Launching WinUI creates no grants.
 
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;
