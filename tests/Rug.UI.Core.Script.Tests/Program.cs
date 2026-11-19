@@ -16,6 +16,11 @@ using Rug.UI.Core.Security;
 using Rug.UI.Core.Schema;
 using RugTaskScheduler = Rug.UI.Core.Services.TaskScheduler;
 
+if (args.Contains("--inspection-tests"))
+{
+    await RecoveryTests.RunSchedulerInspectionAsync();
+    return;
+}
 if (args.FirstOrDefault() == "--live-vlm-recovery")
 {
     Environment.ExitCode = await LiveVlmRecoverySample.RunAsync(args);

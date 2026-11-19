@@ -2,11 +2,18 @@
 id: rug_ui_core
 type: logic_node
 inputs: [rug_core]
-outputs: [rug_agent, rug_ui]
+outputs: [rug_agent, rug_ui, rug_mcp]
 tags: [host, logic, interop, vision, lua, plugins]
 ---
 
 # Rug.UI.Core Index (L2)
+
+4B-01 adds detached [inspection contracts](Models/InspectionQueries.cs#class:InspectionAccess)
+and an adapter over the host's existing
+[scheduler and catalog](Services/SchedulerInspectionSource.cs#class:SchedulerInspectionSource).
+[Rug.Mcp](../Rug.Mcp/README.md) consumes this projection in an explicitly scoped
+connection. The projection exposes lifecycle and bounded recovery enums without
+input or control capabilities.
 
 4A-01 adds detached [VLM contracts](Vlm.md), implemented by
 [Rug.Agent](../Rug.Agent/README.md). Core has no Agent reference; the new API is

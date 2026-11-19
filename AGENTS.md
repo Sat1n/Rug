@@ -2,7 +2,7 @@
 id: rug_root
 type: logic_node
 inputs: []
-outputs: [rug_core, rug_ui_core, rug_agent, rug_ui, rug_poc]
+outputs: [rug_core, rug_ui_core, rug_agent, rug_mcp, rug_ui, rug_poc]
 tags: [root, panorama]
 ---
 
@@ -39,6 +39,7 @@ Rug/
 ├── Rug.Core/        # C++20 DLL — WGC, OCR, input, C-ABI    (L2: Rug.Core/README.md)
 ├── Rug.UI.Core/     # C# host logic — scheduler, plugins, Lua (L2: Rug.UI.Core/README.md)
 ├── Rug.Agent/       # Bounded VLM service and providers       (L2: Rug.Agent/README.md)
+├── Rug.Mcp/         # Host-scoped read-only inspection       (L2: Rug.Mcp/README.md)
 ├── Rug.UI/          # C# WinUI 3 app — views, VMs, P/Invoke   (L2: Rug.UI/README.md)
 ├── Rug.Poc/         # C++ sandbox — pipeline validator        (L2: Rug.Poc/README.md)
 └── tests/           # Rug.Core C-ABI test harness             (see tests/README.md)
@@ -76,6 +77,7 @@ Rug/
 * **Rug.Core** — native pipeline + C-ABI: [Rug.Core/README.md](Rug.Core/README.md)
 * **Rug.UI.Core** — host logic, Lua, plugins: [Rug.UI.Core/README.md](Rug.UI.Core/README.md)
 * **Rug.Agent** — VLM request service and provider adapters: [Rug.Agent/README.md](Rug.Agent/README.md)
+* **Rug.Mcp** — host-scoped inspection over stdio: [Rug.Mcp/README.md](Rug.Mcp/README.md)
 * **Rug.UI** — WinUI 3 shell + P/Invoke: [Rug.UI/README.md](Rug.UI/README.md)
 * **Rug.Poc** — validator sandbox: [Rug.Poc/README.md](Rug.Poc/README.md)
 

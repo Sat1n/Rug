@@ -1,0 +1,24 @@
+---
+id: rug_mcp
+type: logic_node
+inputs: [rug_ui_core]
+outputs: []
+tags: [mcp, stdio, inspection]
+---
+
+# Rug.Mcp (L2)
+
+The host supplies an [inspection source and immutable grant](../Rug.UI.Core/Models/InspectionQueries.cs#class:InspectionAccess)
+to an [InspectionSession](InspectionSession.cs#class:InspectionSession).
+[InspectionStdio](InspectionStdio.cs#class:InspectionStdio) serves that grant
+using the official MCP C# SDK. The module has no WinUI or Native reference.
+
+- [InspectionTools](InspectionTools.cs#class:InspectionTools) publishes the
+  input/output schemas for the three read-only tools.
+- [InspectionSession](InspectionSession.cs#class:InspectionSession) enforces
+  exact installation/run visibility, detached snapshot pagination, query
+  deadlines and actual-work ownership.
+- [BoundedStdio](InspectionStdio.cs#class:BoundedStdio) limits wire framing and
+  delegates message negotiation and dispatch to the SDK.
+
+See the [4B-01 contract, example and acceptance](../docs/phase4/4B-01.md).
