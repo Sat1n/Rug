@@ -2,6 +2,7 @@
 param(
     [switch]$Live,
     [switch]$ManualUiActions,
+    [switch]$ManualStopAndRevoke,
     [ValidateSet('Debug','Release')][string]$Configuration = 'Debug',
     [string]$OutputDirectory
 )
@@ -38,8 +39,8 @@ function Assert-Check($condition, [string]$message) { if (!$condition) { throw $
 function Wait-For([string]$label, [scriptblock]$operation, [int]$seconds=20) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     while ($watch.Elapsed.TotalSeconds -lt $seconds) {
-        $value = & $operation
-        if ($value) { return $value }
+        $probeResult = & $operation
+        if ($probeResult) { return $probeResult }
         Start-Sleep -Milliseconds 100
     }
     throw "Timed out: $label"
@@ -115,11 +116,15 @@ function Select-Combo([string]$id, [scriptblock]$matchLabel) {
     }
 }
 function Ui-Text([string]$id) { (Find-Ui $id -Id).Current.Name }
+function Show-ManualAction([string]$message) {
+    Write-Host $message
+    Set-Content -LiteralPath (Join-Path $root 'manual-action.txt') -Value "$($app.Process.Id) $message" -Encoding utf8
+}
 function New-Grant {
     $launchBox = Find-Ui McpLaunch -Id
     $previous = if ($launchBox) {$launchBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value}
     if ($ManualUiActions) {
-        Write-Host '请在测试 WinUI 点击「创建连接」。验收会继续检查选中范围和启动参数。'
+        Show-ManualAction '请在测试 WinUI 点击「创建连接」。验收会继续检查选中范围和启动参数。'
     } else { Invoke-Ui McpCreate -Id }
     $launchText = Wait-For 'client launch JSON' {
         $text = Find-Ui McpLaunch -Id
@@ -149,7 +154,7 @@ try {
         RUG_PLUGINS_ROOT = (Join-Path $root 'plugins'); RUG_MCP_DESCRIPTOR_ROOT=$descriptorRoot
         RUG_ANOMALY_ROOT = (Join-Path $root 'incidents'); RUG_CHECKPOINT_ROOT=(Join-Path $root 'checkpoints')
         RUG_TRACE_ROOT=$traceRoot; RUG_TRACE_DISABLED='0'
-        Logging__LogLevel__Default='Warning'
+        Logging__LogLevel__Default='Warning'; RUG_UI_ACTION_DIAGNOSTICS='1'
     }
     $app.Out = $app.Process.StandardOutput.ReadToEndAsync()
     $handle=Wait-For 'owned WinUI window' {
@@ -205,13 +210,13 @@ try {
     $report.scenarios.exact='PASS'
     Select-Ui 'MCP isolated probe'
     Select-Combo HostInstancePicker {param($name) $name -eq "运行 #$($first.runGeneration)"}
-    if ($ManualUiActions) {
-        Write-Host "请在测试 WinUI 停止已选中的运行 #$($first.runGeneration)。"
+    if ($ManualUiActions -or $ManualStopAndRevoke) {
+        Show-ManualAction "请在测试 WinUI 点击底部「停止」，停止已选中的运行 #$($first.runGeneration)。"
     } else { Invoke-Ui StopInstanceButton -Id }
     $null=Wait-For 'target run removed' {
         $reply=Send-Child $clientExact "get $($first.instanceId) $($first.runGeneration)" | ConvertFrom-Json
         $reply.error -eq 'NotFound'
-    }
+    } $(if ($ManualUiActions -or $ManualStopAndRevoke) {60} else {20})
     $other=(Send-Child $clientInstall 'instances' | ConvertFrom-Json).items
     Assert-Check ($other.Count -eq 1 -and $other[0].identity.instanceId -eq $second.instanceId) 'Stop removed another instance'
     $report.scenarios.runChanged='PASS'
@@ -219,10 +224,10 @@ try {
     Select-Ui HostSettings -Id
     $exactShort=Short-Id $exact.Id
     Select-Combo McpGrants {param($name) $name -like "已连接 · * · $exactShort"}
-    if ($ManualUiActions) {
-        Write-Host "请在测试 WinUI 撤销已选中的连接 $exactShort。"
+    if ($ManualUiActions -or $ManualStopAndRevoke) {
+        Show-ManualAction "请在测试 WinUI 设置页点击「撤销所选连接」，选中连接尾标识 $exactShort。"
     } else { Invoke-Ui McpRevoke -Id }
-    $null=Wait-For 'revoke acknowledged by the settings page' { (Ui-Text McpStatus) -eq "已撤销连接 · $exactShort" }
+    $null=Wait-For 'revoke acknowledged by the settings page' { (Ui-Text McpStatus) -eq "已撤销连接 · $exactShort" } $(if ($ManualUiActions -or $ManualStopAndRevoke) {60} else {20})
     Assert-Check ((Read-Child $clientExact) -eq 'relay-exit:0') 'Revoked relay stayed active'
     Complete-Child $clientExact 0
     $other=(Send-Child $clientInstall 'instances' | ConvertFrom-Json).items
@@ -230,8 +235,15 @@ try {
     $report.scenarios.revoke='PASS'
 
     $expiredShort=Short-Id $expired.Id
+    # Select by immutable row ID before waiting on a render. Descriptor deletion can
+    # precede the terminal snapshot. Opening the dropdown in that gap races its refresh.
+    Select-Combo McpGrants {param($name) $name -like "* · $expiredShort"}
     $null=Wait-For 'expired descriptor cleanup' { !(Test-Path -LiteralPath $expired.Path) } 70
-    Select-Combo McpGrants {param($name) $name -like "已过期 · * · $expiredShort"}
+    $null=Wait-For 'expired connection row updated' {
+        $picker=Find-Ui McpGrants -Id
+        $selected=$picker.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+        $selected | Where-Object { $_.Current.Name -like "已过期 · * · $expiredShort" } | Select-Object -First 1
+    }
     Assert-Check ((Send-Child $expiryCheck 'late') -eq 'relay-exit:1') 'Expired credential still connected'
     Complete-Child $expiryCheck 0
     $report.scenarios.expiry='PASS'
@@ -267,6 +279,11 @@ catch {
                 $report.stopUi = @{name=$stopButton.Current.Name; enabled=$stopButton.Current.IsEnabled; controlType=$stopButton.Current.ControlType.ProgrammaticName}
             }
             $report.pendingDescriptorCount = @(Get-ChildItem -LiteralPath $descriptorRoot -Filter '*.json' -ErrorAction SilentlyContinue).Count
+            $grantPicker = Find-Ui McpGrants -Id
+            if ($grantPicker) {
+                $report.selectedGrantLabel = @($grantPicker.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).
+                    Current.GetSelection() | ForEach-Object { $_.Current.Name })
+            }
             $report.visibleAutomationIds = @($script:window.FindAll($scope,[System.Windows.Automation.Condition]::TrueCondition) |
                 ForEach-Object {$_.Current.AutomationId} | Where-Object {$_} | Select-Object -Unique -First 150)
         } catch { }

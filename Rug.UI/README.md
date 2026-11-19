@@ -13,6 +13,8 @@ tags: [host, winui, ui]
 [connection manager](Services/McpConnections.cs#class:McpConnections) uses
 the published catalog and existing scheduler and drains before scheduler
 disposal. Launching WinUI creates no grants.
+The [follow-up acceptance](../docs/phase4/4B-02B.md#follow-up-acceptance)
+records both complete WinUI matrices and the opt-in action diagnostics.
 
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;

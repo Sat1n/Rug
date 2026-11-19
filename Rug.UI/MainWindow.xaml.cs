@@ -449,11 +449,24 @@ public sealed partial class MainWindow : WindowEx
 
     private async void PauseInstance_Click(object sender, RoutedEventArgs args) => await LifecycleCommandAsync(AutomationOperation.Pause);
     private async void ResumeInstance_Click(object sender, RoutedEventArgs args) => await LifecycleCommandAsync(AutomationOperation.Resume);
-    private async void StopInstance_Click(object sender, RoutedEventArgs args) => await LifecycleCommandAsync(AutomationOperation.Stop);
-    private async Task LifecycleCommandAsync(AutomationOperation operation)
+    private async void StopInstance_Click(object sender, RoutedEventArgs args)
     {
-        try { await ControlSelectedAsync(operation, CancellationToken.None); }
-        catch (Exception error) { ReloadStatus.Text = "生命周期请求失败 · " + error.Message; }
+        Guid action = Guid.NewGuid();
+        var selected = _selectedInstanceId is { } id ? _scheduler?.GetLifecycle(id)?.Identity : null;
+        UiActionAudit.Write(action, "stop", "entry", Inspect(selected), result: selected is null ? "NoSelection" : null);
+        await LifecycleCommandAsync(AutomationOperation.Stop, action);
+    }
+    private static InspectionIdentity? Inspect(RunIdentity? run) => run is null ? null :
+        new(run.PluginId, run.InstanceId, run.RunGeneration, run.TargetBindingId);
+
+    private async Task LifecycleCommandAsync(AutomationOperation operation, Guid? action = null)
+    {
+        try { await ControlSelectedAsync(operation, CancellationToken.None, action); }
+        catch (Exception error)
+        {
+            if (action is { } audit) UiActionAudit.Write(audit, "stop", "completed", result: error.GetType().Name);
+            ReloadStatus.Text = "生命周期请求失败 · " + error.Message;
+        }
         finally { RefreshLifecycle(); }
     }
 
@@ -504,12 +517,17 @@ public sealed partial class MainWindow : WindowEx
         catch (Exception error) { ReloadStatus.Text = "启动失败 · " + error.Message; }
     }
 
-    private async Task ControlSelectedAsync(AutomationOperation operation, CancellationToken cancellationToken)
+    private async Task ControlSelectedAsync(AutomationOperation operation, CancellationToken cancellationToken, Guid? action = null)
     {
         TaskExecutionContext? run = _scheduler?.Instances.FirstOrDefault(item => item.InstanceId == _selectedInstanceId);
         if (run is not null)
+        {
+            if (action is { } audit) UiActionAudit.Write(audit, "stop", "manager", Inspect(run.Identity));
             await Services.PluginAutomationCommands.ExecuteAsync(_scheduler!, run.PluginId, operation,
                 run.Identity, cancellationToken: cancellationToken);
+        }
+        if (action is { } ended) UiActionAudit.Write(ended, "stop", "completed", Inspect(run?.Identity),
+            result: run is null ? "NotAdmitted" : "Completed");
     }
 
     private void Settings_ColorValuesChanged(UISettings sender, object args)

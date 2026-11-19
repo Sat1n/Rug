@@ -2,6 +2,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Rug.Mcp;
+using Rug.UI.Helpers;
 using Rug.UI.Services;
 using Rug.UI.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
@@ -124,22 +125,36 @@ public sealed partial class SettingsPage : Page
     private async void McpCreate_Click(object sender, RoutedEventArgs args)
     {
         var scope = Selection;
-        if (scope is null || !Current(_visit) || _connections.IsCreating) return;
+        Guid action = Guid.NewGuid();
+        string? installation = UiActionAudit.Installation(scope?.Installation);
+        UiActionAudit.Write(action, "create", "entry", scope?.Run, installation: installation);
+        if (scope is null || !Current(_visit) || _connections.IsCreating)
+        {
+            UiActionAudit.Write(action, "create", "completed", result: "NotAdmitted");
+            return;
+        }
         int visit = _visit;
         McpStatus.Text = "正在创建 · " + scope.Label;
         try
         {
+            UiActionAudit.Write(action, "create", "manager", scope.Run, installation: installation);
             var creation = _connections.CreateAsync(scope);
             UpdateButtons();
             Guid id = await creation;
+            UiActionAudit.Write(action, "create", "completed", scope.Run, id, installation, "Created");
             if (!Current(visit)) return;
             if (!_connections.Snapshot().Any(row => row.Id == id && row.CanRevoke)) return;
             McpStatus.Text = "授权已创建 · " + scope.Label;
             RefreshGrants(id);
         }
-        catch (OperationCanceledException) { if (Current(visit)) McpStatus.Text = "创建已取消。"; }
+        catch (OperationCanceledException)
+        {
+            UiActionAudit.Write(action, "create", "completed", result: "Cancelled");
+            if (Current(visit)) McpStatus.Text = "创建已取消。";
+        }
         catch (Exception error)
         {
+            UiActionAudit.Write(action, "create", "completed", result: error.GetType().Name);
             if (Current(visit)) McpStatus.Text = error switch
             {
                 InvalidOperationException { Message: "ScopeChanged" } => "所选安装或运行已变化，请刷新范围。",
@@ -171,8 +186,28 @@ public sealed partial class SettingsPage : Page
         await ApplyAsync(_connections.RevokeAllAsync, "连接已撤销。");
     private async void McpRevoke_Click(object sender, RoutedEventArgs args)
     {
-        if (SelectedGrant is { CanRevoke: true } item)
-            await ApplyAsync(() => _connections.RevokeAsync(item.Id), "已撤销连接 · " + item.Id.ToString("N")[..8]);
+        Guid action = Guid.NewGuid();
+        var item = SelectedGrant;
+        UiActionAudit.Write(action, "revoke", "entry", connectionId: item?.Id);
+        if (item is not { CanRevoke: true } || !Current(_visit))
+        {
+            UiActionAudit.Write(action, "revoke", "completed", result: "NotAdmitted");
+            return;
+        }
+        await ApplyAsync(async () =>
+        {
+            UiActionAudit.Write(action, "revoke", "manager", connectionId: item.Id);
+            try
+            {
+                await _connections.RevokeAsync(item.Id);
+                UiActionAudit.Write(action, "revoke", "completed", connectionId: item.Id, result: "Drained");
+            }
+            catch (Exception error)
+            {
+                UiActionAudit.Write(action, "revoke", "completed", connectionId: item.Id, result: error.GetType().Name);
+                throw;
+            }
+        }, "已撤销连接 · " + item.Id.ToString("N")[..8]);
     }
 
     private void McpCopy_Click(object sender, RoutedEventArgs args)
