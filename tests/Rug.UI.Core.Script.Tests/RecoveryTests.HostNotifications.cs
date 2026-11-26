@@ -31,7 +31,32 @@ internal static partial class RecoveryTests
         await HostSwitchDestinationAsync();
         await HostShutdownBudgetAsync();
         await HostTaskStopDoesNotWaitHttpAsync();
-        Console.WriteLine($"4C-02B host notifications PASS: 9 scenarios, {_hostChecks} assertions - default off, explicit HTTPS enable, incident-bound delivery, revoke, three timing gates, untrusted TLS, shared shutdown budget and deferred resource release");
+        await HostRevokeCompletionIsStableAsync();
+        await HostRevokeTimeoutBlocksNewGenerationAsync();
+        Console.WriteLine($"4C-02B host notifications PASS: 11 scenarios, {_hostChecks} assertions - default off, explicit HTTPS enable, incident-bound delivery, revoke, three timing gates, untrusted TLS, shared shutdown budget, deferred resource release, synchronous revoke completion and revoke-timeout admission gate");
+    }
+
+    /// <summary>Directed regression entry for the two enable/revoke findings, kept separate so a
+    /// negative control can run only these two controlled timings.</summary>
+    public static async Task RunHostRevokeRegressionsAsync()
+    {
+        await HostRevokeCompletionIsStableAsync();
+        await HostRevokeTimeoutBlocksNewGenerationAsync();
+        Console.WriteLine($"4C-02B host revoke regressions PASS: 2 scenarios, {_hostChecks} assertions - synchronous completion leaves no stale revoke task, and a timed-out revoke refuses new generations until the old one drains");
+    }
+
+    /// <summary>Negative-control entry for the stale revoke task finding.</summary>
+    public static async Task RunHostRevokeSyncRegressionAsync()
+    {
+        await HostRevokeCompletionIsStableAsync();
+        Console.WriteLine($"4C-02B synchronous revoke regression PASS: {_hostChecks} assertions - every empty-queue cycle stays re-enablable");
+    }
+
+    /// <summary>Negative-control entry for the multi-generation accumulation finding.</summary>
+    public static async Task RunHostRevokeTimeoutRegressionAsync()
+    {
+        await HostRevokeTimeoutBlocksNewGenerationAsync();
+        Console.WriteLine($"4C-02B revoke-timeout regression PASS: {_hostChecks} assertions - a timed-out old generation blocks new enables until it drains");
     }
 
     private static SocketsHttpHandler TrustedHandler(X509Certificate2 certificate) => new()
@@ -389,6 +414,111 @@ internal static partial class RecoveryTests
         HostCheck(receiver.RequestCount == 1, "a queued request started after host close");
         receiver.Release.TrySetResult();
         await f.Scheduler.DisposeAsync();
+    }
+
+    /// <summary>P2 regression: a synchronously completed revoke must not leave a stale shared
+    /// task behind. Empty-queue enable/revoke cycles must stay re-enablable. Registering the
+    /// shared revoke operation before cleanup starts avoids writing an already-completed task
+    /// back over the field that cleanup just cleared.</summary>
+    private static async Task HostRevokeCompletionIsStableAsync()
+    {
+        const int cycles = 600;
+        await using var entry = new HostNotificationEntry { SinkFactoryForTest = () => new NullSink() };
+        for (int cycle = 1; cycle <= cycles; cycle++)
+        {
+            try
+            {
+                entry.Enable(new Uri("https://example.com/hook"), new WebhookOptions(TimeSpan.FromSeconds(5)));
+            }
+            catch (InvalidOperationException error)
+            {
+                throw new InvalidOperationException(
+                    $"empty-queue cycle {cycle}: state is {entry.State} but a completed revoke still blocks a new enable: {error.Message}",
+                    error);
+            }
+            await Bound(entry.RevokeAsync().AsTask());
+            HostCheck(entry.State == HostNotificationState.Revoked &&
+                entry.HostSnapshot.Generation == cycle,
+                $"empty-queue cycle {cycle}: a completed revoke left a stale task or lost the generation");
+        }
+        HostCheck(entry.HostSnapshot.Generation == cycles &&
+            entry.Publish(Event()) is { Outcome: NotificationPublishOutcome.Closing },
+            "the synchronous revoke loop did not complete every cycle");
+    }
+
+    /// <summary>P2 regression: after a timed-out revoke a non-cooperative sink still owns in-flight
+    /// work. Enable must be refused until that generation actually drains and releases its
+    /// resources, so three rounds cannot accumulate three live sinks. Host close still returns
+    /// under the budget. A repeated RevokeAsync waits for the full drain; only then may one
+    /// independent generation be enabled.</summary>
+    private static async Task HostRevokeTimeoutBlocksNewGenerationAsync()
+    {
+        var created = new List<TrackedSink>();
+        await using var entry = new HostNotificationEntry
+        {
+            SinkFactoryForTest = () =>
+            {
+                var sink = new TrackedSink();
+                created.Add(sink);
+                return sink;
+            }
+        };
+        entry.Enable(new Uri("https://example.com/hook"), new WebhookOptions(TimeSpan.FromSeconds(5)));
+        HostCheck(entry.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued },
+            "the held generation event was not enqueued");
+        await created[0].Entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        var revokeWatch = Stopwatch.StartNew();
+        await Bound(entry.RevokeAsync().AsTask());
+        revokeWatch.Stop();
+        HostCheck(revokeWatch.Elapsed < TimeSpan.FromSeconds(4),
+            "revoke waited for the non-cooperative sink");
+        HostCheck(entry.State == HostNotificationState.Revoked &&
+            entry.HostSnapshot.Queue.ShutdownTimedOut == 1,
+            "a timed-out revoke did not settle to Revoked with the shared budget timeout");
+        HostCheck(Volatile.Read(ref created[0].Disposed) == 0,
+            "the still-working sink was released before its work completed");
+        HostCheck(entry.Publish(Event()) is { Outcome: NotificationPublishOutcome.Closing },
+            "publish during the drain was admitted");
+
+        // Three rounds of enable attempts while generation 1 still holds work.
+        for (int attempt = 1; attempt <= 3; attempt++)
+            Throws<InvalidOperationException>(
+                () => entry.Enable(new Uri($"https://example.com/round{attempt}")),
+                $"enable attempt {attempt} was admitted while the old generation was still working");
+        HostCheck(created.Count == 1 && entry.HostSnapshot.Generation == 1,
+            "a refused enable still created a new sink or generation");
+
+        // Release the held work; a repeated RevokeAsync waits for the full drain.
+        created[0].Release.TrySetResult();
+        await Bound(entry.RevokeAsync().AsTask());
+        HostCheck(Volatile.Read(ref created[0].Disposed) == 1,
+            "the old sink was not released after its work completed");
+
+        // Only now may one independent generation be enabled.
+        entry.Enable(new Uri("https://example.com/next"), new WebhookOptions(TimeSpan.FromSeconds(5)));
+        HostCheck(entry.State == HostNotificationState.Enabled &&
+            entry.HostSnapshot.Generation == 2 && created.Count == 2,
+            "an independent generation could not be enabled after the drain");
+        HostCheck(entry.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued },
+            "the independent generation did not admit its own event");
+        await created[1].Entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        // Host close is still bounded with one generation of held work, not three.
+        var closeWatch = Stopwatch.StartNew();
+        await Bound(entry.CloseAsync().AsTask());
+        closeWatch.Stop();
+        HostCheck(closeWatch.Elapsed < TimeSpan.FromSeconds(4) &&
+            entry.State == HostNotificationState.Closed,
+            "host close waited for the held generation or did not close");
+        HostCheck(created.Count == 2,
+            "three rounds accumulated more than one live generation at host close");
+        HostCheck(Volatile.Read(ref created[0].Disposed) == 1,
+            "the first generation was not released before close");
+        created[1].Release.TrySetResult();
+        await Until(() => Volatile.Read(ref created[1].Disposed) == 1);
+        HostCheck(Volatile.Read(ref created[1].Disposed) == 1,
+            "the last generation was not released after close");
     }
 
     private sealed class NullSink : INotificationSink

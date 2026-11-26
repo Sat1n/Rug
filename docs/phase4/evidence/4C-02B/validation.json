@@ -3,7 +3,7 @@
   "task": "4C-02B",
   "title": "Webhook host wiring, enable and revoke",
   "baseCommit": "2b49bc7",
-  "reviewBaseCommit": "2b49bc7",
+  "reviewBaseCommit": "29f9918",
   "dotnetSdk": "10.0.402",
   "platform": "x64",
   "configurations": [
@@ -12,9 +12,9 @@
   ],
   "implementation": {
     "contract": "Rug.UI.Core/Notifications.md",
-    "contractSha256": "1bd26e3a50a895b6d6874b8b26e3605a4a725613706d797a3ba7ace623940013",
+    "contractSha256": "ecab35111c7b22b2d24ee1bf0f5595f89325c272f4db6bd5e9c6903f86e7e344",
     "taskDoc": "docs/phase4/4C-02B.md",
-    "taskDocSha256": "9d93cdb648c73da4954b87dae2e12caebfeb020af7007cbbcf0ece5ee038914c",
+    "taskDocSha256": "c9f824a74ade11f0bc864baf350d4931c531680f912459d05dad2b955b865952",
     "files": [
       {
         "path": "Rug.UI.Core/Models/HostNotificationModels.cs",
@@ -22,7 +22,7 @@
       },
       {
         "path": "Rug.UI.Core/Services/HostNotificationEntry.cs",
-        "sha256": "2b446fb1c49e7967d18bdf1eabb5e1bcabeed39d518750e5408938a0870649a3"
+        "sha256": "2eb14595255822fa2fbab9bdd98a34d7a16b0c4c44e876734b5b5aa96dc23055"
       },
       {
         "path": "Rug.UI.Core/Services/NotificationDispatcher.cs",
@@ -38,7 +38,7 @@
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.HostNotifications.cs",
-        "sha256": "6d8ff298f198ae9f3035a458365053174002ff4237623901fa72f0ae8138bc68"
+        "sha256": "77ff9eee86b13406e96d92cc2218cae5a5353e969510293e9ac024bb280997ea"
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Webhook.cs",
@@ -46,7 +46,7 @@
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/Program.cs",
-        "sha256": "c44105993af13ff896a38e6a7d364d92eec19b397141601778b7f37e501cb05b"
+        "sha256": "2dddfecbd5ac324e09c22685cdb1b672c7f9755a07a5386dc5865c494079e22e"
       }
     ],
     "documentationUpdates": {
@@ -79,7 +79,10 @@
     "publishAfterRevoke": "Closing, counted in ClosingPublishes; a never-enabled Disabled entry returns Disabled and counts DisabledPublishes",
     "diagnostics": "HostNotificationSnapshot exposes only state, generation, existing queue/webhook snapshots and two publish counters; no URL, headers, request body or response body",
     "deferredRelease": "DisposeWhenDrainedAsync waits for NotificationDispatcher.WorkCompletion (consumer and cancellation task actually finished) before disposing the sink",
-    "appSinkRegistered": false
+    "appSinkRegistered": false,
+    "revokeOperation": "one shared RevokeOperation registered before cleanup; Budget bounds RevokeAsync and host CloseAsync, Drained completes after WorkCompletion and sink disposal",
+    "enableGateAfterTimeout": "Enable is refused while the revoke operation is held, including a timed-out revoke whose old generation has not drained; Generation never accumulates a second live generation",
+    "hostCloseWaitsFor": "only the Budget part of a concurrent revoke, never the unbounded drain; host shutdown still returns within the shared budget"
   },
   "https": {
     "certificate": "test-only CertificateRequest self-signed certificate round-tripped through PKCS#12 and loaded with X509CertificateLoader.LoadPkcs12; Windows SslStream cannot use the ephemeral CreateSelfSigned key",
@@ -354,7 +357,273 @@
     "No user-facing configuration UI, secret storage, on-disk configuration reader or delivery history was added; Enable is a trusted host API call.",
     "No retry, persistence, acknowledgement, backoff, dead-letter queue or cross-process delivery.",
     "No proxy, cookies, redirects, authentication, request signing, custom headers or mutual TLS.",
-    "The 4C-02A notRun note that the application registers no sink is superseded: the application now registers one disabled host entry but creates no sink until a trusted host enables a destination."
+    "The 4C-02A notRun note that the application registers no sink is superseded: the application now registers one disabled host entry but creates no sink until a trusted host enables a destination.",
+    "The WinUI host-exit matrix was not re-run in this review; the original 3/3 logs remain indexed. See reviewFix.notReRun."
   ],
-  "productionCodeChanged": true
+  "productionCodeChanged": true,
+  "reviewFix": {
+    "baseCommit": "29f9918",
+    "findings": [
+      {
+        "id": "P2",
+        "title": "A synchronously completed revoke left a stale shared task",
+        "before": "RevokeAsync assigned revoke = _revokeTask = RevokeCoreAsync(...). When cleanup finished synchronously it cleared _revokeTask under the re-entrant entry lock, then the outer assignment wrote the already-completed task back. A later Enable kept reporting 'revocation is still in progress' even though State was already Revoked (reproduced at empty-queue cycle 2 on this machine; the reviewer saw cycle 105).",
+        "after": "A shared RevokeOperation is registered in the lock before cleanup starts outside it. Cleanup only clears that registered object and completes its signals; nothing writes a completed task back. Enable checks the object, not a raw task.",
+        "regression": "HostRevokeCompletionIsStableAsync: 600 empty-queue enable/revoke cycles; every cycle settles to Revoked, the next Enable succeeds and Generation reaches 600 (601 assertions).",
+        "negativeControl": "artifacts/4c02b-fix/sync-old.log",
+        "negativeControlSha256": "b960cb5cdf8756c0a7b7e701b201da7fc8f0389d7dfdf4f6568bcba88e6b1be8",
+        "negativeControlExitCode": 127,
+        "negativeControlSymptom": "empty-queue cycle 2: state is Revoked but a completed revoke still blocks a new enable: Notification revocation is still in progress."
+      },
+      {
+        "id": "P2",
+        "title": "A timed-out revoke allowed accumulating multiple generations of in-flight work",
+        "before": "RevokeCoreAsync cleared the revoke task as soon as the bounded close finished, while DisposeWhenDrainedAsync was fire-and-forget. After a timeout a new Enable was admitted immediately; three rounds with a non-cooperative sink left three sinks with unfinished work at host close.",
+        "after": "The entry holds the RevokeOperation until NotificationDispatcher.WorkCompletion and sink disposal actually finish. Enable is refused during that drain. A budgeted signal completes at the budget boundary (RevokeAsync and host CloseAsync wait only on it); a drained signal releases the gate. A repeated RevokeAsync returns the drained signal.",
+        "regression": "HostRevokeTimeoutBlocksNewGenerationAsync: a non-cooperative sink forces ShutdownTimedOut=1; three enable attempts are refused, no second sink is created, host close returns in budget, the old sink is released only after its work ends, and exactly one independent generation 2 is admitted after the drain (13 assertions).",
+        "negativeControl": "artifacts/4c02b-fix/timeout-old.log",
+        "negativeControlSha256": "a3d8f1d2bbe8b964f41e658cc7161c52afe2c7ada570a6f57ab0f00f3ec9038b",
+        "negativeControlExitCode": 127,
+        "negativeControlSymptom": "enable attempt 1 was admitted while the old generation was still working"
+      }
+    ],
+    "unmodifiedEntry": "artifacts/4c02b-fix/HostNotificationEntry.old.cs",
+    "unmodifiedEntrySha256": "2b446fb1c49e7967d18bdf1eabb5e1bcabeed39d518750e5408938a0870649a3",
+    "unmodifiedEntryMatchesFirstDeliveryRecord": true,
+    "negativeControlBuild": {
+      "log": "artifacts/4c02b-fix/negative-control-build.log",
+      "sha256": "0111ce6539ffb8d3a376241921060b314a9ae8f7d490c3d352ad98f4a1bab2e6",
+      "warnings": 0,
+      "errors": 0
+    },
+    "negativeControlsFailedAsExpected": true,
+    "hostNotificationScenarios": 11,
+    "hostNotificationAssertions": 689,
+    "directedRegressionScenarios": 2,
+    "directedRegressionAssertions": 614,
+    "finalBuilds": [
+      {
+        "configuration": "Debug",
+        "project": "Rug.UI.Core/Rug.UI.Core.csproj",
+        "command": "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Debug -p:Platform=x64 -warnaserror",
+        "exitCode": 0,
+        "warnings": 0,
+        "errors": 0,
+        "log": "artifacts/4c02b-fix/final/build-core-Debug.log",
+        "sha256": "900879d7b9bf8e89e08711a93136a657baa41771437dad9b9912cf41dc50ab81"
+      },
+      {
+        "configuration": "Debug",
+        "project": "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+        "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 -warnaserror",
+        "exitCode": 0,
+        "warnings": 0,
+        "errors": 0,
+        "log": "artifacts/4c02b-fix/final/build-tests-Debug.log",
+        "sha256": "d7d9c47a18094f4d4e6d87aed742630c3b2c0b845484adb578e2911750f170ea"
+      },
+      {
+        "configuration": "Debug",
+        "project": "Rug.UI/Rug.UI.csproj",
+        "command": "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 -warnaserror",
+        "exitCode": 0,
+        "warnings": 0,
+        "errors": 0,
+        "log": "artifacts/4c02b-fix/final/build-ui-Debug.log",
+        "sha256": "b867ed7c89dba009ad2a77ee41cb905c26603ea1fe7b07c5a3f9f8401f5b4d72"
+      },
+      {
+        "configuration": "Release",
+        "project": "Rug.UI.Core/Rug.UI.Core.csproj",
+        "command": "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Release -p:Platform=x64 -warnaserror",
+        "exitCode": 0,
+        "warnings": 0,
+        "errors": 0,
+        "log": "artifacts/4c02b-fix/final/build-core-Release.log",
+        "sha256": "88075d9f275b93d2f828b63458cf07dc23586a97fd185a34f71dab19b91aed78"
+      },
+      {
+        "configuration": "Release",
+        "project": "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+        "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 -warnaserror",
+        "exitCode": 0,
+        "warnings": 0,
+        "errors": 0,
+        "log": "artifacts/4c02b-fix/final/build-tests-Release.log",
+        "sha256": "77de085e47077435e944a8a9938b28193506464625497d6b875c03f99f780762"
+      },
+      {
+        "configuration": "Release",
+        "project": "Rug.UI/Rug.UI.csproj",
+        "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 -warnaserror",
+        "exitCode": 0,
+        "warnings": 0,
+        "errors": 0,
+        "log": "artifacts/4c02b-fix/final/build-ui-Release.log",
+        "sha256": "1adc8d88612b90aabcceb8decc722375c3d92b7b373ab7806d936c189c3ad547"
+      }
+    ],
+    "finalTests": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --host-revoke-sync-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/host-revoke-sync-Debug.log",
+        "sha256": "35cf3c74e0c4cc7c1ad295ffd8f49a2db7391253fe46b24e4fbb141ecb9650f6",
+        "assertions": 601,
+        "scenarios": 1
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --host-revoke-sync-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/host-revoke-sync-Release.log",
+        "sha256": "35cf3c74e0c4cc7c1ad295ffd8f49a2db7391253fe46b24e4fbb141ecb9650f6",
+        "assertions": 601,
+        "scenarios": 1
+      },
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --host-revoke-timeout-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/host-revoke-timeout-Debug.log",
+        "sha256": "1da254239f17cfaf8e71465b003318628d91ae10730a097df16cd3a3282bbf0c",
+        "assertions": 13,
+        "scenarios": 1
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --host-revoke-timeout-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/host-revoke-timeout-Release.log",
+        "sha256": "1da254239f17cfaf8e71465b003318628d91ae10730a097df16cd3a3282bbf0c",
+        "assertions": 13,
+        "scenarios": 1
+      },
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --host-revoke-regression-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/host-revoke-regression-Debug.log",
+        "sha256": "92918d129af81fe3d97593bda252f7f861bed09bdf44f31470b02d47a86a0744",
+        "assertions": 614,
+        "scenarios": 2
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --host-revoke-regression-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/host-revoke-regression-Release.log",
+        "sha256": "92918d129af81fe3d97593bda252f7f861bed09bdf44f31470b02d47a86a0744",
+        "assertions": 614,
+        "scenarios": 2
+      },
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --host-notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/host-notification-Debug.log",
+        "sha256": "39028defd98e6c59ea523eebd3defb83859507afd0d35749c2440f654870698d",
+        "assertions": 689,
+        "scenarios": 11
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --host-notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/host-notification-Release.log",
+        "sha256": "39028defd98e6c59ea523eebd3defb83859507afd0d35749c2440f654870698d",
+        "assertions": 689,
+        "scenarios": 11
+      },
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --webhook-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/webhook-Debug.log",
+        "sha256": "e792e49e26b81dc74448948bf24872c80020be280cda35127648ef655aba3918",
+        "scenarios": 12
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --webhook-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/webhook-Release.log",
+        "sha256": "e792e49e26b81dc74448948bf24872c80020be280cda35127648ef655aba3918",
+        "scenarios": 12
+      },
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/notification-Debug.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f",
+        "scenarios": 15,
+        "checks": 58
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/notification-Release.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f",
+        "scenarios": 15,
+        "checks": 58
+      },
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/recovery-Debug.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/recovery-Release.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      },
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/lifecycle-Debug.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02b-fix/final/lifecycle-Release.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      }
+    ],
+    "documentationUpdates": [
+      "docs/phase4/4C-02B.md",
+      "Rug.UI.Core/Notifications.md",
+      "Rug.UI.Core/README.md",
+      "tests/README.md"
+    ],
+    "hashPolicy": "implementation.file/contract/taskDoc hashes were refreshed to the review-fix working-tree files; the first-delivery build/test logs in artifacts/4c02b-evidence/ are unchanged and their 28 hash entries remain valid. All review-fix logs live in the gitignored artifacts/4c02b-fix directory.",
+    "notReRun": [
+      "The WinUI --host-exit-ui matrix (3/3 in both configurations) was not re-run in this review; App.xaml.cs and the DI composition are unchanged and the CloseAsync change only affects a path with a concurrent revoke, which the directed regressions cover. The original logs remain indexed in tests.hostExit."
+    ]
+  }
 }

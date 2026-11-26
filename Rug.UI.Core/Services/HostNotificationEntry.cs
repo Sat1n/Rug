@@ -16,12 +16,23 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
     private readonly ILogger<HostNotificationEntry> _logger;
     private NotificationDispatcher? _dispatcher;
     private INotificationSink? _sink;
-    private Task? _revokeTask;
+    private RevokeOperation? _revoke;
     private Task? _closeTask;
     private HostNotificationState _state = HostNotificationState.Disabled;
     private NotificationQueueSnapshot? _lastQueue;
     private WebhookDeliverySnapshot? _lastWebhook;
     private long _generation, _disabledPublishes, _closingPublishes;
+
+    /// <summary>One shared revoke operation. The budgeted task bounds host shutdown; the drained
+    /// task completes only after the old generation actually finishes its work and releases its
+    /// sink. The entry holds this object (and so refuses a new Enable) until the drain ends.</summary>
+    private sealed class RevokeOperation
+    {
+        internal readonly TaskCompletionSource Budget =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Drained =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 
     public HostNotificationEntry(ILogger<HostNotificationEntry>? logger = null)
     {
@@ -87,8 +98,9 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
         lock (_gate)
         {
             if (_state == HostNotificationState.Closed) throw new ObjectDisposedException(nameof(HostNotificationEntry));
-            if (_revokeTask is not null)
-                throw new InvalidOperationException("Notification revocation is still in progress.");
+            if (_revoke is not null)
+                throw new InvalidOperationException(
+                    "Notification revocation is still draining; enable is refused until the previous generation has finished its work and released its resources.");
             if (_state == HostNotificationState.Enabled)
                 throw new InvalidOperationException("Notifications are already enabled; revoke first.");
 
@@ -128,27 +140,38 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
     }
 
     /// <summary>Close old admission synchronously, then cancel/drain it under the dispatcher budget.
-    /// The old sink is disposed only after the dispatcher's actual work completes.</summary>
+    /// The shared revoke operation is registered before cleanup starts, so a synchronously
+    /// completed cleanup cannot write an already-completed task back over the cleared field.
+    /// A new Enable stays refused until the old generation actually drains and releases its
+    /// resources; the budgeted task still lets host shutdown return in budget.</summary>
     public ValueTask RevokeAsync()
     {
-        Task revoke;
+        NotificationDispatcher dispatcher;
+        INotificationSink? sink;
+        ValueTask closing;
+        long generation;
+        RevokeOperation operation;
         lock (_gate)
         {
-            if (_revokeTask is not null) return new(_revokeTask);
+            // A repeated call waits for the full drain rather than starting a second cleanup.
+            if (_revoke is { } pending) return new(pending.Drained.Task);
             if (_state != HostNotificationState.Enabled || _dispatcher is null) return ValueTask.CompletedTask;
-            NotificationDispatcher dispatcher = _dispatcher;
-            INotificationSink? sink = _sink;
+            dispatcher = _dispatcher;
+            sink = _sink;
             _state = HostNotificationState.Revoking;
-            ValueTask closing = dispatcher.CloseAsync(); // admission closes synchronously here
+            closing = dispatcher.CloseAsync(); // admission closes synchronously here
             _dispatcher = null;
             _sink = null;
-            revoke = _revokeTask = RevokeCoreAsync(dispatcher, sink, closing, _generation);
+            generation = _generation;
+            operation = new RevokeOperation();
+            _revoke = operation; // register the shared revoke before cleanup can clear it
         }
-        return new(revoke);
+        _ = RevokeCoreAsync(operation, dispatcher, sink, closing, generation);
+        return new(operation.Budget.Task);
     }
 
-    private async Task RevokeCoreAsync(NotificationDispatcher dispatcher, INotificationSink? sink,
-        ValueTask closing, long generation)
+    private async Task RevokeCoreAsync(RevokeOperation operation, NotificationDispatcher dispatcher,
+        INotificationSink? sink, ValueTask closing, long generation)
     {
         bool timedOut = false;
         try
@@ -165,11 +188,36 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
             _lastQueue = dispatcher.Snapshot;
             _lastWebhook = (sink as WebhookNotificationSink)?.Snapshot ?? _lastWebhook;
             if (_state == HostNotificationState.Revoking) _state = HostNotificationState.Revoked;
-            _revokeTask = null;
         }
-        _ = DisposeWhenDrainedAsync(dispatcher, sink);
+        if (!timedOut)
+        {
+            // The budget covered the real work: finish the drain before publishing the completed
+            // revoke, so a caller that awaits RevokeAsync can immediately enable the next generation.
+            await DrainAsync(operation, dispatcher, sink).ConfigureAwait(false);
+            operation.Budget.TrySetResult();
+        }
+        else
+        {
+            // The budget expired: host shutdown still returns, but the enable gate stays closed
+            // until the old generation actually drains and releases its resources.
+            operation.Budget.TrySetResult();
+            await DrainAsync(operation, dispatcher, sink).ConfigureAwait(false);
+        }
         _logger.LogInformation("Host notifications {State} generation={Generation} timedOut={TimedOut}",
             "revoked", generation, timedOut);
+    }
+
+    private async Task DrainAsync(RevokeOperation operation, NotificationDispatcher dispatcher,
+        INotificationSink? sink)
+    {
+        try { await dispatcher.WorkCompletion.ConfigureAwait(false); }
+        catch (Exception) { }
+        await DisposeSinkAsync(sink).ConfigureAwait(false);
+        lock (_gate)
+        {
+            if (ReferenceEquals(_revoke, operation)) _revoke = null;
+        }
+        operation.Drained.TrySetResult();
     }
 
     public ValueTask CloseAsync()
@@ -179,7 +227,8 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
         {
             if (_closeTask is not null) return new(_closeTask);
             _state = HostNotificationState.Closed;
-            Task? revoke = _revokeTask;
+            // Host close waits only for the budgeted part of a revoke, never for an unbounded drain.
+            Task? revoke = _revoke?.Budget.Task;
             NotificationDispatcher? dispatcher = _dispatcher;
             INotificationSink? sink = _sink;
             long generation = _generation;

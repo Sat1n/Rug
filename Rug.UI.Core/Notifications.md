@@ -157,8 +157,9 @@ is the host-owned `INotificationPublisher` and `IAsyncDisposable`. It starts
 a trusted host with one complete HTTPS destination and an explicit request
 budget. Endpoint and budget validation is enforced even when an internal test
 hook substitutes the sink; production reaches only the public HTTPS-only
-constructor. A second `Enable`, or one during a revoke, is refused; `Generation`
-increments only on a successful enable.
+constructor. A second `Enable`, or one while a revoke is still registered
+(including a timed-out revoke whose old generation has not yet drained), is
+refused; `Generation` increments only on a successful enable.
 
 `HostNotificationState` is `Disabled` (never enabled), `Enabled`, `Revoking`,
 `Revoked` or `Closed`. Only `Enabled` admits delivery. `Revoked` is distinct
@@ -173,9 +174,19 @@ request is cancelled and the queue drained under the existing shutdown budget.
 The old queue and sink are never transferred to a new address; a fresh `Enable`
 creates a new generation with its own dispatcher, sink and zeroed diagnostics.
 An already-sent request may have been received by the peer, so its outcome is
-recorded exactly as observed. `DisposeWhenDrainedAsync` waits for
-`WorkCompletion` before disposing the sink, so a timed-out close still tracks
-the real work and does not release resources underneath it.
+recorded exactly as observed.
+
+The revoke is one shared operation registered before cleanup starts; cleanup
+never writes a completed task back over the field it clears, so a synchronously
+completed revoke leaves no stale gate. Its budgeted signal bounds `RevokeAsync`
+and host `CloseAsync`; its drained signal completes only after
+`WorkCompletion` and sink disposal. `Enable` stays refused until the drain
+ends, so a timed-out old generation cannot be followed by another live
+generation. A repeated `RevokeAsync` waits for that full release. Host close
+waits only for the budgeted signal, never an unbounded drain.
+`DisposeWhenDrainedAsync` still waits for `WorkCompletion` before disposing a
+sink closed directly by the host, so a timed-out close does not release
+resources underneath running work.
 
 `HostNotificationSnapshot` exposes only the state, generation, the existing
 queue and webhook snapshots, and the two publish counters. No endpoint,
