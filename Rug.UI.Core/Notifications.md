@@ -178,12 +178,21 @@ recorded exactly as observed.
 
 The revoke is one shared operation registered before cleanup starts; cleanup
 never writes a completed task back over the field it clears, so a synchronously
-completed revoke leaves no stale gate. Its budgeted signal bounds `RevokeAsync`
-and host `CloseAsync`; its drained signal completes only after
-`WorkCompletion` and sink disposal. `Enable` stays refused until the drain
-ends, so a timed-out old generation cannot be followed by another live
-generation. A repeated `RevokeAsync` waits for that full release. Host close
-waits only for the budgeted signal, never an unbounded drain.
+completed revoke leaves no stale gate. It carries two signals:
+
+- The budgeted signal bounds `RevokeAsync` and host `CloseAsync`. It completes
+  at the earlier of the drained gate and a shutdown-budget task started with
+  the revoke, aligned with the dispatcher's own close budget. The dispatcher
+  close covers only delivery and cancellation; a sink's `DisposeAsync` is
+  resource release and is never awaited on the budgeted path, so a held release
+  cannot hold the revoke or host shutdown past the budget even when
+  `ShutdownTimedOut` stays 0.
+- The drained signal completes only after `WorkCompletion` and sink disposal.
+  `Enable` stays refused until the drain ends, so a timed-out old generation
+  cannot be followed by another live generation and a held sink release keeps
+  the gate closed. A repeated `RevokeAsync` waits for that full release.
+
+Host close waits only for the budgeted signal, never an unbounded drain.
 `DisposeWhenDrainedAsync` still waits for `WorkCompletion` before disposing a
 sink closed directly by the host, so a timed-out close does not release
 resources underneath running work.
