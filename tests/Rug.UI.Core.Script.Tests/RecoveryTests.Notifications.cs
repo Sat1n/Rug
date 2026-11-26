@@ -22,7 +22,9 @@ internal static partial class RecoveryTests
         await SinkFailureAndHangAsync();
         await HostShutdownAsync();
         await ShutdownCancellationBudgetAsync();
-        Console.WriteLine("4C-01 notification PASS: committed AwaitingHuman, dedupe/isolation, real archive IO failure, missing identity, Stop/revoke precedence, bounded queue, sink fault/hang and shutdown budget");
+        await CloseAdmissionStopsQueuedDeliveryAsync();
+        await ConsumerExitDoesNotDisposeCancellationAsync();
+        Console.WriteLine("4C-01 notification PASS: committed AwaitingHuman, dedupe/isolation, real archive IO failure, missing identity, Stop/revoke precedence, bounded queue, sink fault/hang, shutdown budget, close admission and cancellation teardown");
     }
 
     private static NotificationDispatcher Dispatcher(Sink sink, int capacity = 64, TimeSpan? shutdown = null) =>
@@ -331,6 +333,70 @@ internal static partial class RecoveryTests
         Check(dispatcher.Snapshot.Closed, "dispatcher did not close after the blocked callback returned");
     }
 
+    private static async Task CloseAdmissionStopsQueuedDeliveryAsync()
+    {
+        var gate = Signal();
+        var entered = Signal();
+        var sink = new Sink { Hold = true, IgnoreCancellation = true };
+        NotificationDispatcher dispatcher = Dispatcher(sink, shutdown: TimeSpan.FromSeconds(1));
+        // Hold cancellation before the token is signalled, so only close admission can stop the queue.
+        dispatcher.BeforeCancellation = () => { entered.TrySetResult(); gate.Task.GetAwaiter().GetResult(); };
+        Check(dispatcher.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued }, "close-admission first enqueue");
+        await Bound(sink.Entered.Task);
+        Check(dispatcher.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued }, "close-admission second enqueue");
+        Task close = dispatcher.CloseAsync().AsTask();
+        await Bound(entered.Task);
+        sink.Release.TrySetResult();
+        try
+        {
+            Check(await Within(() => dispatcher.Snapshot.ClosingCancelled == 1, TimeSpan.FromSeconds(2)),
+                "queued notification was not cancelled at close admission");
+            Check(sink.Count == 1 && dispatcher.Snapshot.Delivered == 1,
+                "queued notification started delivery after close admission");
+        }
+        finally
+        {
+            gate.TrySetResult();
+            sink.Release.TrySetResult();
+        }
+        await Bound(close);
+        Check(dispatcher.Snapshot.Closed, "dispatcher did not close after the admission gate");
+    }
+
+    private static async Task ConsumerExitDoesNotDisposeCancellationAsync()
+    {
+        var sink = new Sink { BlockCancellation = true };
+        NotificationDispatcher dispatcher = Dispatcher(sink, shutdown: TimeSpan.FromMilliseconds(100));
+        Check(dispatcher.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued }, "cancellation-budget enqueue");
+        await Until(() => sink.Count == 1);
+        Task close = dispatcher.CloseAsync().AsTask();
+        await Bound(sink.CancellationEntered.Task);
+        Task finished = await Task.WhenAny(close, Task.Delay(TimeSpan.FromSeconds(2)));
+        try
+        {
+            Check(ReferenceEquals(finished, close),
+                "close did not return while the consumer had exited and cancellation was blocked");
+        }
+        finally
+        {
+            sink.CancellationRelease.TrySetResult();
+        }
+        await Bound(sink.CancellationCompleted.Task);
+        Check(sink.CancellationError is null,
+            $"token source was disposed while a cancellation callback was running: {sink.CancellationError?.GetType().Name}");
+        Check(dispatcher.Snapshot.ShutdownTimedOut == 1,
+            "consumer exit bypassed the cancellation budget");
+        await Bound(close);
+        Check(dispatcher.Snapshot.Closed, "dispatcher did not close after the consumer exited");
+    }
+
+    private static async Task<bool> Within(Func<bool> condition, TimeSpan timeout)
+    {
+        var watch = Stopwatch.StartNew();
+        while (!condition() && watch.Elapsed < timeout) await Task.Delay(10);
+        return condition();
+    }
+
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -344,6 +410,8 @@ internal static partial class RecoveryTests
         public bool Throw, Hold, IgnoreCancellation, BlockCancellation;
         public readonly TaskCompletionSource Entered = Signal(), Release = Signal();
         public readonly TaskCompletionSource CancellationEntered = Signal(), CancellationRelease = Signal();
+        public readonly TaskCompletionSource CancellationCompleted = Signal();
+        public Exception? CancellationError;
         public int Count { get { lock (_events) return _events.Count; } }
         public NotificationEvent[] Snapshot() { lock (_events) return _events.ToArray(); }
         public async ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
@@ -351,17 +419,25 @@ internal static partial class RecoveryTests
             if (Throw) throw new InvalidOperationException("sink failure");
             lock (_events) _events.Add(notification);
             Entered.TrySetResult();
-            if (!Hold) return;
             if (BlockCancellation)
             {
-                using var registration = cancellationToken.Register(() =>
+                // The callback stays registered after delivery returns so the consumer can exit first.
+                cancellationToken.Register(() =>
                 {
                     CancellationEntered.TrySetResult();
-                    CancellationRelease.Task.GetAwaiter().GetResult();
+                    try
+                    {
+                        CancellationRelease.Task.GetAwaiter().GetResult();
+                        _ = cancellationToken.WaitHandle; // Throws if the source was disposed underneath us.
+                    }
+                    catch (ObjectDisposedException error) { CancellationError = error; }
+                    finally { CancellationCompleted.TrySetResult(); }
                 });
-                await Release.Task;
-                return;
+                // Let the cancellable delivery finish only after the callback is actually running.
+                if (!Hold) { await CancellationEntered.Task; return; }
             }
+            if (!Hold) return;
+            if (BlockCancellation) { await Release.Task; return; }
             if (IgnoreCancellation) await Release.Task;
             else await Release.Task.WaitAsync(cancellationToken);
         }

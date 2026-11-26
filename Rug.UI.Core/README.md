@@ -176,10 +176,12 @@ It composes existing recovery contracts without adding a recovery or input polic
   write does not suppress the fallback.
 * `NotificationDispatcher` is optional and off by default. One bounded queue
   (64), one consumer, 5-minute/1,024-key dedupe, drop-on-full, one attempt per
-  event. Publish never awaits the sink. The scheduler closes the publisher
-  during `DisposeAsync`; close arms its budget before cancelling off-thread, so
-  a blocking cancellation callback or non-cooperative sink is bounded by
-  `ShutdownTimedOut`.
+  event. Publish never awaits the sink. A delivery is admitted only while the
+  synchronous `Closed` boundary is open, not on the asynchronous cancellation
+  signal. The scheduler closes the publisher during `DisposeAsync`; close arms
+  its budget before cancelling off-thread, waits for both the consumer and the
+  cancellation task, and releases the token source only after both end. A
+  blocking callback or non-cooperative sink is bounded by `ShutdownTimedOut`.
 * Full payload, limits, counters and composition: [Notifications](Notifications.md).
 
 ## Anomaly black box and recovery (3.5-06B-01)

@@ -23,8 +23,10 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
     private readonly Task? _consumer;
     private readonly object _gate = new();
     private readonly Dictionary<string, DateTimeOffset> _seen = new(StringComparer.Ordinal);
+    private readonly TaskCompletionSource<Task> _cancellation =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task? _closeTask;
-    private bool _closed;
+    private volatile bool _closed;
     private long _enqueued, _delivered, _duplicate, _queueFull, _failed, _skipped, _disabled, _invalid;
     private long _closingCancelled, _closingRejected, _shutdownTimedOut;
     private string? _lastSkipReason, _lastFailureType;
@@ -56,8 +58,11 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
 
     public bool Enabled => _sink is not null;
 
+    /// <summary>Test-only gate before cancellation callbacks; production leaves it null.</summary>
+    internal Action? BeforeCancellation { get; set; }
+
     public NotificationQueueSnapshot Snapshot => new(
-        Enabled, Volatile.Read(ref _closed), _options.Capacity, _options.DedupeWindow,
+        Enabled, _closed, _options.Capacity, _options.DedupeWindow,
         Interlocked.Read(ref _enqueued), Interlocked.Read(ref _delivered), Interlocked.Read(ref _duplicate),
         Interlocked.Read(ref _queueFull), Interlocked.Read(ref _failed), Interlocked.Read(ref _skipped),
         Interlocked.Read(ref _disabled), Interlocked.Read(ref _invalid), Interlocked.Read(ref _closingCancelled),
@@ -132,14 +137,19 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
             close = _closeTask = CloseCoreAsync();
         }
         // Never run sink/consumer cancellation callbacks on the closing thread or under the gate.
-        // A blocked callback is bounded by the budget already started above.
-        _ = Task.Run(CancelForShutdown);
+        // Publish the task so the same budget can cover callback completion and token-source release.
+        Task cancellation = Task.Run(CancelForShutdown);
+        _cancellation.TrySetResult(cancellation);
         return new(close);
     }
 
     private void CancelForShutdown()
     {
-        try { _closing?.Cancel(); }
+        try
+        {
+            BeforeCancellation?.Invoke();
+            _closing?.Cancel();
+        }
         catch (ObjectDisposedException) { }
         catch (AggregateException error)
         {
@@ -153,15 +163,24 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
     private async Task CloseCoreAsync()
     {
         if (_consumer is null) return;
-        Task completed = await Task.WhenAny(_consumer, Task.Delay(_options.ShutdownTimeout)).ConfigureAwait(false);
-        if (!ReferenceEquals(completed, _consumer))
+        Task budget = Task.Delay(_options.ShutdownTimeout);
+        Task cancellation = await _cancellation.Task.ConfigureAwait(false);
+        Task work = Task.WhenAll(_consumer, cancellation);
+        Task completed = await Task.WhenAny(work, budget).ConfigureAwait(false);
+        if (!ReferenceEquals(completed, work))
         {
             Interlocked.Increment(ref _shutdownTimedOut);
             DrainQueued();
-            _logger.LogWarning("Notification shutdown timed out; the sink did not observe cancellation.");
+            _logger.LogWarning("Notification shutdown timed out; the consumer or cancellation callback did not finish.");
+            // Both tasks may still use the token; release it only after they actually end.
+            _ = work.ContinueWith(task =>
+            {
+                _ = task.Exception;
+                try { _closing?.Dispose(); } catch (ObjectDisposedException) { }
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, System.Threading.Tasks.TaskScheduler.Default);
             return;
         }
-        try { await _consumer.ConfigureAwait(false); }
+        try { await work.ConfigureAwait(false); }
         catch (Exception error)
         {
             Interlocked.Increment(ref _failed);
@@ -177,7 +196,10 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
         {
             await foreach (NotificationEvent notification in _queue!.Reader.ReadAllAsync(_closing!.Token).ConfigureAwait(false))
             {
-                if (_closing.IsCancellationRequested)
+                // Close admission is the synchronous boundary; the token is only a wake-up.
+                // A delivery may not start after CloseAsync has closed admission, even if the
+                // asynchronous cancellation callback has not run yet.
+                if (_closed)
                 {
                     Interlocked.Increment(ref _closingCancelled);
                     continue;

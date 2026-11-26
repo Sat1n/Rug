@@ -36,7 +36,9 @@ the round-05 raw client log through the same predicates.
 controlled Fake sink: committed AwaitingHuman, dedupe/isolation, archive
 failure (including a real `AnomalyLogger` write failure), missing identity,
 Stop/revoke precedence, bounded queue, sink fault/hang and host shutdown with a
-blocking cancellation callback. Repeat with Debug and Release x64.
+blocking cancellation callback, close-admission queue cutoff and cancellation
+teardown without premature token-source disposal. Repeat with Debug and Release
+x64.
 
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its

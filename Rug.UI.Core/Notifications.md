@@ -70,12 +70,18 @@ owns one bounded in-process channel and one background consumer:
   `Failed` with its type name only; it is not retried.
 - Close first closes admission and establishes one shared close task. The
   shutdown budget is armed **before** cancellation is initiated; cancellation
-  then runs off the closing thread and outside the dispatcher lock. The budget
-  therefore covers sink cancellation callbacks, consumer drain and cancellation
-  propagation. A blocking callback or a sink that ignores cancellation leaves
-  `ShutdownTimedOut` and a bounded background task; the host shutdown continues.
-  Queued items are drained as `ClosingCancelled`, and new publishes are
-  `ClosingRejected`.
+  then runs off the closing thread and outside the dispatcher lock. The same
+  budget covers the consumer **and** the cancellation task. The token source is
+  released only after both actually end; on timeout `ShutdownTimedOut` is
+  recorded and disposal is deferred until they finish. A blocking callback or a
+  sink that ignores cancellation therefore cannot return close early or dispose
+  the token under a running callback. Queued items are drained as
+  `ClosingCancelled`, and new publishes are `ClosingRejected`.
+- A delivery may start only while close admission is open. The consumer checks
+  the synchronous `Closed` boundary before each delivery, not the asynchronous
+  cancellation signal. A queued item that is read after close is counted as
+  `ClosingCancelled` and is never delivered, even if the cancellation callback
+  has not run yet.
 - `NotificationQueueSnapshot` exposes `Enqueued`, `Delivered`, `Duplicate`,
   `QueueFull`, `Failed`, `Skipped`, `Disabled`, `Invalid`, `ClosingCancelled`,
   `ClosingRejected`, `ShutdownTimedOut` and the last skip/failure reason.

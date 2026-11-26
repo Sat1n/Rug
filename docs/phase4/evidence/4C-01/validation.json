@@ -26,7 +26,7 @@
       },
       {
         "path": "Rug.UI.Core/Services/NotificationDispatcher.cs",
-        "sha256": "601e1e53c97a25566826ed423b28a86bd4ac193deeae2bfe221411ab5e8865ff"
+        "sha256": "8a35b1a61785e894249efc5a6a0a3758c5aaa07db468a943c2df6e77c43c0a68"
       },
       {
         "path": "Rug.UI.Core/Services/RecoveryCoordinator.cs",
@@ -42,7 +42,7 @@
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Notifications.cs",
-        "sha256": "c63b3a3b5f087bffd7953dd567fad86759423c347147ecbb7e94b13b8d698248"
+        "sha256": "a79f929261ed34a626f6ba45f32995a2e43dbbb7adc08ca3c3feea0dcd1729ec"
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.cs",
@@ -53,7 +53,7 @@
         "sha256": "0a09012116f1c31026e5c69eab499d406c39cd797dce01fac6972a58df1b6eea"
       }
     ],
-    "contractSha256": "11543e024f182ef9b5972235c4812b99c51d1f029d7421b3ebb7b193d4cc3e6a"
+    "contractSha256": "db310a554a3e7e7e8376b896bd544acb1f7d1a583d3cb83ff4d5c1e06773663e"
   },
   "queue": {
     "enabledByDefault": false,
@@ -69,7 +69,9 @@
     "queuedCancel": "ClosingCancelled",
     "nonCooperativeSink": "ShutdownTimedOut; host shutdown continues",
     "shutdownBudget": "armed before cancellation is initiated; cancellation runs off the closing thread and outside the dispatcher gate",
-    "faultedSuppression": "only a committed archive (RecoveryIncidentArchived); an allocated ID before a failed write is not an archive"
+    "faultedSuppression": "only a committed archive (RecoveryIncidentArchived); an allocated ID before a failed write is not an archive",
+    "deliveryAdmission": "synchronous Closed boundary; the cancellation token is only a wake-up",
+    "teardownBudget": "one budget covers the consumer and cancellation task; token source disposed only after both end"
   },
   "builds": [
     {
@@ -79,7 +81,7 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-fix/final/build-core-Debug.log",
+      "log": "artifacts/4c01-fix2/final/build-core-Debug.log",
       "sha256": "fb484932d8c1a080ee1f710b3b52ae9d0b9d89001eab812160aa6051f788d00a"
     },
     {
@@ -89,8 +91,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-fix/final/build-core-Release.log",
-      "sha256": "3b9b3cf1b56466a4e86d12639a502549556007c4f210573e8891593eb8a90dec"
+      "log": "artifacts/4c01-fix2/final/build-core-Release.log",
+      "sha256": "a4708c78e0ca34579d18129f108cc027410c2410556e96542a13c8e2b745347a"
     },
     {
       "configuration": "Debug",
@@ -99,8 +101,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-fix/final/build-tests-Debug.log",
-      "sha256": "dd4fb3937baee4348cf3f5ba2ac4e489892bf68d46030a7aab550c57a4651b80"
+      "log": "artifacts/4c01-fix2/final/build-tests-Debug.log",
+      "sha256": "9c45ace63a55df1529a8402ed211ba92a9b2bdb618dc25f2980fdbd335cd23f0"
     },
     {
       "configuration": "Release",
@@ -109,8 +111,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-fix/final/build-tests-Release.log",
-      "sha256": "2b798fa61a4666d58abeac3a3103d3e7e986a08c6ff2a8c29f76d4ebf005e6d3"
+      "log": "artifacts/4c01-fix2/final/build-tests-Release.log",
+      "sha256": "fcf2b985f2c7c0745369cad7aa90416f2d3e272cf60fe316297a1ea658508686"
     },
     {
       "configuration": "Debug",
@@ -119,8 +121,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-fix/final/build-ui-Debug.log",
-      "sha256": "ee54767f86e764d1dc99cffdb894513d705674b37bedf41c153fcf48e4ec58c9"
+      "log": "artifacts/4c01-fix2/final/build-ui-Debug.log",
+      "sha256": "5d643573097633fda46568ed26ad3f86fa91c9e6269559269c695e8dc431b410"
     },
     {
       "configuration": "Release",
@@ -129,8 +131,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-fix/final/build-ui-Release.log",
-      "sha256": "e34a62d38e1c32e065f333fbd90d2206f9fec17fbf58ff263b64a23ff382b048"
+      "log": "artifacts/4c01-fix2/final/build-ui-Release.log",
+      "sha256": "24a8d5c50e5abe68996768d8f7a1e18519d0d6b23c7e80d2073c78d823dca3c7"
     }
   ],
   "tests": {
@@ -140,20 +142,20 @@
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --notification-tests",
         "exitCode": 0,
         "result": "PASS",
-        "log": "artifacts/4c01-fix/final/notification-Debug.log",
-        "sha256": "cc8e8b4473f8fc9addbb10f8a4f8ac19cc0cf36cdf43f3d6beb9cbc32d984730",
-        "checks": 48,
-        "scenarios": 13
+        "log": "artifacts/4c01-fix2/final/notification-Debug.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f",
+        "checks": 58,
+        "scenarios": 15
       },
       {
         "configuration": "Release",
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --notification-tests",
         "exitCode": 0,
         "result": "PASS",
-        "log": "artifacts/4c01-fix/final/notification-Release.log",
-        "sha256": "cc8e8b4473f8fc9addbb10f8a4f8ac19cc0cf36cdf43f3d6beb9cbc32d984730",
-        "checks": 48,
-        "scenarios": 13
+        "log": "artifacts/4c01-fix2/final/notification-Release.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f",
+        "checks": 58,
+        "scenarios": 15
       }
     ],
     "recovery": [
@@ -162,7 +164,7 @@
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
         "exitCode": 0,
         "result": "PASS",
-        "log": "artifacts/4c01-fix/final/recovery-Debug.log",
+        "log": "artifacts/4c01-fix2/final/recovery-Debug.log",
         "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
       },
       {
@@ -170,7 +172,7 @@
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
         "exitCode": 0,
         "result": "PASS",
-        "log": "artifacts/4c01-fix/final/recovery-Release.log",
+        "log": "artifacts/4c01-fix2/final/recovery-Release.log",
         "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
       }
     ],
@@ -181,7 +183,7 @@
         "exitCode": 0,
         "result": "PASS",
         "hostClose": "Host close admission passed: blocked cancellation callback, two real Lua runs, normal shared cleanup",
-        "log": "artifacts/4c01-fix/final/lifecycle-Debug.log",
+        "log": "artifacts/4c01-fix2/final/lifecycle-Debug.log",
         "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
       },
       {
@@ -190,7 +192,7 @@
         "exitCode": 0,
         "result": "PASS",
         "hostClose": "Host close admission passed: blocked cancellation callback, two real Lua runs, normal shared cleanup",
-        "log": "artifacts/4c01-fix/final/lifecycle-Release.log",
+        "log": "artifacts/4c01-fix2/final/lifecycle-Release.log",
         "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
       }
     ],
@@ -206,8 +208,9 @@
           "1/1"
         ],
         "result": "PASS",
-        "log": "artifacts/4c01-fix/final/host-exit-Debug.log",
-        "sha256": "119c44578001d3ca8c217ade8c0f5e431b791279a599a70953514ee455bf37f7"
+        "log": "artifacts/4c01-fix2/final/host-exit-Debug-retry1.log",
+        "sha256": "93f256ce60a23a06c209a736f277e7be7691cb25598b1e82ff8a63c6b3a36a6b",
+        "retryOf": "artifacts/4c01-fix2/final/host-exit-Debug.log"
       },
       {
         "configuration": "Release",
@@ -220,8 +223,8 @@
           "1/1"
         ],
         "result": "PASS",
-        "log": "artifacts/4c01-fix/final/host-exit-Release.log",
-        "sha256": "b5f856fdf4901379a8f589c8174e6ab6792820ed45a69ac3ef6e2b6f1924c5fa"
+        "log": "artifacts/4c01-fix2/final/host-exit-Release.log",
+        "sha256": "822ec50587820124715dd74f74a7d22c66aa1ff30f12822b7b43890e40c6413c"
       }
     ]
   },
@@ -243,16 +246,19 @@
     "host close with a stuck sink records ShutdownTimedOut without hanging",
     "suppressed AwaitingHuman duplicate after a blocked archive",
     "blocking cancellation callback cannot extend the 100 ms close budget",
-    "dedupe window expiry allows the same incident after the documented window"
+    "dedupe window expiry allows the same incident after the documented window",
+    "close admission stops a queued notification before the asynchronous cancellation signal",
+    "consumer exit cannot dispose the token source while a cancellation callback is blocked"
   ],
-  "artifactStorage": "Raw logs and exit files remain in the gitignored artifacts/4c01-fix/final directory. The committed index contains no user path, incident record or sink payload.",
+  "artifactStorage": "Raw logs and exit files remain in the gitignored artifacts/4c01-fix2/final directory (with preserved failures under artifacts/4c01-fix/final and artifacts/4c01-fix2/final). The committed index contains no user path, incident record or sink payload.",
   "notRun": [
     "No application sink is registered; production notification delivery remains off by default.",
     "No real external sink product (email, chat, webhook, network) was exercised.",
     "No persistence, retry, delivery acknowledgment or cross-process queue.",
     "No user-facing notification UI or model-generated summary.",
     "One attempt per event is intentional; no retry path exists.",
-    "No real external notification product was exercised; only the controlled Fake sink is used."
+    "No real external notification product was exercised; only the controlled Fake sink is used.",
+    "Early host-exit Awaiting runs with a trace summary .tmp are preserved as timing failures; no trace code changed in this unit."
   ],
   "productionCodeChanged": true,
   "reviewBaseCommit": "ae33e35",
@@ -281,5 +287,61 @@
     "notificationChecks": 48,
     "notificationScenarios": 13,
     "negativeControlsFailedAsExpected": true
-  }
+  },
+  "reviewFix2BaseCommit": "149205f",
+  "reviewFix2": {
+    "baseCommit": "149205f",
+    "findings": [
+      {
+        "id": "P2",
+        "title": "Queued delivery could start after close admission",
+        "before": "The consumer checked _closing.IsCancellationRequested, which is signalled by the background cancellation task. A held first delivery plus a queued second could deliver both after CloseAsync returned, with ClosingCancelled=0.",
+        "after": "The consumer checks the synchronous Closed field before each delivery. A post-close item is counted as ClosingCancelled and is never delivered; the token is only a wake-up.",
+        "regression": "CloseAdmissionStopsQueuedDeliveryAsync: cancellation is gated before the token signal while the first delivery is held; the second must remain undelivered and ClosingCancelled must be 1.",
+        "negativeControl": "artifacts/4c01-fix2/p2a-old-admission.log",
+        "negativeControlSha256": "0f90e16f04c69c796948090efe31fcf175e7f3fbdff4232e5a6e56aa1c3f588a"
+      },
+      {
+        "id": "P2",
+        "title": "Close returned early and disposed the token source under a running callback",
+        "before": "CloseCoreAsync waited only for the consumer. If the consumer exited while a cancellation callback was blocked, close returned with ShutdownTimedOut=0 and disposed the CancellationTokenSource; the callback then observed ObjectDisposedException.",
+        "after": "CloseCoreAsync waits for Task.WhenAll(consumer, cancellation) under the same budget. A still-running task records ShutdownTimedOut; the token source is disposed only after both actually end, or by the deferred continuation after a timeout.",
+        "regression": "ConsumerExitDoesNotDisposeCancellationAsync: the consumer exits while the callback is blocked; close must record ShutdownTimedOut=1 and release the callback without ObjectDisposedException.",
+        "negativeControl": "artifacts/4c01-fix2/p2b-old-teardown.log",
+        "negativeControlSha256": "929d18825797f0599656b319130e811ae335dcff93d1ce6d20f907dc15972436"
+      }
+    ],
+    "notificationChecks": 58,
+    "notificationScenarios": 15,
+    "negativeControlsFailedAsExpected": true
+  },
+  "preservedFailures": [
+    {
+      "run": "artifacts/4c01-fix/final/host-exit-Release-retry1.log",
+      "sha256": "ad6d4c1360bfcda7d79ec2149e51be296ba685ccd713754df4c47be24c1fe39a",
+      "phase": "Awaiting",
+      "symptom": "The trace summary was left as .tmp during host shutdown and the page read as Incomplete; Preview and Active passed.",
+      "classification": "Trace finalization timing; the WinUI application registers no notification sink.",
+      "disposition": "Preserved. A clean rebuild of the same fix passed the Release matrix 3/3.",
+      "exitCode": 127
+    },
+    {
+      "run": "artifacts/4c01-fix/final/host-exit-Release-retry2.log",
+      "sha256": "04c12ee0c0286c48640b4c57734f17b941d904dca524a322faaf5587cebad6f1",
+      "phase": "Awaiting",
+      "symptom": "Same trace summary .tmp/Incomplete observation; Preview and Active passed.",
+      "classification": "Trace finalization timing; no notification sink in the application.",
+      "disposition": "Preserved. The subsequent clean Release runs passed 3/3.",
+      "exitCode": 127
+    },
+    {
+      "run": "artifacts/4c01-fix2/final/host-exit-Debug.log",
+      "sha256": "d3ffe0b1c847c21e5555ee7154a844d6bcd01d5fbe9ceda80670cc513a7adde0",
+      "phase": "Awaiting",
+      "symptom": "Trace summary .tmp/Incomplete on the first Debug run of the second fix; Preview and Active passed.",
+      "classification": "Trace finalization timing; no notification sink in the application.",
+      "disposition": "Preserved. The immediate Debug retry passed 3/3; the retry is the final host-exit evidence.",
+      "exitCode": 127
+    }
+  ]
 }
