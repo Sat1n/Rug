@@ -143,7 +143,8 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
     /// The shared revoke operation is registered before cleanup starts, so a synchronously
     /// completed cleanup cannot write an already-completed task back over the cleared field.
     /// A new Enable stays refused until the old generation actually drains and releases its
-    /// resources; the budgeted task still lets host shutdown return in budget.</summary>
+    /// resources; the budgeted task still lets host shutdown return in budget. RevokeAsync and
+    /// CloseAsync never block their caller on sink disposal, however that sink disposes.</summary>
     public ValueTask RevokeAsync()
     {
         NotificationDispatcher dispatcher;
@@ -198,15 +199,18 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
 
         // Resource release (WorkCompletion + sink DisposeAsync) is unbounded and owns the enable
         // gate. It is deliberately NOT awaited on the budgeted path, matching the host's direct
-        // CloseAsync which also releases the sink fire-and-forget. Starting it here lets a fast,
-        // in-budget drain clear the gate before Budget is published, so an awaited RevokeAsync can
-        // immediately enable the next generation in the normal case.
-        _ = DrainAsync(operation, dispatcher, sink);
+        // CloseAsync. It is also scheduled onto the thread pool: an async method runs on its
+        // caller's thread until its first incomplete await, and once the dispatcher work has
+        // finished nothing here awaits, so a sink whose DisposeAsync blocks before returning its
+        // ValueTask would otherwise block this thread ahead of the budget decision - or, when
+        // the dispatcher close is already complete, the caller of RevokeAsync itself.
+        _ = Task.Run(() => DrainAsync(operation, dispatcher, sink));
 
         // Budget completes at the earlier of the drained gate and the shared shutdown budget. A
-        // hung DisposeAsync can therefore never hold RevokeAsync or host CloseAsync past the
-        // budget: at the boundary Budget is published while the gate stays closed until the old
-        // generation really finishes its work and releases its resources.
+        // slow or blocking DisposeAsync can therefore never hold RevokeAsync or host CloseAsync
+        // past the budget: at the boundary Budget is published while the gate stays closed until
+        // the old generation really finishes its work and releases its resources. In the normal
+        // case the drain finishes long inside the budget, so the gate is already clear here.
         await Task.WhenAny(operation.Drained.Task, budget).ConfigureAwait(false);
         operation.Budget.TrySetResult();
         _logger.LogInformation("Host notifications {State} generation={Generation} timedOut={TimedOut}",
@@ -265,7 +269,10 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
                 _lastQueue = dispatcher.Snapshot;
                 _lastWebhook = (sink as WebhookNotificationSink)?.Snapshot ?? _lastWebhook;
             }
-            _ = DisposeWhenDrainedAsync(dispatcher, sink);
+            // Scheduled off the close path: a sink whose DisposeAsync blocks before returning must
+            // not block the thread running the host close, which may still be the caller of
+            // CloseAsync when the dispatcher close was already complete.
+            _ = Task.Run(() => DisposeWhenDrainedAsync(dispatcher, sink));
         }
         _logger.LogInformation("Host notifications {State} generation={Generation}", "closed", generation);
     }

@@ -51,10 +51,13 @@ host cancellation (extended with TLS valid/untrusted cases in 4C-02B).
 HTTPS receiver: default off, explicit HTTPS enable, incident-bound delivery,
 revoke/switch timing gates, untrusted TLS, shared shutdown budget, deferred
 resource release, 600 synchronous enable/revoke cycles, a revoke-timeout
-admission gate and a held sink `DisposeAsync` bounded by the shutdown budget.
-The review-fix scenarios also have directed entries `--host-revoke-sync-tests`,
-`--host-revoke-timeout-tests`, `--host-revoke-regression-tests` and
-`--host-dispose-budget-tests`. Repeat with Debug and Release x64.
+admission gate, a held sink `DisposeAsync` bounded by the shutdown budget and
+a `DisposeAsync` that blocks synchronously before returning, scheduled off the
+revoke and direct-close paths. The review-fix scenarios also have directed
+entries `--host-revoke-sync-tests`, `--host-revoke-timeout-tests`,
+`--host-revoke-regression-tests`, `--host-dispose-budget-tests`,
+`--host-sync-dispose-tests` and `--host-sync-dispose-close-tests`. Repeat with
+Debug and Release x64.
 
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its

@@ -147,6 +147,8 @@ if (args.Contains("--host-revoke-regression-tests")) { await RecoveryTests.RunHo
 if (args.Contains("--host-revoke-sync-tests")) { await RecoveryTests.RunHostRevokeSyncRegressionAsync(); return; }
 if (args.Contains("--host-revoke-timeout-tests")) { await RecoveryTests.RunHostRevokeTimeoutRegressionAsync(); return; }
 if (args.Contains("--host-dispose-budget-tests")) { await RecoveryTests.RunHostDisposeBudgetRegressionAsync(); return; }
+if (args.Contains("--host-sync-dispose-tests")) { await RecoveryTests.RunHostSyncDisposeRegressionAsync(); return; }
+if (args.Contains("--host-sync-dispose-close-tests")) { await RecoveryTests.RunHostSyncDisposeCloseRegressionAsync(); return; }
 if (args.Contains("--recovery-tests")) { await RecoveryTests.RunAsync(); return; }
 if (args.Contains("--lifecycle-tests")) { await LifecycleTests.RunAsync(); return; }
 if (args.Contains("--observer-tests")) { await ExternalHookObserverTests.RunAsync(); return; }

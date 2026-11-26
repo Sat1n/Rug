@@ -34,7 +34,9 @@ internal static partial class RecoveryTests
         await HostRevokeCompletionIsStableAsync();
         await HostRevokeTimeoutBlocksNewGenerationAsync();
         await HostSinkDisposeDoesNotHoldShutdownBudgetAsync();
-        Console.WriteLine($"4C-02B host notifications PASS: 12 scenarios, {_hostChecks} assertions - default off, explicit HTTPS enable, incident-bound delivery, revoke, three timing gates, untrusted TLS, shared shutdown budget, deferred resource release, synchronous revoke completion, revoke-timeout admission gate and a held sink release bounded by the shutdown budget");
+        await HostSyncDisposeRevokeAndConcurrentCloseAsync();
+        await HostSyncDisposeDirectCloseAsync();
+        Console.WriteLine($"4C-02B host notifications PASS: 13 scenarios, {_hostChecks} assertions - default off, explicit HTTPS enable, incident-bound delivery, revoke, three timing gates, untrusted TLS, shared shutdown budget, deferred resource release, synchronous revoke completion, revoke-timeout admission gate, a held sink release bounded by the shutdown budget and a synchronously blocking sink release scheduled off the close path");
     }
 
     /// <summary>Directed regression entry for the two enable/revoke findings, kept separate so a
@@ -66,6 +68,22 @@ internal static partial class RecoveryTests
     {
         await HostSinkDisposeDoesNotHoldShutdownBudgetAsync();
         Console.WriteLine($"4C-02B sink-dispose budget regression PASS: {_hostChecks} assertions - delivery and cancellation finish normally, a held DisposeAsync never extends the budgeted revoke or host close, and the enable gate stays closed until the old sink is released");
+    }
+
+    /// <summary>Directed regression for the fourth finding: DisposeAsync that blocks synchronously
+    /// before returning its ValueTask must not run on the revoke/close path.</summary>
+    public static async Task RunHostSyncDisposeRegressionAsync()
+    {
+        await HostSyncDisposeRevokeAndConcurrentCloseAsync();
+        await HostSyncDisposeDirectCloseAsync();
+        Console.WriteLine($"4C-02B sync-dispose budget regression PASS: {_hostChecks} assertions - a synchronously blocking DisposeAsync never holds a revoke with a concurrent host close, nor a direct host close, past the 2 s budget");
+    }
+
+    /// <summary>Negative-control entry for the direct host close path only.</summary>
+    public static async Task RunHostSyncDisposeCloseRegressionAsync()
+    {
+        await HostSyncDisposeDirectCloseAsync();
+        Console.WriteLine($"4C-02B sync-dispose direct close regression PASS: {_hostChecks} assertions - a synchronously blocking DisposeAsync never holds a direct host close past the 2 s budget");
     }
 
     private static SocketsHttpHandler TrustedHandler(X509Certificate2 certificate) => new()
@@ -535,6 +553,122 @@ internal static partial class RecoveryTests
     /// host still completed Budget only after that unbounded release. A held resource release may
     /// keep the enable gate closed, but it must never hold the concurrent revoke and host close
     /// past the shared 2 s shutdown budget. Releasing the gate then drains and opens the gate.</summary>
+    /// <summary>Enables one generation on the entry and lets one delivery finish normally.</summary>
+    private static async Task StartSyncDisposeGenerationAsync(
+        HostNotificationEntry entry, SyncBlockingDisposeSink sink, string context)
+    {
+        entry.Enable(new Uri("https://example.com/hook"), new WebhookOptions(TimeSpan.FromSeconds(5)));
+        HostCheck(entry.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued },
+            $"{context}: the event was not enqueued");
+        await sink.Entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await Until(() => entry.HostSnapshot.Queue.Delivered == 1);
+        HostCheck(entry.HostSnapshot.Queue.Delivered == 1 && entry.HostSnapshot.Queue.Failed == 0,
+            $"{context}: delivery did not finish normally before the close");
+    }
+
+    /// <summary>P2 regression, revoke path: DisposeAsync blocks synchronously while a revoke is
+    /// in progress and the host closes concurrently. An async method runs on its caller's thread
+    /// until its first incomplete await, so the drain call must be scheduled off the revoke path:
+    /// when the dispatcher close is already complete, that prefix otherwise blocks the thread
+    /// that called RevokeAsync or the one that decides Budget.</summary>
+    private static async Task HostSyncDisposeRevokeAndConcurrentCloseAsync()
+    {
+        const string context = "sync-dispose revoke";
+        var sink = new SyncBlockingDisposeSink();
+        var hostLog = new CaptureLogger<HostNotificationEntry>();
+        await using var entry = new HostNotificationEntry(hostLog) { SinkFactoryForTest = () => sink };
+        await StartSyncDisposeGenerationAsync(entry, sink, context);
+        try
+        {
+            // The reviewer's probe shape: revoke off the test thread, let it reach the blocking
+            // release, then close the host concurrently.
+            var revokeCallReturned = Signal();
+            Task revoke = Task.Run(async () =>
+            {
+                ValueTask pending = entry.RevokeAsync();
+                revokeCallReturned.TrySetResult();
+                await pending;
+            });
+            await sink.DisposeEntered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            HostCheck(entry.State is HostNotificationState.Revoking or HostNotificationState.Revoked,
+                $"{context}: revoke did not close admission before the release was reached");
+
+            Task close = entry.CloseAsync().AsTask();
+            Task both = Task.WhenAll(revoke, close);
+            Task first = await Task.WhenAny(both, Task.Delay(TimeSpan.FromMilliseconds(2600)));
+            bool bounded = ReferenceEquals(first, both);
+            HostCheck(bounded,
+                $"{context}: a synchronously blocking DisposeAsync held the revoke and concurrent host close past the 2 s budget (RevokeAsync call returned to its caller: {revokeCallReturned.Task.IsCompleted})");
+            await Bound(both);
+            HostCheck(revokeCallReturned.Task.IsCompleted,
+                $"{context}: RevokeAsync did not return to its caller");
+            HostCheck(Volatile.Read(ref sink.Disposed) == 0,
+                $"{context}: the blocking sink was released inside the budget while its dispose had not returned");
+            HostCheck(entry.State == HostNotificationState.Closed &&
+                entry.HostSnapshot.Queue.ShutdownTimedOut == 0,
+                $"{context}: host close did not settle to Closed, or the dispatcher timed out although delivery finished normally");
+            HostCheck(!string.Join("\n", hostLog.Messages).Contains("example.com", StringComparison.Ordinal),
+                $"{context}: the close log leaked the destination");
+            // The gate stays closed until the release actually returns.
+            sink.Release.TrySetResult();
+            await Until(() => Volatile.Read(ref sink.Disposed) == 1);
+            HostCheck(Volatile.Read(ref sink.Disposed) == 1,
+                $"{context}: the sink was not released after its blocking dispose returned");
+        }
+        finally
+        {
+            // Always open the gate so an unfixed blocking path unwinds and reports its assertion.
+            sink.Release.TrySetResult();
+        }
+    }
+
+    /// <summary>P2 regression, direct close path: the host's own CloseAsync releases its sink
+    /// fire-and-forget too, so the same synchronous prefix must be scheduled off that path.</summary>
+    private static async Task HostSyncDisposeDirectCloseAsync()
+    {
+        const string context = "sync-dispose close";
+        var sink = new SyncBlockingDisposeSink();
+        await using var entry = new HostNotificationEntry { SinkFactoryForTest = () => sink };
+        await StartSyncDisposeGenerationAsync(entry, sink, context);
+        try
+        {
+            // Close off the test thread: on an unfixed implementation the release prefix can run
+            // synchronously inside CloseAsync() itself and block whoever called it.
+            var closeCallReturned = Signal();
+            Task close = Task.Run(async () =>
+            {
+                ValueTask pending = entry.CloseAsync();
+                closeCallReturned.TrySetResult();
+                await pending;
+            });
+            Task first = await Task.WhenAny(close, Task.Delay(TimeSpan.FromMilliseconds(2600)));
+            bool bounded = ReferenceEquals(first, close);
+            HostCheck(bounded,
+                $"{context}: a synchronously blocking DisposeAsync held the direct host close past the 2 s budget (CloseAsync call returned to its caller: {closeCallReturned.Task.IsCompleted})");
+            await Bound(close);
+            // The close task completes once the release is scheduled; the release itself is
+            // reached afterwards, off the close path, and may still block there.
+            await sink.DisposeEntered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            HostCheck(closeCallReturned.Task.IsCompleted,
+                $"{context}: CloseAsync did not return to its caller while the old sink release was blocking");
+            HostCheck(entry.State == HostNotificationState.Closed && !entry.HostSnapshot.Enabled &&
+                entry.HostSnapshot.Queue.ShutdownTimedOut == 0,
+                $"{context}: host close did not stop admission, or the dispatcher timed out although delivery finished normally");
+            HostCheck(sink.DisposeEntered.Task.IsCompleted && Volatile.Read(ref sink.Disposed) == 0,
+                $"{context}: the blocking sink was released inside the budget while its dispose had not returned");
+            HostCheck(entry.Publish(Event()) is { Outcome: NotificationPublishOutcome.Closing },
+                $"{context}: publish after host close was admitted");
+            sink.Release.TrySetResult();
+            await Until(() => Volatile.Read(ref sink.Disposed) == 1);
+            HostCheck(Volatile.Read(ref sink.Disposed) == 1,
+                $"{context}: the sink was not released after its blocking dispose returned");
+        }
+        finally
+        {
+            sink.Release.TrySetResult();
+        }
+    }
+
     private static async Task HostSinkDisposeDoesNotHoldShutdownBudgetAsync()
     {
         // Stage 1: a revoke and a host close run concurrently while DisposeAsync is held.
@@ -656,6 +790,32 @@ internal static partial class RecoveryTests
             DisposeEntered.TrySetResult();
             await Release.Task;
             Interlocked.Exchange(ref Disposed, 1);
+        }
+    }
+
+    /// <summary>Delivery and cancellation finish normally; DisposeAsync blocks the calling thread
+    /// BEFORE returning its ValueTask. A fire-and-forget call still runs on the caller's thread
+    /// until its first incomplete await, so the release prefix used to sit on the close/revoke
+    /// path ahead of the budget decision.</summary>
+    private sealed class SyncBlockingDisposeSink : INotificationSink, IAsyncDisposable
+    {
+        public readonly TaskCompletionSource Entered = Signal(), Release = Signal(), DisposeEntered = Signal();
+        public int Deliveries, Disposed;
+
+        public ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Deliveries);
+            Entered.TrySetResult();
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            DisposeEntered.TrySetResult();
+            // Blocks the caller before returning, like a sink whose DisposeAsync disposes inline.
+            Release.Task.GetAwaiter().GetResult();
+            Interlocked.Exchange(ref Disposed, 1);
+            return ValueTask.CompletedTask;
         }
     }
 }

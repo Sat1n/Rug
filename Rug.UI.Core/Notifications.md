@@ -186,7 +186,12 @@ completed revoke leaves no stale gate. It carries two signals:
   close covers only delivery and cancellation; a sink's `DisposeAsync` is
   resource release and is never awaited on the budgeted path, so a held release
   cannot hold the revoke or host shutdown past the budget even when
-  `ShutdownTimedOut` stays 0.
+  `ShutdownTimedOut` stays 0. The release is scheduled onto the thread pool on
+  both the revoke and the direct-close path, because an async method runs on its
+  caller's thread until its first incomplete await: a `DisposeAsync` that
+  blocks before returning its `ValueTask` therefore never blocks the caller of
+  `RevokeAsync`/`CloseAsync` or the budget decision. It still occupies one
+  thread-pool thread until it returns, and the gate stays closed for that long.
 - The drained signal completes only after `WorkCompletion` and sink disposal.
   `Enable` stays refused until the drain ends, so a timed-out old generation
   cannot be followed by another live generation and a held sink release keeps
