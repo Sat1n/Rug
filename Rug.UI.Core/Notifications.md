@@ -1,0 +1,91 @@
+---
+id: rug_notifications
+type: logic_node
+inputs: [rug_ui_core]
+outputs: [rug_ui]
+tags: [notifications, queue, host, phase4]
+---
+
+# Notifications (4C-01)
+
+Optional host notification delivery for committed anomaly and fault states.
+It is **off by default**: no sink is registered by the application, and an
+absent `INotificationPublisher` starts no queue or consumer. Acceptance injects
+a controlled Fake sink.
+
+## Event contract
+
+[NotificationEvent](Models/Notifications.cs#class:NotificationEvent) is an
+immutable summary. Its payload is limited to:
+
+| Field | Meaning |
+| --- | --- |
+| `Version` | Event schema version; currently `1` |
+| `Kind` | `AnomalyAwaitingHuman` or `Faulted` |
+| `Channel` | Host channel; currently `host` |
+| `IncidentId` | Host-confirmed archived incident; `null` for the independent Faulted event |
+| `PluginId`, `InstanceId`, `RunGeneration`, `TargetBindingId` | Detached run identity |
+| `ReasonCode` | Fixed code: `recovery.awaiting_human` or `run.faulted` |
+| `Summary` | Host-generated bounded text |
+| `OccurredAt` | Host UTC timestamp |
+
+The event never contains screenshots, file paths, Lua context, raw exception
+text, model output or recovery reason/detail strings. The subscription endpoint
+is [INotificationSink](Abstractions/INotificationSink.cs#interface:INotificationSink),
+which receives only that record and a cancellation token.
+
+## Publication rules
+
+- `AnomalyAwaitingHuman` is published only after
+  [AnomalyLogger](Services/AnomalyLogger.cs#class:AnomalyLogger) returns an
+  archived record **and** `TaskExecutionContext.UpdateRecovery` has committed
+  `AwaitingHuman`. The incident ID comes from the host archive, not from the
+  plugin, Lua or model.
+- A missing archived record returns the skip reason `MissingArchivedRecord`; a
+  missing host incident ID returns `MissingIncidentId`.
+- Stop, cancellation or grant revocation that wins before the state commit
+  prevents the transition and the event. The commit checks terminal state,
+  lifetime cancellation and the authorization lease under the lifecycle lock.
+- An independent `Faulted` event is published after the run commits `Faulted`
+  only when no incident ID exists. A run with an archived incident does not get
+  a second Faulted event.
+- Publishing is synchronous and non-blocking. Task Stop and resource cleanup
+  never await a sink.
+
+## Queue and delivery
+
+[NotificationDispatcher](Services/NotificationDispatcher.cs#class:NotificationDispatcher)
+owns one bounded in-process channel and one background consumer:
+
+- Capacity: **64** events (`NotificationOptions.Default`).
+- Dedupe key: `incidentId + channel`; the Faulted fallback is
+  `kind + instanceId + runGeneration + channel`.
+- Dedupe window: **5 minutes**, with at most **1,024** retained keys. Expired
+  keys are purged; the oldest key is evicted if the cap is exceeded.
+- Full queue: `Publish` returns `QueueFull` and drops the event. It never blocks
+  the task and does not reserve a dedupe key for the dropped event.
+- One consumer, one delivery attempt per event. A sink exception is recorded as
+  `Failed` with its type name only; it is not retried.
+- Close stops new publishes (`ClosingRejected`), cancels the consumer, drains
+  queued items as `ClosingCancelled`, and waits up to **2 seconds** for the
+  consumer. A sink that ignores cancellation leaves only `ShutdownTimedOut` and
+  a bounded background task; the host shutdown continues.
+- `NotificationQueueSnapshot` exposes `Enqueued`, `Delivered`, `Duplicate`,
+  `QueueFull`, `Failed`, `Skipped`, `Disabled`, `Invalid`, `ClosingCancelled`,
+  `ClosingRejected`, `ShutdownTimedOut` and the last skip/failure reason.
+
+The dispatcher is in-process only. It has no persistence, retry, network,
+webhook or model path.
+
+## Composition and shutdown
+
+[TaskScheduler](Services/TaskScheduler.cs#class:TaskScheduler) and
+[RecoveryCoordinator](Services/RecoveryCoordinator.cs#class:RecoveryCoordinator)
+accept an optional `INotificationPublisher`. The application passes none, so
+production remains disabled. A host that opts in shares one publisher with both
+objects; the scheduler closes it during ordered `DisposeAsync` after run
+cleanup. Closing is idempotent.
+
+## Evidence
+
+Offline acceptance and boundaries: [4C-01](../docs/phase4/4C-01.md).

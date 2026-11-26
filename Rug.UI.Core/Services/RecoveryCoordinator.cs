@@ -65,6 +65,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
     private readonly TimeProvider _clock;
     private readonly ObservationFramePool _frames;
     private readonly SemanticTargetPreviewComposition? _previews;
+    private readonly INotificationPublisher? _notifications;
     private int _adviceInFlight;
     public const int AdviceCapacity = 32;
     public int ActiveRecoveries => _sessions.Count;
@@ -72,13 +73,15 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
 
     public RecoveryCoordinator(IAnomalyLogger logger, IPluginAuthorization authorization,
         IRecoveryValidatorRegistry validators, IRecoveryExecutor? executor = null, RecoveryOptions? options = null, ILogger<RecoveryCoordinator>? diagnostics = null,
-        TimeProvider? clock = null, ObservationFramePool? frames = null, SemanticTargetPreviewComposition? previews = null)
+        TimeProvider? clock = null, ObservationFramePool? frames = null, SemanticTargetPreviewComposition? previews = null,
+        INotificationPublisher? notifications = null)
     {
         _logger = logger; _authorization = authorization; _validators = validators; _executor = executor;
         _options = options ?? RecoveryOptions.Default; _diagnostics = diagnostics ?? NullLogger<RecoveryCoordinator>.Instance;
         _clock = clock ?? TimeProvider.System;
         _frames = frames ?? ObservationFramePool.Shared;
         _previews = previews;
+        _notifications = notifications;
         if (_options.AttemptTimeout <= TimeSpan.Zero || _options.ValidationTimeout <= TimeSpan.Zero ||
             _options.AttemptTimeout > TimeSpan.FromMinutes(1) || _options.ValidationTimeout > TimeSpan.FromMinutes(1))
             throw new ArgumentOutOfRangeException(nameof(options));
@@ -417,10 +420,11 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         => session.Context.Trace?.Emit(TraceEventKind.Validation, status: phase, error: error.ToString(), observation: observation ?? session.DiagnosticObservation,
             recovery: new(session.Request.RecoveryId, session.Request.RecoveryGeneration, session.Request.IncidentId,
                 session.Advice?.RequestId, phase, session.Advice?.Decision, session.ImageRejection, session.ImageTransfer));
-    private void Update(Session session, RecoveryPhase phase, RecoveryError error = RecoveryError.None, long validation = 0)
+    private bool Update(Session session, RecoveryPhase phase, RecoveryError error = RecoveryError.None, long validation = 0)
     {
         session.Context.UpdateRecovery(session.Request.RecoveryId, phase, Result(session, RecoveryStatus.NeedsHuman, error), validation);
         Trace(session, phase.ToString(), error);
+        return true;
     }
     private void Check(Session session)
     {
@@ -450,7 +454,33 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             catch (InputUnavailableException) when (SemanticInputRevoked(session)) { throw CancelForLostSemanticInput(session); }
         }
         Check(session);
-        Update(session, RecoveryPhase.AwaitingHuman, error);
+        if (!Update(session, RecoveryPhase.AwaitingHuman, error)) return;
+        PublishAwaitingHuman(session);
+    }
+
+    private void PublishAwaitingHuman(Session session)
+    {
+        if (_notifications is null) return;
+        if (session.Record is null)
+        {
+            _notifications.Skip("MissingArchivedRecord");
+            return;
+        }
+        if (session.Request.IncidentId is not { } incidentId)
+        {
+            _notifications.Skip("MissingIncidentId");
+            return;
+        }
+        var notification = new NotificationEvent(NotificationEvent.CurrentVersion,
+            NotificationKind.AnomalyAwaitingHuman, NotificationChannels.Host, incidentId,
+            session.Request.PluginId, session.Request.InstanceId, session.Request.RunGeneration,
+            session.Request.TargetBindingId, NotificationReasonCodes.AwaitingHuman,
+            NotificationSummaries.AwaitingHuman, _clock.GetUtcNow());
+        try { _notifications.Publish(notification); }
+        catch (Exception error)
+        {
+            _diagnostics.LogWarning("Notification publish failed: {Type}", error.GetType().Name);
+        }
     }
     /// <summary>@shape recoveryId: host token bound to run; concurrent callers join one bounded verification.
     /// @source request: ../Models/RecoveryModels.cs#class:RecoveryRequest</summary>

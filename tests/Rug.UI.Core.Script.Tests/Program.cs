@@ -140,6 +140,7 @@ if (args.Contains("--raw-input-self-test") || args.Contains("--raw-input-diagnos
 if (args.Contains("--raw-input-tests")) { await RawInputTests.RunAsync(); return; }
 if (args.Contains("--intervention-tests")) { await InputInterventionTests.RunAsync(); return; }
 if (args.Contains("--recovery-native")) { await NativeRecoveryTests.RunAsync(); return; }
+if (args.Contains("--notification-tests")) { await RecoveryTests.RunNotificationsAsync(); return; }
 if (args.Contains("--recovery-tests")) { await RecoveryTests.RunAsync(); return; }
 if (args.Contains("--lifecycle-tests")) { await LifecycleTests.RunAsync(); return; }
 if (args.Contains("--observer-tests")) { await ExternalHookObserverTests.RunAsync(); return; }
@@ -1186,6 +1187,7 @@ await using (var runtime = new LuaRuntime(new FakeCapture(), new FakeOcr(), new 
 }
 await GatewayTests.RunAsync();
 await RecoveryTests.RunAsync();
+await RecoveryTests.RunNotificationsAsync();
 await RecoveryTests.RunVlmAsync();
 await RecoveryTests.RunSemanticPreviewAsync();
 await RecoveryTests.RunSemanticActionAsync();

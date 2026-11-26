@@ -40,6 +40,7 @@ public sealed partial class TaskScheduler : ITaskScheduler
     private readonly IInputInterventionCoordinator? _intervention;
     private readonly IRecoveryCoordinator _recovery;
     private readonly ICheckpointCoordinator? _checkpoints;
+    private readonly INotificationPublisher? _notifications;
 
     public TaskScheduler(IPluginManager plugins, string pluginsRoot,
         Func<ICaptureService> captureFactory, Func<IInputService> inputFactory,
@@ -50,7 +51,8 @@ public sealed partial class TaskScheduler : ITaskScheduler
         IInputArbiter? inputArbiter = null, IInputInterventionCoordinator? intervention = null,
         IRecoveryCoordinator? recovery = null, ICheckpointCoordinator? checkpoints = null,
         ICheckpointStore? checkpointStore = null, ICheckpointRestoreRegistry? checkpointRestores = null,
-        IRuntimeUpdateCompatibilityRegistry? updateCompatibility = null, ExecutionTraceRecorder? traces = null)
+        IRuntimeUpdateCompatibilityRegistry? updateCompatibility = null, ExecutionTraceRecorder? traces = null,
+        INotificationPublisher? notifications = null)
     {
         _plugins = plugins ?? throw new ArgumentNullException(nameof(plugins));
         _anomalies = anomalies ?? throw new ArgumentNullException(nameof(anomalies));
@@ -78,6 +80,7 @@ public sealed partial class TaskScheduler : ITaskScheduler
             }, stop: StopTaskAsync, pause: PauseTask, resume: ResumeTask, authorization: authorization, verifyRecovery: VerifyRecoveryAsync, traces:traces);
         _recovery = recovery ?? new RecoveryCoordinator(anomalies, Gateway.Authorization, new RecoveryValidatorRegistry());
         _checkpoints = checkpoints;
+        _notifications = notifications;
         _checkpointStore = checkpointStore; _checkpointRestores = checkpointRestores;
         _updateCompatibility = updateCompatibility ?? new RuntimeUpdateCompatibilityRegistry();
         Gateway.RestoreCheckpoint = RestoreCheckpointAsync;
@@ -572,6 +575,7 @@ public sealed partial class TaskScheduler : ITaskScheduler
                 TryCleanup(() => context.AuthorizationLease?.Dispose(), "authorization lease");
                 TryCleanup(context.Cancellation.Dispose, "cancellation disposal");
                 context.SetStatus(context.LastError is null ? AutomationTaskStatus.Stopped : AutomationTaskStatus.Faulted);
+                if (context.TaskStatus == AutomationTaskStatus.Faulted) PublishFaulted(context);
                 _instances.TryRemove(context.InstanceId, out _);
                 NotifyInstancesChanged();
             }
@@ -657,6 +661,10 @@ public sealed partial class TaskScheduler : ITaskScheduler
             await Attempt(() => RuntimeUpdates.DisposeAsync().AsTask());
             await Attempt(() => drained);
             await Attempt(() => Task.WhenAll(_instances.Keys.Select(StopTaskAsync)));
+            await Attempt(async () =>
+            {
+                if (_notifications is not null) await _notifications.CloseAsync().ConfigureAwait(false);
+            });
             lock (_restoreGate) { _selections.Clear(); _restoring.Clear(); }
             await Attempt(() => { _inputStopRegistration.Dispose(); return Task.CompletedTask; });
             await Attempt(() => { _catalogGate.Dispose(); return Task.CompletedTask; });
@@ -666,6 +674,20 @@ public sealed partial class TaskScheduler : ITaskScheduler
             else completion.TrySetResult();
         }
     }
+    private void PublishFaulted(TaskExecutionContext context)
+    {
+        if (_notifications is null || context.RecoveryIncidentId is not null) return;
+        var notification = new NotificationEvent(NotificationEvent.CurrentVersion,
+            NotificationKind.Faulted, NotificationChannels.Host, null,
+            context.PluginId, context.InstanceId, context.RunGeneration, context.TargetBindingId,
+            NotificationReasonCodes.Faulted, NotificationSummaries.Faulted, DateTimeOffset.UtcNow);
+        try { _notifications.Publish(notification); }
+        catch (Exception error)
+        {
+            _logger.LogWarning("Notification publish failed: {Type}", error.GetType().Name);
+        }
+    }
+
     private string StopReason(TaskExecutionContext context)
     {
         if(Volatile.Read(ref context.TraceStopCause) is {} cause)return cause;

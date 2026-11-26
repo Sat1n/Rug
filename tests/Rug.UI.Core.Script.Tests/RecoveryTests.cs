@@ -504,12 +504,27 @@ internal static partial class RecoveryTests
     private sealed class Archive : IAnomalyLogger
     {
         public bool Fail;
+        public bool OmitIncidentId, OmitRecord;
+        public readonly List<Guid> Issued = [];
+        public TaskCompletionSource? ArchiveEntered, ArchiveRelease;
         public Func<Task>? BeforeUpdate;
         public RecoveryVerificationSummary? Summary;
         public async Task UpdateRecoveryAsync(string recordPath, RecoveryVerificationSummary summary)
         { if (BeforeUpdate is { } before) await before(); Summary = summary; }
         public async Task<string> LogAnomalyAsync(TaskExecutionContext context, string reason, string detail)
-        { if (Fail) throw new IOException("archive failed"); await context.Capture.GrabFrameAsync(); return "test-only.json"; }
+        {
+            if (Fail) throw new IOException("archive failed");
+            if (!OmitIncidentId)
+            {
+                Guid id = Guid.NewGuid();
+                context.RecoveryIncidentId = id;
+                lock (Issued) Issued.Add(id);
+            }
+            ArchiveEntered?.TrySetResult();
+            if (ArchiveRelease is { } release) await release.Task;
+            await context.Capture.GrabFrameAsync();
+            return OmitRecord ? null! : "test-only.json";
+        }
     }
     private sealed class Windows : IInputWindowValidator
     { public bool Valid = true; public InputTarget Bind(nint hwnd) => new(hwnd, 1); public bool IsValid(InputTarget target) => Valid; }
@@ -536,7 +551,8 @@ internal static partial class RecoveryTests
             Func<RecoveryValidatorRegistry, IRecoveryValidatorRegistry>? wrapRegistry = null, TimeProvider? clock = null,
             Action<Capture>? configureCapture = null, bool realArchive = false, ExecutionTraceRecorder? traces = null,
             SemanticTargetPreviewComposition? previews = null, bool visionMatch = false,
-            Func<PluginInstallation, SemanticTargetPreviewComposition>? createPreviews = null, bool captureAllowed = true)
+            Func<PluginInstallation, SemanticTargetPreviewComposition>? createPreviews = null, bool captureAllowed = true,
+            INotificationPublisher? notifications = null)
         {
             var f = new Fixture { Root = Path.Combine(AppContext.BaseDirectory, "recovery-" + Guid.NewGuid().ToString("N")), Bus = null!, Scheduler = null!, Coordinator = null!, Arbiter = null!, Monitor = null! };
             string directory = Path.Combine(f.Root, "recovery"); Directory.CreateDirectory(directory);
@@ -549,12 +565,13 @@ internal static partial class RecoveryTests
             await f.Monitor.StartAsync();
             IAnomalyLogger archive = realArchive ? new AnomalyLogger(NullLogger<AnomalyLogger>.Instance, Path.Combine(f.Root, "incidents")) : f.Archive;
             f.Coordinator = new(archive, f.Auth, wrapRegistry?.Invoke(f.Registry) ?? f.Registry, executor, options, clock: clock,
-                previews: previews ?? createPreviews?.Invoke(f.Installation));
+                previews: previews ?? createPreviews?.Invoke(f.Installation), notifications: notifications);
             f.Scheduler = new(new PluginManager(NullLogger<PluginManager>.Instance), f.Root,
                 () => { var capture = new Capture(); configureCapture?.Invoke(capture); f.Captures.Add(capture); return capture; },
                 () => { var service = new FakeInput(); f.Inputs.Add(service); return service; },
                 (c, i) => new LuaRuntime(c, new FakeOcr(), i, f.Logger, new FakeCoordinateMapper(), ensureForeground: _ => true, commandBus: f.Bus),
-                NullLogger<Scheduler>.Instance, archive, commandBus: f.Bus, authorization: f.Auth, inputArbiter: f.Arbiter, intervention: f.Monitor, recovery: f.Coordinator, traces: traces);
+                NullLogger<Scheduler>.Instance, archive, commandBus: f.Bus, authorization: f.Auth, inputArbiter: f.Arbiter, intervention: f.Monitor, recovery: f.Coordinator, traces: traces,
+                notifications: notifications);
             return f;
         }
         public async Task<TaskExecutionContext> StartAsync() { var id = await Scheduler.StartTaskAsync("recovery", 123); return Scheduler.Instances.Single(c => c.InstanceId == id); }

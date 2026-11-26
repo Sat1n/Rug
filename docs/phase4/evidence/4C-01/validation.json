@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "task": "4C-01",
+  "title": "Anomaly notification events and offline delivery",
+  "baseCommit": "49f490fe2681b869356b14ed02e8b66962f3d613",
+  "dotnetSdk": "10.0.402",
+  "platform": "x64",
+  "configurations": [
+    "Debug",
+    "Release"
+  ],
+  "implementation": {
+    "contract": "Rug.UI.Core/Notifications.md",
+    "files": [
+      {
+        "path": "Rug.UI.Core/Models/Notifications.cs",
+        "sha256": "0fa0c87fc6c8eabe377d245dd345295698e76420bd86927d18a3b5eb2746456c"
+      },
+      {
+        "path": "Rug.UI.Core/Abstractions/INotificationSink.cs",
+        "sha256": "4cb6af25fa007a66973a836f2fd46c114f84ecd8efea44954ec7604dd5d936eb"
+      },
+      {
+        "path": "Rug.UI.Core/Abstractions/INotificationPublisher.cs",
+        "sha256": "edc15feeb59f0e7b11086a516c3ddabce88f1b53df2e073faa448c97e00b5b67"
+      },
+      {
+        "path": "Rug.UI.Core/Services/NotificationDispatcher.cs",
+        "sha256": "d35f27e60790da47bc1c20d4f4229393b84bee74e2e35184821540bc52fcac01"
+      },
+      {
+        "path": "Rug.UI.Core/Services/RecoveryCoordinator.cs",
+        "sha256": "16e789e812e997a8160dec76db146c252392f922162d445caa623813ecc5d3c6"
+      },
+      {
+        "path": "Rug.UI.Core/Services/TaskScheduler.cs",
+        "sha256": "899ba3d92f6b6a3eefb750d8e56404d352b0863f167e956b460b9f853dc53757"
+      },
+      {
+        "path": "Rug.UI.Core/Models/TaskExecutionContext.cs",
+        "sha256": "50cb840e4fbbd1d3ea33aea825874d839b99ab71428977895125dc45dce20b64"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Notifications.cs",
+        "sha256": "08a2af7495ebce4cc99eb1a0e88002676ff52da65d7e2c24e602467dfc277f96"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.cs",
+        "sha256": "990c2cebe56436ed71c555c7dcc58c1b0162532a71981cf56bdd86224d50ab46"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/Program.cs",
+        "sha256": "0a09012116f1c31026e5c69eab499d406c39cd797dce01fac6972a58df1b6eea"
+      }
+    ]
+  },
+  "queue": {
+    "enabledByDefault": false,
+    "capacity": 64,
+    "consumerCount": 1,
+    "dedupeKey": "incidentId + channel; Faulted fallback kind + instanceId + runGeneration + channel",
+    "dedupeWindowSeconds": 300,
+    "dedupeCapacity": 1024,
+    "fullQueue": "QueueFull; event dropped without blocking or reserving a dedupe key",
+    "attemptsPerEvent": 1,
+    "shutdownTimeoutSeconds": 2,
+    "latePublish": "ClosingRejected",
+    "queuedCancel": "ClosingCancelled",
+    "nonCooperativeSink": "ShutdownTimedOut; host shutdown continues"
+  },
+  "builds": [
+    {
+      "configuration": "Debug",
+      "project": "Rug.UI.Core/Rug.UI.Core.csproj",
+      "command": "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Debug -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-evidence/build-core-Debug.log",
+      "sha256": "06ff2ddf88712875c19d8069a832d813310c5bf56806250a6b2ea47676c45455"
+    },
+    {
+      "configuration": "Release",
+      "project": "Rug.UI.Core/Rug.UI.Core.csproj",
+      "command": "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Release -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-evidence/build-core-Release.log",
+      "sha256": "04a888fe28ec75c6f18a5c91a19254bda2ecd3c2b62802b88a56684c4c9c68c4"
+    },
+    {
+      "configuration": "Debug",
+      "project": "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-evidence/build-tests-Debug.log",
+      "sha256": "2e9932e7c95fbf7990dfd5053ded19ae6ef720760cfa76954aa26bfc20b3a15d"
+    },
+    {
+      "configuration": "Release",
+      "project": "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-evidence/build-tests-Release.log",
+      "sha256": "61435fb391e901790c2bfb1f0db4f91993cc95a966b1ad391c0b560fca88a414"
+    },
+    {
+      "configuration": "Debug",
+      "project": "Rug.UI/Rug.UI.csproj",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-evidence/build-ui-Debug.log",
+      "sha256": "b91ef50a870dccc407f7e8ea73ffa466406181064dbca890a45e246a20ef27e7"
+    },
+    {
+      "configuration": "Release",
+      "project": "Rug.UI/Rug.UI.csproj",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-evidence/build-ui-Release.log",
+      "sha256": "5569a29060c9241e728f0f3c7124f7a0eeee00634aa08a138b861bf703c256b1"
+    }
+  ],
+  "tests": {
+    "notification": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c01-evidence/notification-Debug.log",
+        "sha256": "e8c8362d9bae98fbd2901e337e30edc2be35cdaacfc84a9f8e7417ca21337933",
+        "checks": 40,
+        "scenarios": 11
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c01-evidence/notification-Release.log",
+        "sha256": "e8c8362d9bae98fbd2901e337e30edc2be35cdaacfc84a9f8e7417ca21337933",
+        "checks": 40,
+        "scenarios": 11
+      }
+    ],
+    "recovery": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c01-evidence/recovery-Debug.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c01-evidence/recovery-Release.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      }
+    ],
+    "lifecycle": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "hostClose": "Host close admission passed: blocked cancellation callback, two real Lua runs, normal shared cleanup",
+        "log": "artifacts/4c01-evidence/lifecycle-Debug.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "hostClose": "Host close admission passed: blocked cancellation callback, two real Lua runs, normal shared cleanup",
+        "log": "artifacts/4c01-evidence/lifecycle-Release.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      }
+    ],
+    "hostExit": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --host-exit-ui",
+        "exitCode": 0,
+        "phases": 3,
+        "target": [
+          "0/0",
+          "1/1",
+          "1/1"
+        ],
+        "result": "PASS",
+        "log": "artifacts/4c01-evidence/host-exit-Debug.log",
+        "sha256": "8453aab72eb44a2fd827c13f6c42ba563d9050f3d9ca9f97030505b8962f02d6"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --host-exit-ui",
+        "exitCode": 0,
+        "phases": 3,
+        "target": [
+          "0/0",
+          "1/1",
+          "1/1"
+        ],
+        "result": "PASS",
+        "log": "artifacts/4c01-evidence/host-exit-Release.log",
+        "sha256": "8a5f14253de74fa3c35ebf8c089d63e7e5c1cb1b56dbc557905fe9f545dc4b43"
+      }
+    ]
+  },
+  "scenarios": [
+    "real AnomalyLogger archive: event incident ID matches host state and the on-disk record",
+    "committed AwaitingHuman event with host incident ID and exact payload fields",
+    "duplicate AwaitingHuman suppressed by incident+channel dedupe",
+    "different incidents and different channels isolated",
+    "default off: null sink is Disabled and enqueues nothing",
+    "archive failure: no AwaitingHuman; independent Faulted without incident",
+    "missing archived record and missing incident ID skip reasons",
+    "Stop before commit produces no event",
+    "revocation before commit produces no event",
+    "bounded queue full drops with QueueFull",
+    "sink exception recorded once and task still stops",
+    "sink ignores cancellation and task still stops",
+    "host close rejects late publishes and drains queued items",
+    "host close with a stuck sink records ShutdownTimedOut without hanging",
+    "dedupe window expiry allows the same incident after the documented window"
+  ],
+  "artifactStorage": "Raw logs and exit files remain in the gitignored artifacts/4c01-evidence directory. The committed index contains no user path, incident record or sink payload.",
+  "notRun": [
+    "No application sink is registered; production notification delivery remains off by default.",
+    "No real external sink product (email, chat, webhook, network) was exercised.",
+    "No persistence, retry, delivery acknowledgment or cross-process queue.",
+    "No user-facing notification UI or model-generated summary.",
+    "One attempt per event is intentional; no retry path exists."
+  ],
+  "productionCodeChanged": true
+}

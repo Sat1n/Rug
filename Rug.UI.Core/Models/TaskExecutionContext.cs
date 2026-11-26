@@ -422,16 +422,19 @@ public sealed partial class TaskExecutionContext
         });
         if (changed) Notify();
     }
-    internal void UpdateRecovery(Guid id, RecoveryPhase phase, RecoveryResult result, long validation = 0)
+    internal bool UpdateRecovery(Guid id, RecoveryPhase phase, RecoveryResult result, long validation = 0)
     {
         lock (_gate)
         {
             CheckRecoveryLocked(id);
+            if (phase == RecoveryPhase.AwaitingHuman && AuthorizationLease?.IsRevoked == true)
+                throw new OperationCanceledException("Recovery authorization revoked.");
             _recovery = _recovery! with { Phase = phase, Result = result, ValidationGeneration = validation == 0 ? _recovery.ValidationGeneration : validation };
             _status = phase == RecoveryPhase.AwaitingHuman ? AutomationTaskStatus.AwaitingHuman : AutomationTaskStatus.Recovering;
             _revision++;
         }
         Notify();
+        return true;
     }
     internal void FailRecovery(Guid id, RecoveryError error)
     {

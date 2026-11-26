@@ -19,6 +19,11 @@ records both complete WinUI matrices and the opt-in action diagnostics.
 an external Inspector `mcpdo` client and records installation/exact scope,
 revocation, reconnect and shutdown evidence. No production code changed.
 
+[4C-01](../docs/phase4/4C-01.md) adds optional anomaly notification delivery.
+The application registers no sink, so the scheduler and recovery coordinator
+remain off by default. A host or acceptance fixture may inject one shared
+`INotificationPublisher`; the scheduler closes it during ordered shutdown.
+
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;
 existing recovery, observation and input behavior is unchanged.

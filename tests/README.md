@@ -31,6 +31,12 @@ truncated/substring/non-string variants, boolean `running` and status exit
 checks, daemon/final acceptance and forced cleanup. Pass `-ReplayLog` to replay
 the round-05 raw client log through the same predicates.
 
+4C-01 [anomaly notification acceptance](../docs/phase4/4C-01.md) runs
+`--notification-tests` against the real scheduler/recovery flow with a
+controlled Fake sink: committed AwaitingHuman, dedupe/isolation, archive
+failure, missing identity, Stop/revoke precedence, bounded queue, sink
+fault/hang and host shutdown. Repeat with Debug and Release x64.
+
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its
 [validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred

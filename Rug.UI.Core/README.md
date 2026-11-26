@@ -15,6 +15,11 @@ and an adapter over the host's existing
 connection. The projection exposes lifecycle and bounded recovery enums without
 input or control capabilities.
 
+4C-01 adds optional [anomaly notification events](Notifications.md): immutable
+AwaitingHuman/Faulted summaries, a bounded in-process queue with one consumer,
+incident+channel dedupe and explicit skip/full/failure/closing counters. No sink
+is registered by the application; tests inject a controlled Fake sink.
+
 The [4B-02B](../docs/phase4/4B-02B.md) WinUI source reads
 `GetPublishedPluginSnapshotsAsync`. This accessor supplies only the
 effective catalog and never initializes it from disk. WinUI closes business
@@ -119,6 +124,7 @@ loading and the sandboxed Lua runtime. It contains no XAML.
 | `Models/StateScope.cs` · `Models/StateChangedEventArgs.cs` · `Services/StateStore.cs` | Structural AppState/PluginConfig/InstanceState partitions, bounded JSON values, scoped revisions and detached events |
 | `Abstractions/ICommandBus.cs` · `Services/CommandBus.cs` | Scoped state subscriptions with stale UI callback rejection and async named-command routing |
 | `Abstractions/IAnomalyLogger.cs` · `Models/AnomalyLogModel.cs` · `Services/AnomalyLogger.cs` | Per-instance PNG/JSON archive, v1 incident identity and bounded pre-capture trace link |
+| `Models/Notifications.cs` · `Abstractions/INotificationSink.cs` · `Abstractions/INotificationPublisher.cs` · `Services/NotificationDispatcher.cs` | Optional immutable AwaitingHuman/Faulted summaries, bounded in-process queue, incident+channel dedupe and close/failure diagnostics; [contract](Notifications.md) |
 | `Services/FileService.cs` · `Helpers/Json.cs` | File IO / JSON helpers |
 
 08C-01 provides a [persistent controlled visual sample](../samples/controlled-visual/README.md):
@@ -157,6 +163,22 @@ It composes existing recovery contracts without adding a recovery or input polic
   callback or create an unhooked coroutine. A tight loop is interrupted once
   `Stop()` cancels its token; the stop hook has its own deadline. The capture and
   input factories must provide distinct service instances for each task.
+
+## Anomaly notifications (4C-01)
+
+* `RecoveryCoordinator` publishes only after the archive returns a record and
+  `UpdateRecovery` commits `AwaitingHuman`. The host incident ID is required;
+  missing record/ID calls `Skip` with `MissingArchivedRecord`/`MissingIncidentId`.
+  Stop, cancellation or revocation that wins before the commit produces no event.
+* `TaskScheduler` publishes an independent `Faulted` event only when the run
+  commits `Faulted` with no incident ID. Runs with an archived incident do not
+  get a duplicate Faulted event.
+* `NotificationDispatcher` is optional and off by default. One bounded queue
+  (64), one consumer, 5-minute/1,024-key dedupe, drop-on-full, one attempt per
+  event. Publish never awaits the sink. The scheduler closes the publisher
+  during `DisposeAsync`; late publishes are rejected and a non-cooperative sink
+  is bounded by `ShutdownTimedOut`.
+* Full payload, limits, counters and composition: [Notifications](Notifications.md).
 
 ## Anomaly black box and recovery (3.5-06B-01)
 
