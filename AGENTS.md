@@ -92,6 +92,6 @@ Rug/
 * **Phase 3:** JSON-Schema dynamic UI, `CommandBus`, hot reload.
 * **Phase 4:** [VLM and controlled recovery](Rug.Agent/README.md),
   [read-only MCP inspection](Rug.Mcp/README.md) and optional
-  [anomaly notifications](Rug.UI.Core/Notifications.md). Webhooks remain
-  subsequent work.
+  [anomaly notifications](Rug.UI.Core/Notifications.md), including a
+  fixed-target webhook adapter. The application still registers no sink.
 * **Phase 5:** DevTools frame tracing/annotation, WebView2 container, demo plugin.

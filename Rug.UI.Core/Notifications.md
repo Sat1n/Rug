@@ -86,8 +86,8 @@ owns one bounded in-process channel and one background consumer:
   `QueueFull`, `Failed`, `Skipped`, `Disabled`, `Invalid`, `ClosingCancelled`,
   `ClosingRejected`, `ShutdownTimedOut` and the last skip/failure reason.
 
-The dispatcher is in-process only. It has no persistence, retry, network,
-webhook or model path.
+The dispatcher itself is in-process only. It has no persistence, retry or
+network path; the optional webhook adapter below is a separate sink.
 
 ## Composition and shutdown
 
@@ -97,6 +97,50 @@ accept an optional `INotificationPublisher`. The application passes none, so
 production remains disabled. A host that opts in shares one publisher with both
 objects; the scheduler closes it during ordered `DisposeAsync` after run
 cleanup. Closing is idempotent.
+
+## Webhook adapter (4C-02A)
+
+[WebhookNotificationSink](Services/WebhookNotificationSink.cs#class:WebhookNotificationSink)
+is an optional `INotificationSink` over one `HttpClient`. The dispatcher is
+unchanged; the application registers no sink.
+
+- **Fixed target.** The absolute endpoint is supplied once at construction and
+  never mutated. The public constructor accepts **HTTPS only**. Loopback HTTP is
+  reachable only through an internal test constructor; non-loopback HTTP is
+  rejected even there. Embedded `user:password@` credentials are rejected.
+- **No ambient routing.** `SocketsHttpHandler` uses `AllowAutoRedirect=false`,
+  `UseCookies=false` and `UseProxy=false`. A 3xx is a rejection, not a followed
+  request.
+- **Fixed body.** One `POST` with `application/json` and exactly six fields:
+  `version`, `type`, `incidentId`, `reasonCode`, `summary`, `occurredAt`.
+  `type` is `anomaly.awaiting_human` or `run.faulted`; `incidentId` may be
+  `null` only for the independent Faulted event. Run identity, paths,
+  screenshots, exception text, Lua context and model output are never mapped.
+- **Outcomes.** Only 2xx is success. A non-2xx response is
+  `http_rejected`; a connection/protocol failure is `transport_failed`; the
+  per-request budget is `timeout`; dispatcher cancellation is `host_cancelled`;
+  an unsupported version/kind/reason is `invalid`. Each `DeliverAsync` makes one
+  application-level attempt. Non-success throws so the dispatcher records
+  `Failed` (or `ClosingCancelled` for host cancellation).
+- **Request budget.** `WebhookOptions.RequestTimeout` defaults to **5 seconds**,
+  is bounded to greater than zero and at most 30 seconds and is recorded in `WebhookDeliverySnapshot`. A
+  linked cancellation source covers the whole send; the host token wins over
+  the timeout when both are set.
+- **Sanitized logs.** Events carry only the fixed result code, optional HTTP
+  status and incident ID. The URL, request headers, request body and response
+  body are never logged or copied into diagnostics.
+- **Shutdown.** Delivery runs on the dispatcher consumer. Task Stop does not
+  await the HTTP request; host close cancels the in-flight request through the
+  dispatcher token, and queued notifications never start after close admission.
+  The host that opts in owns the sink and disposes it after closing the
+  dispatcher.
+
+`WebhookDeliverySnapshot` exposes attempt/success/rejection/transport/timeout/
+host-cancel/invalid counters, the last outcome, HTTP status, incident ID,
+elapsed milliseconds and the configured request timeout. It contains no
+endpoint, headers or body.
+
+Offline and real-HTTP acceptance: [4C-02A](../docs/phase4/4C-02A.md).
 
 ## Evidence
 

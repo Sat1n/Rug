@@ -40,6 +40,12 @@ blocking cancellation callback, close-admission queue cutoff and cancellation
 teardown without premature token-source disposal. Repeat with Debug and Release
 x64.
 
+4C-02A [webhook acceptance](../docs/phase4/4C-02A.md) runs `--webhook-tests`
+with the real scheduler and an isolated loopback `TcpListener` receiver:
+incident-bound POST/field whitelist, duplicate suppression, transport failure,
+non-2xx, redirect non-follow, timeout, null Faulted identity, task Stop and
+host cancellation. The sink is not registered by the application.
+
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its
 [validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred

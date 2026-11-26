@@ -19,6 +19,8 @@ input or control capabilities.
 AwaitingHuman/Faulted summaries, a bounded in-process queue with one consumer,
 incident+channel dedupe and explicit skip/full/failure/closing counters. No sink
 is registered by the application; tests inject a controlled Fake sink.
+4C-02A adds an optional fixed-target `WebhookNotificationSink` over the same
+contract; the application still registers none.
 
 The [4B-02B](../docs/phase4/4B-02B.md) WinUI source reads
 `GetPublishedPluginSnapshotsAsync`. This accessor supplies only the
@@ -125,6 +127,7 @@ loading and the sandboxed Lua runtime. It contains no XAML.
 | `Abstractions/ICommandBus.cs` · `Services/CommandBus.cs` | Scoped state subscriptions with stale UI callback rejection and async named-command routing |
 | `Abstractions/IAnomalyLogger.cs` · `Models/AnomalyLogModel.cs` · `Services/AnomalyLogger.cs` | Per-instance PNG/JSON archive, v1 incident identity and bounded pre-capture trace link |
 | `Models/Notifications.cs` · `Abstractions/INotificationSink.cs` · `Abstractions/INotificationPublisher.cs` · `Services/NotificationDispatcher.cs` | Optional immutable AwaitingHuman/Faulted summaries, bounded in-process queue, incident+channel dedupe and close/failure diagnostics; [contract](Notifications.md) |
+| `Models/WebhookModels.cs` · `Services/WebhookNotificationSink.cs` | Optional fixed-target HTTPS webhook sink with six-field JSON, no redirects, per-request timeout and sanitized outcome diagnostics; [contract](Notifications.md#webhook-adapter-4c-02a) |
 | `Services/FileService.cs` · `Helpers/Json.cs` | File IO / JSON helpers |
 
 08C-01 provides a [persistent controlled visual sample](../samples/controlled-visual/README.md):
@@ -183,6 +186,19 @@ It composes existing recovery contracts without adding a recovery or input polic
   cancellation task, and releases the token source only after both end. A
   blocking callback or non-cooperative sink is bounded by `ShutdownTimedOut`.
 * Full payload, limits, counters and composition: [Notifications](Notifications.md).
+
+## Webhook adapter (4C-02A)
+
+* `WebhookNotificationSink` is an optional `INotificationSink` over one
+  `HttpClient`. The endpoint is fixed at construction; the public constructor is
+  HTTPS-only, loopback HTTP exists only behind an internal test constructor,
+  embedded credentials are rejected and redirects are never followed.
+* One POST carries exactly `version`, `type`, `incidentId`, `reasonCode`,
+  `summary` and `occurredAt`. Only 2xx succeeds; HTTP rejection, transport
+  failure, the per-request timeout and host cancellation are distinct snapshot
+  outcomes. Logs contain only the result code, HTTP status and incident ID.
+* The application registers no sink. Delivery remains opt-in host composition;
+  Task Stop never awaits the request, and host close cancels it in flight.
 
 ## Anomaly black box and recovery (3.5-06B-01)
 

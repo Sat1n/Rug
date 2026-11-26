@@ -23,6 +23,9 @@ revocation, reconnect and shutdown evidence. No production code changed.
 The application registers no sink, so the scheduler and recovery coordinator
 remain off by default. A host or acceptance fixture may inject one shared
 `INotificationPublisher`; the scheduler closes it during ordered shutdown.
+[4C-02A](../docs/phase4/4C-02A.md) adds an optional fixed-target
+`WebhookNotificationSink` over the same contract; the application still
+registers none.
 
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;
