@@ -29,3 +29,7 @@ and an independent [stdio relay executable](../Rug.Mcp.Relay/Program.cs).
 Protocol and membership checks stay in the host's existing session. The
 WinUI composition in [4B-02B](../docs/phase4/4B-02B.md) creates endpoints
 only after an explicit scoped grant in Settings.
+[4B-02C](../docs/phase4/4B-02C.md) exercises that composition with a separate
+MCP Inspector 2.13.0 `mcpdo` client: installation and exact scopes over two
+windowless runs, revoke/reconnect and natural shutdown. It adds no production
+surface.

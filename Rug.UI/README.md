@@ -15,6 +15,9 @@ the published catalog and existing scheduler and drains before scheduler
 disposal. Launching WinUI creates no grants.
 The [follow-up acceptance](../docs/phase4/4B-02B.md#follow-up-acceptance)
 records both complete WinUI matrices and the opt-in action diagnostics.
+[4B-02C](../docs/phase4/4B-02C.md) runs the deployed Release settings flow with
+an external Inspector `mcpdo` client and records installation/exact scope,
+revocation, reconnect and shutdown evidence. No production code changed.
 
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;

@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "task": "4B-02C",
+  "title": "External MCP client interoperability — Inspector fallback",
+  "baseCommit": "adbd5058a223bbad7806cd4a5d363000c0a44b1a",
+  "dotnetSdk": "10.0.402",
+  "platform": "x64",
+  "configuration": "Release",
+  "os": "Windows 11 Pro 10.0.26300",
+  "client": {
+    "product": "MCP Inspector",
+    "version": "2.13.0",
+    "mode": "mcpdo CLI",
+    "node": "22.22.2",
+    "selection": "No installed desktop client could launch a local stdio server and call tools directly: Claude Desktop and Cursor were absent; Codex CLI was not on PATH; VS Code 1.147.0 was present without a Copilot/tool-capable extension. The pinned official Inspector was used as the documented fallback and this result is recorded as Inspector interoperability, not a third-party product acceptance.",
+    "webOrTuiRun": false
+  },
+  "protocol": {
+    "negotiatedVersion": "2025-11-25",
+    "era": "legacy",
+    "serverInfo": {
+      "name": "Rug read-only inspection",
+      "version": "1.0.0"
+    },
+    "transport": "stdio -> Rug.Mcp.Relay -> named pipe -> WinUI host",
+    "tools": [
+      "rug_get_instance",
+      "rug_list_instances",
+      "rug_list_plugins"
+    ],
+    "annotations": "readOnlyHint=true, openWorldHint=false for all three tools"
+  },
+  "build": {
+    "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 -warnaserror",
+    "exitCode": 0,
+    "warnings": 0,
+    "errors": 0,
+    "log": {
+      "path": "artifacts/4b02c-build-release.log",
+      "sha256": "e76752b777839996dd3ffb74e63d5575dfc4d95e706cf72ba7fac8e2f4005c08"
+    }
+  },
+  "finalRun": {
+    "output": "artifacts/4b02c-live-release-05",
+    "checksPassed": 36,
+    "checksTotal": 36,
+    "result": "PASS",
+    "report": {
+      "path": "artifacts/4b02c-live-release-05/report.json",
+      "sha256": "da823f01f5446349d08581ebfaf35fdd4ef87d1b9f114aacd7cc7ea944eb50f7"
+    },
+    "clientLog": {
+      "path": "artifacts/4b02c-live-release-05/mcpdo.log",
+      "sha256": "e970b314e9bf64f974e31a5fc86d0f18548c1891cf60c4af59624a7d42396584"
+    },
+    "hostLog": {
+      "path": "artifacts/4b02c-live-release-05/winui.stdout.log",
+      "sha256": "babb666ed6cf8a85bc0622105107b7788567c7f874a2e3b45f070f21fb67f56f"
+    },
+    "script": {
+      "path": "Rug.UI.Tests/McpExternalClient.ps1",
+      "sha256": "09784dcf71b54d873b78c1ee9a719e01136f7513fbc40b783104958a48c8dbdd"
+    }
+  },
+  "scenarios": {
+    "defaultSettings": {
+      "result": "PASS",
+      "detail": "No host identity, no descriptor directory and Create disabled before the first grant."
+    },
+    "configurationEntry": {
+      "result": "PASS",
+      "detail": "Rug Settings -> 只读 MCP 连接 selected the installation scope and displayed command/args. The command was the deployed mcp-relay/Rug.Mcp.Relay.exe; args contained one protected descriptor path. The Inspector connection used those values directly.",
+      "connectExit": 0,
+      "connectMs": 843,
+      "credentialWindowSeconds": 60,
+      "descriptorConsumed": true
+    },
+    "protocolNegotiation": {
+      "result": "PASS",
+      "detail": "mcpdo negotiated 2025-11-25 in the legacy era and reported the Rug server identity."
+    },
+    "readOnlyTools": {
+      "result": "PASS",
+      "detail": "tools/list returned exactly the three read-only tools; all carried readOnlyHint=true and openWorldHint=false. No control tool was advertised."
+    },
+    "installationScope": {
+      "result": "PASS",
+      "detail": "One plugin, two windowless runs (generations 1 and 2) of mcp_external_probe. The installation grant listed both runs and matched the run identities displayed by WinUI.",
+      "pluginId": "mcp_external_probe",
+      "instances": 2
+    },
+    "exactScope": {
+      "result": "PASS",
+      "detail": "The exact-instance grant listed only the selected run, read it as Running, and returned NotFound for the sibling. The catalog entry remained visible, without a second run.",
+      "visibleInstances": 1,
+      "siblingError": "NotFound"
+    },
+    "revoke": {
+      "result": "PASS",
+      "detail": "Revoking the exact connection in Rug changed the row to 已撤销连接, removed its descriptor, made the exact client query fail, and left the installation connection able to list both runs.",
+      "exactClientExit": 1,
+      "exactClientMessage": "Connection closed",
+      "installationInstancesAfterRevoke": 2
+    },
+    "reconnectOriginalArgs": {
+      "result": "PASS",
+      "detail": "Launching the original relay command and consumed descriptor again exited 1. A consumed one-time credential cannot be reused; a new Rug authorization is required.",
+      "exitCode": 1
+    },
+    "freshGrant": {
+      "result": "PASS",
+      "detail": "A new authorization created from Rug connected with the same Inspector client; tools/list returned three tools and rug_list_instances returned both runs."
+    },
+    "shutdown": {
+      "result": "PASS",
+      "detail": "Closing the WinUI window exited 0 after the ordered MCP drain and scheduler disposal. Both live Inspector queries then failed, two relay processes before shutdown became zero, the descriptor directory held zero JSON files, and the mcpdo daemon stopped.",
+      "hostExitCode": 0,
+      "relayProcessesBefore": 2,
+      "relayProcessesAfter": 0,
+      "descriptorFilesAfter": 0,
+      "daemonRunningAfterStop": false
+    }
+  },
+  "preservedFailures": [
+    {
+      "run": "artifacts/4b02c-live-release-01",
+      "stage": "configuration / launch-argument read",
+      "symptom": "The harness read the protected descriptor with Get-Content and the host's open write handle denied that share mode.",
+      "productDefect": false,
+      "disposition": "Read the descriptor with FileShare.ReadWrite|Delete; the first raw run remains preserved."
+    },
+    {
+      "run": "artifacts/4b02c-live-release-02",
+      "stage": "authorization / exact-scope assertion",
+      "symptom": "rug_get_instance for the sibling returned isError=true with text NotFound as required, but mcpdo reports tool-level errors with exit code 5; the harness treated the nonzero exit as an unparseable reply.",
+      "productDefect": false,
+      "disposition": "Parse the JSON body independently of the client exit code; the actual denial was correct."
+    },
+    {
+      "run": "artifacts/4b02c-live-release-03",
+      "stage": "revocation UI evidence capture",
+      "symptom": "The selected grant row was present, but a 500 ms grant refresh transiently emptied the selection read just before revoke.",
+      "productDefect": false,
+      "disposition": "Wait and reselect the immutable connection ID before invoking revoke; the authorization and revocation behavior was not changed."
+    },
+    {
+      "run": "artifacts/4b02c-live-release-04",
+      "stage": "complete pass before host-binding field was added",
+      "symptom": "All scenarios passed; the evidence index lacked the installation connection short ID and host-binding assertion.",
+      "productDefect": false,
+      "disposition": "Added the descriptor-host match and repeated the complete Release matrix as run 05."
+    }
+  ],
+  "artifactStorage": "Raw reports, mcpdo logs and WinUI stdout remain in the gitignored artifacts/ directories. This index contains no credential, descriptor content, descriptor path or user path.",
+  "notRun": [
+    "Third-party MCP client product: no installed desktop client could call local stdio tools; Inspector 2.13.0 is the documented fallback.",
+    "Inspector Web and TUI clients: only the mcpdo CLI was run.",
+    "Waiting-grant natural 60-second expiry: covered by 4B-02B, not repeated here.",
+    "Debug x64 live matrix: no production code changed; Release was the requested target.",
+    "MSIX/packaged deployment, remote or network access, different Windows accounts/elevation.",
+    "Control tools, model calls, input automation and plugin start/stop from the MCP client."
+  ],
+  "productionCodeChanged": false
+}
