@@ -34,8 +34,9 @@ the round-05 raw client log through the same predicates.
 4C-01 [anomaly notification acceptance](../docs/phase4/4C-01.md) runs
 `--notification-tests` against the real scheduler/recovery flow with a
 controlled Fake sink: committed AwaitingHuman, dedupe/isolation, archive
-failure, missing identity, Stop/revoke precedence, bounded queue, sink
-fault/hang and host shutdown. Repeat with Debug and Release x64.
+failure (including a real `AnomalyLogger` write failure), missing identity,
+Stop/revoke precedence, bounded queue, sink fault/hang and host shutdown with a
+blocking cancellation callback. Repeat with Debug and Release x64.
 
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its

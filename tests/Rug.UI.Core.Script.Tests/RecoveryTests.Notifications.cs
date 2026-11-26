@@ -10,6 +10,7 @@ internal static partial class RecoveryTests
     public static async Task RunNotificationsAsync()
     {
         await RealArchiveAsync();
+        await RealArchiveWriteFailureAsync();
         await AwaitingHumanNotificationAsync();
         await DuplicateAndIsolationAsync();
         await DedupeWindowAsync();
@@ -20,7 +21,8 @@ internal static partial class RecoveryTests
         await QueueLimitsAsync();
         await SinkFailureAndHangAsync();
         await HostShutdownAsync();
-        Console.WriteLine("4C-01 notification PASS: committed AwaitingHuman, dedupe/isolation, archive failure, missing identity, Stop/revoke precedence, bounded queue, sink fault/hang and host shutdown");
+        await ShutdownCancellationBudgetAsync();
+        Console.WriteLine("4C-01 notification PASS: committed AwaitingHuman, dedupe/isolation, real archive IO failure, missing identity, Stop/revoke precedence, bounded queue, sink fault/hang and shutdown budget");
     }
 
     private static NotificationDispatcher Dispatcher(Sink sink, int capacity = 64, TimeSpan? shutdown = null) =>
@@ -53,6 +55,26 @@ internal static partial class RecoveryTests
         Check(!json.Contains(f.Root, StringComparison.Ordinal) && !json.Contains(".png", StringComparison.Ordinal) &&
             !json.Contains("bounded business context", StringComparison.Ordinal),
             "real archive path or detail leaked into the event");
+    }
+
+    private static async Task RealArchiveWriteFailureAsync()
+    {
+        var sink = new Sink();
+        NotificationDispatcher dispatcher = Dispatcher(sink);
+        await using var f = await Fixture.CreateAsync(Script(true), realArchive: true, notifications: dispatcher);
+        // A file at the archive path makes the real AnomalyLogger fail before any record exists.
+        await File.WriteAllTextAsync(Path.Combine(f.Root, "incidents"), "blocks the archive directory");
+        var c = await f.StartAsync();
+        await Bound(c.Completion);
+        Check(c.TaskStatus == AutomationTaskStatus.Faulted, "real archive IO failure did not fault");
+        Check(c.RecoveryIncidentId is null && !c.RecoveryIncidentArchived,
+            "failed archive still reported a committed incident");
+        Check(dispatcher.Snapshot.Enqueued == 1 && dispatcher.Snapshot.Skipped == 0,
+            $"real archive IO failure enqueued {dispatcher.Snapshot.Enqueued} events instead of the Faulted fallback");
+        await Until(() => sink.Count == 1);
+        NotificationEvent e = sink.Snapshot().Single();
+        Check(e.Kind == NotificationKind.Faulted && e.IncidentId is null &&
+            e.ReasonCode == NotificationReasonCodes.Faulted, "real archive IO failure did not emit the Faulted fallback");
     }
 
     private static async Task AwaitingHumanNotificationAsync()
@@ -289,6 +311,26 @@ internal static partial class RecoveryTests
         }
     }
 
+    private static async Task ShutdownCancellationBudgetAsync()
+    {
+        var sink = new Sink { Hold = true, BlockCancellation = true };
+        NotificationDispatcher dispatcher = Dispatcher(sink, shutdown: TimeSpan.FromMilliseconds(100));
+        Check(dispatcher.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued }, "budget fixture enqueue");
+        await Bound(sink.Entered.Task);
+        // Run CloseAsync off the test thread so a synchronous cancel callback cannot hang the suite.
+        Task close = Task.Run(async () => await dispatcher.CloseAsync());
+        await Bound(sink.CancellationEntered.Task); // Cancellation is now blocked inside a sink callback.
+        Task finished = await Task.WhenAny(close, Task.Delay(TimeSpan.FromSeconds(2)));
+        Check(ReferenceEquals(finished, close) && close.IsCompletedSuccessfully,
+            "shutdown waited for a blocking cancellation callback");
+        Check(dispatcher.Snapshot.ShutdownTimedOut == 1,
+            "blocking cancellation callback bypassed the shutdown budget");
+        sink.CancellationRelease.TrySetResult();
+        sink.Release.TrySetResult();
+        await Bound(close);
+        Check(dispatcher.Snapshot.Closed, "dispatcher did not close after the blocked callback returned");
+    }
+
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -299,8 +341,9 @@ internal static partial class RecoveryTests
     private sealed class Sink : INotificationSink
     {
         private readonly List<NotificationEvent> _events = [];
-        public bool Throw, Hold, IgnoreCancellation;
+        public bool Throw, Hold, IgnoreCancellation, BlockCancellation;
         public readonly TaskCompletionSource Entered = Signal(), Release = Signal();
+        public readonly TaskCompletionSource CancellationEntered = Signal(), CancellationRelease = Signal();
         public int Count { get { lock (_events) return _events.Count; } }
         public NotificationEvent[] Snapshot() { lock (_events) return _events.ToArray(); }
         public async ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
@@ -309,6 +352,16 @@ internal static partial class RecoveryTests
             lock (_events) _events.Add(notification);
             Entered.TrySetResult();
             if (!Hold) return;
+            if (BlockCancellation)
+            {
+                using var registration = cancellationToken.Register(() =>
+                {
+                    CancellationEntered.TrySetResult();
+                    CancellationRelease.Task.GetAwaiter().GetResult();
+                });
+                await Release.Task;
+                return;
+            }
             if (IgnoreCancellation) await Release.Task;
             else await Release.Task.WaitAsync(cancellationToken);
         }

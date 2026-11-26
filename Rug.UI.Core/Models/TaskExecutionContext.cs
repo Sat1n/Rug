@@ -49,7 +49,13 @@ public sealed partial class TaskExecutionContext
 
     public RunIdentity Identity { get; }
     internal ExecutionTraceHandle? Trace { get; set; }
-    internal Guid? RecoveryIncidentId { get; set; }
+    private Guid? _recoveryIncidentId;
+    private volatile bool _recoveryIncidentArchived;
+    internal Guid? RecoveryIncidentId => _recoveryIncidentId;
+    /// <summary>True only after the anomaly record was durably written. An allocated ID alone is not an archive.</summary>
+    internal bool RecoveryIncidentArchived => _recoveryIncidentArchived;
+    internal void ResetIncidentArchive() { _recoveryIncidentId = null; _recoveryIncidentArchived = false; }
+    internal void CommitIncidentArchive(Guid incidentId) { _recoveryIncidentId = incidentId; _recoveryIncidentArchived = true; }
     internal string? TraceStopCause;
     public CheckpointOrigin? CheckpointOrigin { get; internal set; }
     internal void CommitCheckpointStart(CheckpointStartBoundary boundary, CancellationToken original,

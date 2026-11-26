@@ -26,33 +26,34 @@
       },
       {
         "path": "Rug.UI.Core/Services/NotificationDispatcher.cs",
-        "sha256": "d35f27e60790da47bc1c20d4f4229393b84bee74e2e35184821540bc52fcac01"
+        "sha256": "601e1e53c97a25566826ed423b28a86bd4ac193deeae2bfe221411ab5e8865ff"
       },
       {
         "path": "Rug.UI.Core/Services/RecoveryCoordinator.cs",
-        "sha256": "16e789e812e997a8160dec76db146c252392f922162d445caa623813ecc5d3c6"
+        "sha256": "e59b1b2780e08e3eab39077bc86aa2bb1cc520030b13e5f89a07e2f608686581"
       },
       {
         "path": "Rug.UI.Core/Services/TaskScheduler.cs",
-        "sha256": "899ba3d92f6b6a3eefb750d8e56404d352b0863f167e956b460b9f853dc53757"
+        "sha256": "a29f645f981a3f72b75773fcd4a54e23762f0c5c541214568eae9e3d31b0abff"
       },
       {
         "path": "Rug.UI.Core/Models/TaskExecutionContext.cs",
-        "sha256": "50cb840e4fbbd1d3ea33aea825874d839b99ab71428977895125dc45dce20b64"
+        "sha256": "08574bece22450da7d60e823e2051e30c1168caa54e9a4f8744498c8c1e1c8ab"
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Notifications.cs",
-        "sha256": "08a2af7495ebce4cc99eb1a0e88002676ff52da65d7e2c24e602467dfc277f96"
+        "sha256": "c63b3a3b5f087bffd7953dd567fad86759423c347147ecbb7e94b13b8d698248"
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.cs",
-        "sha256": "990c2cebe56436ed71c555c7dcc58c1b0162532a71981cf56bdd86224d50ab46"
+        "sha256": "844b1a9b544a3d83c2924813155f3f11cb12ad27b81e7ac80b31399622822419"
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/Program.cs",
         "sha256": "0a09012116f1c31026e5c69eab499d406c39cd797dce01fac6972a58df1b6eea"
       }
-    ]
+    ],
+    "contractSha256": "11543e024f182ef9b5972235c4812b99c51d1f029d7421b3ebb7b193d4cc3e6a"
   },
   "queue": {
     "enabledByDefault": false,
@@ -66,7 +67,9 @@
     "shutdownTimeoutSeconds": 2,
     "latePublish": "ClosingRejected",
     "queuedCancel": "ClosingCancelled",
-    "nonCooperativeSink": "ShutdownTimedOut; host shutdown continues"
+    "nonCooperativeSink": "ShutdownTimedOut; host shutdown continues",
+    "shutdownBudget": "armed before cancellation is initiated; cancellation runs off the closing thread and outside the dispatcher gate",
+    "faultedSuppression": "only a committed archive (RecoveryIncidentArchived); an allocated ID before a failed write is not an archive"
   },
   "builds": [
     {
@@ -76,8 +79,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-evidence/build-core-Debug.log",
-      "sha256": "06ff2ddf88712875c19d8069a832d813310c5bf56806250a6b2ea47676c45455"
+      "log": "artifacts/4c01-fix/final/build-core-Debug.log",
+      "sha256": "fb484932d8c1a080ee1f710b3b52ae9d0b9d89001eab812160aa6051f788d00a"
     },
     {
       "configuration": "Release",
@@ -86,8 +89,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-evidence/build-core-Release.log",
-      "sha256": "04a888fe28ec75c6f18a5c91a19254bda2ecd3c2b62802b88a56684c4c9c68c4"
+      "log": "artifacts/4c01-fix/final/build-core-Release.log",
+      "sha256": "3b9b3cf1b56466a4e86d12639a502549556007c4f210573e8891593eb8a90dec"
     },
     {
       "configuration": "Debug",
@@ -96,8 +99,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-evidence/build-tests-Debug.log",
-      "sha256": "2e9932e7c95fbf7990dfd5053ded19ae6ef720760cfa76954aa26bfc20b3a15d"
+      "log": "artifacts/4c01-fix/final/build-tests-Debug.log",
+      "sha256": "dd4fb3937baee4348cf3f5ba2ac4e489892bf68d46030a7aab550c57a4651b80"
     },
     {
       "configuration": "Release",
@@ -106,8 +109,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-evidence/build-tests-Release.log",
-      "sha256": "61435fb391e901790c2bfb1f0db4f91993cc95a966b1ad391c0b560fca88a414"
+      "log": "artifacts/4c01-fix/final/build-tests-Release.log",
+      "sha256": "2b798fa61a4666d58abeac3a3103d3e7e986a08c6ff2a8c29f76d4ebf005e6d3"
     },
     {
       "configuration": "Debug",
@@ -116,8 +119,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-evidence/build-ui-Debug.log",
-      "sha256": "b91ef50a870dccc407f7e8ea73ffa466406181064dbca890a45e246a20ef27e7"
+      "log": "artifacts/4c01-fix/final/build-ui-Debug.log",
+      "sha256": "ee54767f86e764d1dc99cffdb894513d705674b37bedf41c153fcf48e4ec58c9"
     },
     {
       "configuration": "Release",
@@ -126,8 +129,8 @@
       "exitCode": 0,
       "warnings": 0,
       "errors": 0,
-      "log": "artifacts/4c01-evidence/build-ui-Release.log",
-      "sha256": "5569a29060c9241e728f0f3c7124f7a0eeee00634aa08a138b861bf703c256b1"
+      "log": "artifacts/4c01-fix/final/build-ui-Release.log",
+      "sha256": "e34a62d38e1c32e065f333fbd90d2206f9fec17fbf58ff263b64a23ff382b048"
     }
   ],
   "tests": {
@@ -137,20 +140,20 @@
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --notification-tests",
         "exitCode": 0,
         "result": "PASS",
-        "log": "artifacts/4c01-evidence/notification-Debug.log",
-        "sha256": "e8c8362d9bae98fbd2901e337e30edc2be35cdaacfc84a9f8e7417ca21337933",
-        "checks": 40,
-        "scenarios": 11
+        "log": "artifacts/4c01-fix/final/notification-Debug.log",
+        "sha256": "cc8e8b4473f8fc9addbb10f8a4f8ac19cc0cf36cdf43f3d6beb9cbc32d984730",
+        "checks": 48,
+        "scenarios": 13
       },
       {
         "configuration": "Release",
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --notification-tests",
         "exitCode": 0,
         "result": "PASS",
-        "log": "artifacts/4c01-evidence/notification-Release.log",
-        "sha256": "e8c8362d9bae98fbd2901e337e30edc2be35cdaacfc84a9f8e7417ca21337933",
-        "checks": 40,
-        "scenarios": 11
+        "log": "artifacts/4c01-fix/final/notification-Release.log",
+        "sha256": "cc8e8b4473f8fc9addbb10f8a4f8ac19cc0cf36cdf43f3d6beb9cbc32d984730",
+        "checks": 48,
+        "scenarios": 13
       }
     ],
     "recovery": [
@@ -159,7 +162,7 @@
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
         "exitCode": 0,
         "result": "PASS",
-        "log": "artifacts/4c01-evidence/recovery-Debug.log",
+        "log": "artifacts/4c01-fix/final/recovery-Debug.log",
         "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
       },
       {
@@ -167,7 +170,7 @@
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
         "exitCode": 0,
         "result": "PASS",
-        "log": "artifacts/4c01-evidence/recovery-Release.log",
+        "log": "artifacts/4c01-fix/final/recovery-Release.log",
         "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
       }
     ],
@@ -178,7 +181,7 @@
         "exitCode": 0,
         "result": "PASS",
         "hostClose": "Host close admission passed: blocked cancellation callback, two real Lua runs, normal shared cleanup",
-        "log": "artifacts/4c01-evidence/lifecycle-Debug.log",
+        "log": "artifacts/4c01-fix/final/lifecycle-Debug.log",
         "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
       },
       {
@@ -187,7 +190,7 @@
         "exitCode": 0,
         "result": "PASS",
         "hostClose": "Host close admission passed: blocked cancellation callback, two real Lua runs, normal shared cleanup",
-        "log": "artifacts/4c01-evidence/lifecycle-Release.log",
+        "log": "artifacts/4c01-fix/final/lifecycle-Release.log",
         "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
       }
     ],
@@ -203,8 +206,8 @@
           "1/1"
         ],
         "result": "PASS",
-        "log": "artifacts/4c01-evidence/host-exit-Debug.log",
-        "sha256": "8453aab72eb44a2fd827c13f6c42ba563d9050f3d9ca9f97030505b8962f02d6"
+        "log": "artifacts/4c01-fix/final/host-exit-Debug.log",
+        "sha256": "119c44578001d3ca8c217ade8c0f5e431b791279a599a70953514ee455bf37f7"
       },
       {
         "configuration": "Release",
@@ -217,13 +220,14 @@
           "1/1"
         ],
         "result": "PASS",
-        "log": "artifacts/4c01-evidence/host-exit-Release.log",
-        "sha256": "8a5f14253de74fa3c35ebf8c089d63e7e5c1cb1b56dbc557905fe9f545dc4b43"
+        "log": "artifacts/4c01-fix/final/host-exit-Release.log",
+        "sha256": "b5f856fdf4901379a8f589c8174e6ab6792820ed45a69ac3ef6e2b6f1924c5fa"
       }
     ]
   },
   "scenarios": [
     "real AnomalyLogger archive: event incident ID matches host state and the on-disk record",
+    "real AnomalyLogger write failure: Faulted fallback with no incident identity",
     "committed AwaitingHuman event with host incident ID and exact payload fields",
     "duplicate AwaitingHuman suppressed by incident+channel dedupe",
     "different incidents and different channels isolated",
@@ -237,15 +241,45 @@
     "sink ignores cancellation and task still stops",
     "host close rejects late publishes and drains queued items",
     "host close with a stuck sink records ShutdownTimedOut without hanging",
+    "suppressed AwaitingHuman duplicate after a blocked archive",
+    "blocking cancellation callback cannot extend the 100 ms close budget",
     "dedupe window expiry allows the same incident after the documented window"
   ],
-  "artifactStorage": "Raw logs and exit files remain in the gitignored artifacts/4c01-evidence directory. The committed index contains no user path, incident record or sink payload.",
+  "artifactStorage": "Raw logs and exit files remain in the gitignored artifacts/4c01-fix/final directory. The committed index contains no user path, incident record or sink payload.",
   "notRun": [
     "No application sink is registered; production notification delivery remains off by default.",
     "No real external sink product (email, chat, webhook, network) was exercised.",
     "No persistence, retry, delivery acknowledgment or cross-process queue.",
     "No user-facing notification UI or model-generated summary.",
-    "One attempt per event is intentional; no retry path exists."
+    "One attempt per event is intentional; no retry path exists.",
+    "No real external notification product was exercised; only the controlled Fake sink is used."
   ],
-  "productionCodeChanged": true
+  "productionCodeChanged": true,
+  "reviewBaseCommit": "ae33e35",
+  "reviewFix": {
+    "baseCommit": "ae33e35",
+    "findings": [
+      {
+        "id": "P1",
+        "title": "Cancellation callback bypassed the shutdown budget",
+        "before": "CloseAsync cancelled under the dispatcher lock before starting the timeout; a 450 ms cancellation callback exceeded a 100 ms budget while ShutdownTimedOut stayed 0.",
+        "after": "Close admission and one shared close task are established first; the budget is armed before cancellation; Cancel runs on a worker outside the gate. The budget covers callbacks, consumer drain and cancellation propagation.",
+        "regression": "ShutdownCancellationBudgetAsync: 100 ms budget, sink callback blocked on a gate, close must finish while the callback is blocked and record ShutdownTimedOut=1.",
+        "negativeControl": "artifacts/4c01-fix/p1-old-order.log",
+        "negativeControlSha256": "59eb4431a95bef76395a067b520c90c8549655a474b04c16acd4c6556d29ee73"
+      },
+      {
+        "id": "P2",
+        "title": "Allocated incident ID masked a failed archive",
+        "before": "AnomalyLogger published RecoveryIncidentId before capture and IO; the scheduler treated any ID as an archived incident, so a real write failure suppressed the Faulted fallback and enqueued nothing.",
+        "after": "RecoveryIncidentArchived is set only after both archive files are written; the scheduler suppresses Faulted only on that committed flag. A reset clears both fields before each archive.",
+        "regression": "RealArchiveWriteFailureAsync: a file blocks the real archive directory, the run faults with no incident identity and exactly one Faulted event is enqueued.",
+        "negativeControl": "artifacts/4c01-fix/p2-old-timing.log",
+        "negativeControlSha256": "51edc9305d7d7b34bfd629861ab287dccf3770f9edbeb0475aeff149aac85324"
+      }
+    ],
+    "notificationChecks": 48,
+    "notificationScenarios": 13,
+    "negativeControlsFailedAsExpected": true
+  }
 }

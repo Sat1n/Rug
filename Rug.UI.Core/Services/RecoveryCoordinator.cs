@@ -121,7 +121,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             await context.DrainRecoveryBoundaryAsync().WaitAsync(context.Cancellation.Token).ConfigureAwait(false);
             Check(session);
             Update(session, RecoveryPhase.Archiving);
-            context.RecoveryIncidentId = null; // A custom/legacy logger may not issue an incident identity.
+            context.ResetIncidentArchive(); // A custom/legacy logger may not issue a committed incident.
             session.Record = await ActualAsync(session, () => _logger.LogAnomalyAsync(context,
                 session.Request.Scenario, session.Request.Context)).ConfigureAwait(false);
             Check(session);

@@ -35,8 +35,8 @@ public sealed class AnomalyLogger : IAnomalyLogger
         ArgumentNullException.ThrowIfNull(detail);
 
         // Boundary snapshot precedes capture/encoding/IO. It is not an exact fault timestamp.
+        // The identity becomes visible on the context only after both files are committed.
         Guid incidentId=Guid.NewGuid();
-        context.RecoveryIncidentId = incidentId;
         IncidentTraceLink link=context.Trace is {} trace?trace.Owner.IncidentBoundary(trace,ExecutionTraceScope.Current.Value):new("Unavailable");
         var recovery=context.Snapshot.Recovery;
 
@@ -78,6 +78,7 @@ public sealed class AnomalyLogger : IAnomalyLogger
             File.Delete(jsonPath);
             throw;
         }
+        context.CommitIncidentArchive(incidentId);
         _logger.LogWarning("[Anomaly Detected] Plugin {PluginId}, instance {InstanceId}: {Reason}. Record: {Path}",
             context.PluginId, context.InstanceId, reason, jsonPath);
         return jsonPath;

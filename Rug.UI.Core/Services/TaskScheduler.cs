@@ -676,7 +676,7 @@ public sealed partial class TaskScheduler : ITaskScheduler
     }
     private void PublishFaulted(TaskExecutionContext context)
     {
-        if (_notifications is null || context.RecoveryIncidentId is not null) return;
+        if (_notifications is null || context.RecoveryIncidentArchived) return;
         var notification = new NotificationEvent(NotificationEvent.CurrentVersion,
             NotificationKind.Faulted, NotificationChannels.Host, null,
             context.PluginId, context.InstanceId, context.RunGeneration, context.TargetBindingId,

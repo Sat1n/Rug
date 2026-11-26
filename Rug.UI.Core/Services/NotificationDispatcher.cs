@@ -127,11 +127,25 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
         {
             if (_closeTask is not null) return new(_closeTask);
             _closed = true;
-            _closing?.Cancel();
             _queue?.Writer.TryComplete();
+            // The shared close task arms the budget before cancellation is initiated.
             close = _closeTask = CloseCoreAsync();
         }
+        // Never run sink/consumer cancellation callbacks on the closing thread or under the gate.
+        // A blocked callback is bounded by the budget already started above.
+        _ = Task.Run(CancelForShutdown);
         return new(close);
+    }
+
+    private void CancelForShutdown()
+    {
+        try { _closing?.Cancel(); }
+        catch (ObjectDisposedException) { }
+        catch (AggregateException error)
+        {
+            _logger.LogWarning("Notification cancellation callback failed: {Type}",
+                error.InnerException?.GetType().Name ?? error.GetType().Name);
+        }
     }
 
     public ValueTask DisposeAsync() => CloseAsync();

@@ -514,15 +514,15 @@ internal static partial class RecoveryTests
         public async Task<string> LogAnomalyAsync(TaskExecutionContext context, string reason, string detail)
         {
             if (Fail) throw new IOException("archive failed");
-            if (!OmitIncidentId)
-            {
-                Guid id = Guid.NewGuid();
-                context.RecoveryIncidentId = id;
-                lock (Issued) Issued.Add(id);
-            }
             ArchiveEntered?.TrySetResult();
             if (ArchiveRelease is { } release) await release.Task;
             await context.Capture.GrabFrameAsync();
+            if (!OmitIncidentId)
+            {
+                Guid id = Guid.NewGuid();
+                context.CommitIncidentArchive(id);
+                lock (Issued) Issued.Add(id);
+            }
             return OmitRecord ? null! : "test-only.json";
         }
     }

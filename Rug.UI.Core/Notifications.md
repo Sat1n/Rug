@@ -47,8 +47,10 @@ which receives only that record and a cancellation token.
   prevents the transition and the event. The commit checks terminal state,
   lifetime cancellation and the authorization lease under the lifecycle lock.
 - An independent `Faulted` event is published after the run commits `Faulted`
-  only when no incident ID exists. A run with an archived incident does not get
-  a second Faulted event.
+  only when no incident archive was **committed**. The incident identity becomes
+  visible on the run only after both archive files are durably written. An ID
+  allocated before a failed capture or write does not count as an archive and
+  does not suppress the Faulted fallback.
 - Publishing is synchronous and non-blocking. Task Stop and resource cleanup
   never await a sink.
 
@@ -66,10 +68,14 @@ owns one bounded in-process channel and one background consumer:
   the task and does not reserve a dedupe key for the dropped event.
 - One consumer, one delivery attempt per event. A sink exception is recorded as
   `Failed` with its type name only; it is not retried.
-- Close stops new publishes (`ClosingRejected`), cancels the consumer, drains
-  queued items as `ClosingCancelled`, and waits up to **2 seconds** for the
-  consumer. A sink that ignores cancellation leaves only `ShutdownTimedOut` and
-  a bounded background task; the host shutdown continues.
+- Close first closes admission and establishes one shared close task. The
+  shutdown budget is armed **before** cancellation is initiated; cancellation
+  then runs off the closing thread and outside the dispatcher lock. The budget
+  therefore covers sink cancellation callbacks, consumer drain and cancellation
+  propagation. A blocking callback or a sink that ignores cancellation leaves
+  `ShutdownTimedOut` and a bounded background task; the host shutdown continues.
+  Queued items are drained as `ClosingCancelled`, and new publishes are
+  `ClosingRejected`.
 - `NotificationQueueSnapshot` exposes `Enqueued`, `Delivered`, `Duplicate`,
   `QueueFull`, `Failed`, `Skipped`, `Disabled`, `Invalid`, `ClosingCancelled`,
   `ClosingRejected`, `ShutdownTimedOut` and the last skip/failure reason.

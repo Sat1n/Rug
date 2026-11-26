@@ -171,13 +171,15 @@ It composes existing recovery contracts without adding a recovery or input polic
   missing record/ID calls `Skip` with `MissingArchivedRecord`/`MissingIncidentId`.
   Stop, cancellation or revocation that wins before the commit produces no event.
 * `TaskScheduler` publishes an independent `Faulted` event only when the run
-  commits `Faulted` with no incident ID. Runs with an archived incident do not
-  get a duplicate Faulted event.
+  commits `Faulted` with no committed incident archive. `RecoveryIncidentArchived`
+  is set only after both files are written; an ID allocated before a failed
+  write does not suppress the fallback.
 * `NotificationDispatcher` is optional and off by default. One bounded queue
   (64), one consumer, 5-minute/1,024-key dedupe, drop-on-full, one attempt per
   event. Publish never awaits the sink. The scheduler closes the publisher
-  during `DisposeAsync`; late publishes are rejected and a non-cooperative sink
-  is bounded by `ShutdownTimedOut`.
+  during `DisposeAsync`; close arms its budget before cancelling off-thread, so
+  a blocking cancellation callback or non-cooperative sink is bounded by
+  `ShutdownTimedOut`.
 * Full payload, limits, counters and composition: [Notifications](Notifications.md).
 
 ## Anomaly black box and recovery (3.5-06B-01)
