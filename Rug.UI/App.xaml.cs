@@ -100,6 +100,8 @@ public partial class App : Application
                 return registry;
             });
             services.AddSingleton<IRecoveryValidatorRegistry>(p => p.GetRequiredService<RecoveryValidatorRegistry>());
+            services.AddSingleton<HostNotificationEntry>();
+            services.AddSingleton<INotificationPublisher>(p => p.GetRequiredService<HostNotificationEntry>());
             services.AddSingleton<IRecoveryCoordinator, RecoveryCoordinator>();
             services.AddSingleton<ICheckpointStore>(_ => new FileCheckpointStore(Environment.GetEnvironmentVariable("RUG_CHECKPOINT_ROOT")));
             services.AddSingleton<ICheckpointNodeRegistry>(_ =>
@@ -158,7 +160,8 @@ public partial class App : Application
                 checkpointStore: provider.GetRequiredService<ICheckpointStore>(),
                 checkpointRestores: provider.GetRequiredService<ICheckpointRestoreRegistry>(),
                 updateCompatibility: provider.GetRequiredService<IRuntimeUpdateCompatibilityRegistry>(),
-                traces:provider.GetRequiredService<ExecutionTraceRecorder>()));
+                traces:provider.GetRequiredService<ExecutionTraceRecorder>(),
+                notifications:provider.GetRequiredService<INotificationPublisher>()));
             services.AddSingleton<IAutomationGateway>(provider => provider.GetRequiredService<ITaskScheduler>().Gateway);
             services.AddSingleton(provider => CreatedMcpConnections = new McpConnections(
                 provider.GetRequiredService<ITaskScheduler>(),

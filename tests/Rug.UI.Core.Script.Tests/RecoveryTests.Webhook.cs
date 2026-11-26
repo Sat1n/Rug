@@ -2,7 +2,11 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -22,8 +26,10 @@ internal static partial class RecoveryTests
         await WebhookTimeoutAsync();
         await WebhookFaultedNullAsync();
         await WebhookSummaryInjectionAsync();
+        await WebhookHttpsValidAsync();
+        await WebhookHttpsUntrustedAsync();
         await WebhookStopAndShutdownAsync();
-        Console.WriteLine("4C-02A webhook PASS: HTTPS/loopback policy, transport failure, incident-bound POST, duplicate suppression, non-2xx, redirect non-follow, timeout, null Faulted identity, summary allowlist, task Stop and host cancellation");
+        Console.WriteLine("4C-02A webhook PASS: HTTPS/loopback policy, transport failure, incident-bound POST, duplicate suppression, non-2xx, redirect non-follow, timeout, null Faulted identity, summary allowlist, TLS valid/untrusted, task Stop and host cancellation");
     }
 
     private static async Task WebhookConfigurationAsync()
@@ -213,6 +219,74 @@ internal static partial class RecoveryTests
         await dispatcher.CloseAsync();
     }
 
+    private static async Task WebhookHttpsValidAsync()
+    {
+        using X509Certificate2 certificate = CreateTestCertificate();
+        await using var receiver = new HttpReceiver { Certificate = certificate };
+        var handler = new SocketsHttpHandler
+        {
+            SslOptions = new SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = (_, presented, _, _) => presented is not null &&
+                    presented.GetCertHash(HashAlgorithmName.SHA256)
+                        .SequenceEqual(certificate.GetCertHash(HashAlgorithmName.SHA256))
+            }
+        };
+        var logger = new CaptureLogger<WebhookNotificationSink>();
+        await using var sink = new WebhookNotificationSink(receiver.Endpoint(),
+            new WebhookOptions(TimeSpan.FromSeconds(5)), allowInsecureLoopback: false, logger, handler);
+        var notification = new NotificationEvent(NotificationEvent.CurrentVersion, NotificationKind.AnomalyAwaitingHuman,
+            NotificationChannels.Host, Guid.NewGuid(), "recovery", Guid.NewGuid(), 1, null,
+            NotificationReasonCodes.AwaitingHuman, NotificationSummaries.AwaitingHuman, DateTimeOffset.UtcNow);
+        try { await sink.DeliverAsync(notification, CancellationToken.None); }
+        catch (Exception error) { throw new Exception($"valid test certificate path failed: {receiver.LastError ?? error}"); }
+        await Until(() => receiver.RequestCount == 1);
+        Check(receiver.IsHttps && sink.Snapshot.Succeeded == 1 && sink.Snapshot.LastHttpStatus == 200,
+            $"valid test certificate path failed: {receiver.LastError}");
+        using var body = JsonDocument.Parse(receiver.Requests.Single().Body);
+        Check(body.RootElement.GetProperty("incidentId").GetGuid() == notification.IncidentId,
+            "HTTPS webhook body did not carry the incident");
+    }
+
+    private static async Task WebhookHttpsUntrustedAsync()
+    {
+        using X509Certificate2 certificate = CreateTestCertificate();
+        await using var receiver = new HttpReceiver { Certificate = certificate };
+        var logger = new CaptureLogger<WebhookNotificationSink>();
+        await using var sink = new WebhookNotificationSink(receiver.Endpoint(),
+            new WebhookOptions(TimeSpan.FromSeconds(2)), logger);
+        var notification = new NotificationEvent(NotificationEvent.CurrentVersion, NotificationKind.Faulted,
+            NotificationChannels.Host, null, "recovery", Guid.NewGuid(), 1, null,
+            NotificationReasonCodes.Faulted, NotificationSummaries.Faulted, DateTimeOffset.UtcNow);
+        try { await sink.DeliverAsync(notification, CancellationToken.None); }
+        catch (HttpRequestException) { }
+        Check(sink.Snapshot.TransportFailed == 1 && sink.Snapshot.LastOutcome == WebhookDeliveryOutcome.TransportFailed,
+            "untrusted certificate was accepted or misclassified");
+        Check(receiver.RequestCount == 0, "untrusted certificate reached the HTTP request");
+        Check(!string.Join("\n", logger.Messages).Contains("https://", StringComparison.Ordinal),
+            "TLS failure log leaked the endpoint");
+    }
+
+    private static X509Certificate2 CreateTestCertificate()
+    {
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest("CN=127.0.0.1", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, false));
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(
+            X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, false));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+            new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, false));
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddIpAddress(IPAddress.Loopback);
+        san.AddDnsName("localhost");
+        request.CertificateExtensions.Add(san.Build());
+        using var ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1));
+        // Windows SslStream cannot use the ephemeral key returned by CreateSelfSigned, so round-trip
+        // through PKCS#12. LoadPkcs12 replaces the obsolete X509Certificate2(byte[], ...) constructor.
+        return X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pfx), "",
+            X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet);
+    }
+
     private static async Task WebhookSummaryInjectionAsync()
     {
         await using var receiver = new HttpReceiver();
@@ -330,6 +404,9 @@ internal static partial class RecoveryTests
         public bool Hold { get; init; }
         public bool Abort { get; init; }
         public TimeSpan Delay { get; init; }
+        public X509Certificate2? Certificate { get; init; }
+        public bool IsHttps => Certificate is not null;
+        public Exception? LastError { get; private set; }
         public int Port { get; }
 
         public HttpReceiver()
@@ -340,7 +417,8 @@ internal static partial class RecoveryTests
             _accept = AcceptAsync();
         }
 
-        public Uri Endpoint(string path = "/hook") => new($"http://127.0.0.1:{Port}{path}");
+        public Uri Endpoint(string path = "/hook") =>
+            new($"{(Certificate is null ? "http" : "https")}://127.0.0.1:{Port}{path}");
         public int RequestCount { get { lock (_gate) return _requests.Count; } }
         public Request[] Requests { get { lock (_gate) return _requests.ToArray(); } }
 
@@ -374,66 +452,85 @@ internal static partial class RecoveryTests
             {
                 using (client)
                 {
-                    NetworkStream stream = client.GetStream();
-                    byte[]? headerBytes = await ReadHeadersAsync(stream, _stop.Token);
-                    if (headerBytes is null) return;
-                    string headerText = Encoding.ASCII.GetString(headerBytes, 0, headerBytes.Length - 4);
-                    string[] lines = headerText.Split("\r\n", StringSplitOptions.None);
-                    if (lines.Length == 0) return;
-                    string[] requestLine = lines[0].Split(' ');
-                    if (requestLine.Length < 2) return;
-                    var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    for (int i = 1; i < lines.Length; i++)
+                    NetworkStream network = client.GetStream();
+                    if (Certificate is not null)
                     {
-                        int colon = lines[i].IndexOf(':');
-                        if (colon > 0) headers[lines[i][..colon].Trim()] = lines[i][(colon + 1)..].Trim();
+                        var ssl = new SslStream(network, leaveInnerStreamOpen: false);
+                        try
+                        {
+                            await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+                            { ServerCertificate = Certificate }, _stop.Token);
+                        }
+                        catch { ssl.Dispose(); throw; }
+                        using (ssl) await HandleHttpAsync(ssl);
+                        return;
                     }
-                    int contentLength = headers.TryGetValue("Content-Length", out string? lengthText) &&
-                        int.TryParse(lengthText, out int parsed) ? parsed : 0;
-                    if (contentLength is < 0 or > 1_048_576) return;
-                    byte[] bodyBytes = new byte[contentLength];
-                    int offset = 0;
-                    while (offset < bodyBytes.Length)
-                    {
-                        int read = await stream.ReadAsync(bodyBytes.AsMemory(offset), _stop.Token);
-                        if (read == 0) return;
-                        offset += read;
-                    }
-                    lock (_gate)
-                        _requests.Add(new Request(requestLine[0], requestLine[1],
-                            headers.GetValueOrDefault("Content-Type"), Encoding.UTF8.GetString(bodyBytes), headers));
-                    if (Abort) return;
-
-                    if (Delay > TimeSpan.Zero) await Task.Delay(Delay, _stop.Token);
-                    if (Hold) await Release.Task.WaitAsync(_stop.Token);
-                    if (_stop.IsCancellationRequested) return;
-
-                    byte[] responseBody = Encoding.UTF8.GetBytes(ResponseBody ?? "");
-                    string reason = StatusCode switch
-                    {
-                        200 => "OK", 204 => "No Content", 302 => "Found", 400 => "Bad Request",
-                        500 => "Internal Server Error", _ => "Status"
-                    };
-                    var response = new StringBuilder();
-                    response.Append($"HTTP/1.1 {StatusCode} {reason}\r\n");
-                    response.Append($"Content-Length: {responseBody.Length}\r\n");
-                    response.Append("Connection: close\r\n");
-                    if (RedirectLocation is { } location) response.Append($"Location: {location}\r\n");
-                    if (responseBody.Length > 0) response.Append("Content-Type: text/plain; charset=utf-8\r\n");
-                    response.Append("\r\n");
-                    await stream.WriteAsync(Encoding.ASCII.GetBytes(response.ToString()).AsMemory(), _stop.Token);
-                    if (responseBody.Length > 0)
-                        await stream.WriteAsync(responseBody.AsMemory(), _stop.Token);
-                    await stream.FlushAsync(_stop.Token);
+                    using (network) await HandleHttpAsync(network);
                 }
             }
             catch (OperationCanceledException) { }
-            catch (IOException) { }
-            catch (SocketException) { }
-            catch (ObjectDisposedException) { }
+            catch (AuthenticationException error) { LastError = error; }
+            catch (IOException error) { LastError = error; }
+            catch (SocketException error) { LastError = error; }
+            catch (ObjectDisposedException error) { LastError = error; }
+            catch (Exception error) { LastError = error; }
         }
 
-        private static async Task<byte[]?> ReadHeadersAsync(NetworkStream stream, CancellationToken token)
+        private async Task HandleHttpAsync(Stream stream)
+        {
+                byte[]? headerBytes = await ReadHeadersAsync(stream, _stop.Token);
+                if (headerBytes is null) return;
+                string headerText = Encoding.ASCII.GetString(headerBytes, 0, headerBytes.Length - 4);
+                string[] lines = headerText.Split("\r\n", StringSplitOptions.None);
+                if (lines.Length == 0) return;
+                string[] requestLine = lines[0].Split(' ');
+                if (requestLine.Length < 2) return;
+                var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 1; i < lines.Length; i++)
+                {
+                    int colon = lines[i].IndexOf(':');
+                    if (colon > 0) headers[lines[i][..colon].Trim()] = lines[i][(colon + 1)..].Trim();
+                }
+                int contentLength = headers.TryGetValue("Content-Length", out string? lengthText) &&
+                    int.TryParse(lengthText, out int parsed) ? parsed : 0;
+                if (contentLength is < 0 or > 1_048_576) return;
+                byte[] bodyBytes = new byte[contentLength];
+                int offset = 0;
+                while (offset < bodyBytes.Length)
+                {
+                    int read = await stream.ReadAsync(bodyBytes.AsMemory(offset), _stop.Token);
+                    if (read == 0) return;
+                    offset += read;
+                }
+                lock (_gate)
+                    _requests.Add(new Request(requestLine[0], requestLine[1],
+                        headers.GetValueOrDefault("Content-Type"), Encoding.UTF8.GetString(bodyBytes), headers));
+                if (Abort) return;
+
+                if (Delay > TimeSpan.Zero) await Task.Delay(Delay, _stop.Token);
+                if (Hold) await Release.Task.WaitAsync(_stop.Token);
+                if (_stop.IsCancellationRequested) return;
+
+                byte[] responseBody = Encoding.UTF8.GetBytes(ResponseBody ?? "");
+                string reason = StatusCode switch
+                {
+                    200 => "OK", 204 => "No Content", 302 => "Found", 400 => "Bad Request",
+                    500 => "Internal Server Error", _ => "Status"
+                };
+                var response = new StringBuilder();
+                response.Append($"HTTP/1.1 {StatusCode} {reason}\r\n");
+                response.Append($"Content-Length: {responseBody.Length}\r\n");
+                response.Append("Connection: close\r\n");
+                if (RedirectLocation is { } location) response.Append($"Location: {location}\r\n");
+                if (responseBody.Length > 0) response.Append("Content-Type: text/plain; charset=utf-8\r\n");
+                response.Append("\r\n");
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(response.ToString()).AsMemory(), _stop.Token);
+                if (responseBody.Length > 0)
+                    await stream.WriteAsync(responseBody.AsMemory(), _stop.Token);
+                await stream.FlushAsync(_stop.Token);
+        }
+
+        private static async Task<byte[]?> ReadHeadersAsync(Stream stream, CancellationToken token)
         {
             var bytes = new List<byte>(512);
             int state = 0;

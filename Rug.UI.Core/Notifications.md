@@ -6,12 +6,15 @@ outputs: [rug_ui]
 tags: [notifications, queue, host, phase4]
 ---
 
-# Notifications (4C-01)
+# Notifications (4C-01, 4C-02A, 4C-02B)
 
 Optional host notification delivery for committed anomaly and fault states.
-It is **off by default**: no sink is registered by the application, and an
-absent `INotificationPublisher` starts no queue or consumer. Acceptance injects
-a controlled Fake sink.
+It is **off by default**. The application registers one shared
+[HostNotificationEntry](Services/HostNotificationEntry.cs#class:HostNotificationEntry)
+as `INotificationPublisher`; that entry starts `Disabled` and creates no queue,
+consumer, sink or `HttpClient` until a trusted host explicitly enables one
+HTTPS destination. Reading its snapshot has no side effects. Acceptance injects
+a controlled Fake sink or an isolated loopback HTTPS receiver.
 
 ## Event contract
 
@@ -85,6 +88,9 @@ owns one bounded in-process channel and one background consumer:
 - `NotificationQueueSnapshot` exposes `Enqueued`, `Delivered`, `Duplicate`,
   `QueueFull`, `Failed`, `Skipped`, `Disabled`, `Invalid`, `ClosingCancelled`,
   `ClosingRejected`, `ShutdownTimedOut` and the last skip/failure reason.
+- `WorkCompletion` signals when the consumer and cancellation task really end,
+  independently of the bounded close task. The host entry uses it to defer sink
+  disposal until the actual work is finished.
 
 The dispatcher itself is in-process only. It has no persistence, retry or
 network path; the optional webhook adapter below is a separate sink.
@@ -93,16 +99,17 @@ network path; the optional webhook adapter below is a separate sink.
 
 [TaskScheduler](Services/TaskScheduler.cs#class:TaskScheduler) and
 [RecoveryCoordinator](Services/RecoveryCoordinator.cs#class:RecoveryCoordinator)
-accept an optional `INotificationPublisher`. The application passes none, so
-production remains disabled. A host that opts in shares one publisher with both
-objects; the scheduler closes it during ordered `DisposeAsync` after run
-cleanup. Closing is idempotent.
+accept an optional `INotificationPublisher`. The WinUI composition root
+registers one `HostNotificationEntry` singleton and passes the same instance to
+both objects, so a single enablement applies to every publisher path. The
+scheduler closes it during ordered `DisposeAsync` after run cleanup. Closing
+is idempotent.
 
 ## Webhook adapter (4C-02A)
 
 [WebhookNotificationSink](Services/WebhookNotificationSink.cs#class:WebhookNotificationSink)
 is an optional `INotificationSink` over one `HttpClient`. The dispatcher is
-unchanged; the application registers no sink.
+unchanged.
 
 - **Fixed target.** The absolute endpoint is supplied once at construction and
   never mutated. The public constructor accepts **HTTPS only**. Loopback HTTP is
@@ -142,7 +149,49 @@ host-cancel/invalid counters, the last outcome, HTTP status, incident ID,
 elapsed milliseconds and the configured request timeout. It contains no
 endpoint, headers or body.
 
+## Host enable, revoke and switch (4C-02B)
+
+[HostNotificationEntry](Services/HostNotificationEntry.cs#class:HostNotificationEntry)
+is the host-owned `INotificationPublisher` and `IAsyncDisposable`. It starts
+`Disabled` and creates nothing until `Enable(Uri, WebhookOptions?)` is called by
+a trusted host with one complete HTTPS destination and an explicit request
+budget. Endpoint and budget validation is enforced even when an internal test
+hook substitutes the sink; production reaches only the public HTTPS-only
+constructor. A second `Enable`, or one during a revoke, is refused; `Generation`
+increments only on a successful enable.
+
+`HostNotificationState` is `Disabled` (never enabled), `Enabled`, `Revoking`,
+`Revoked` or `Closed`. Only `Enabled` admits delivery. `Revoked` is distinct
+from `Disabled`: publishes after a revoke are `Closing` and counted in
+`ClosingPublishes`, while a never-enabled entry returns `Disabled` and counts
+`DisabledPublishes`. `Closed` is terminal and rejects `Enable`.
+
+`RevokeAsync` closes old admission synchronously inside the entry lock
+(`NotificationDispatcher.CloseAsync` sets the synchronous `Closed` boundary and
+completes the writer), then nulls the dispatcher and sink. The in-flight
+request is cancelled and the queue drained under the existing shutdown budget.
+The old queue and sink are never transferred to a new address; a fresh `Enable`
+creates a new generation with its own dispatcher, sink and zeroed diagnostics.
+An already-sent request may have been received by the peer, so its outcome is
+recorded exactly as observed. `DisposeWhenDrainedAsync` waits for
+`WorkCompletion` before disposing the sink, so a timed-out close still tracks
+the real work and does not release resources underneath it.
+
+`HostNotificationSnapshot` exposes only the state, generation, the existing
+queue and webhook snapshots, and the two publish counters. No endpoint,
+header, request body or response body appears in the snapshot or in host logs.
+The application registers this entry but no sink: until a trusted host enables
+a destination, notification delivery remains off.
+
+Acceptance uses a test certificate and an isolated loopback `TcpListener`/
+`SslStream` receiver. A valid certificate succeeds with the `incidentId`
+matching the archived record; an untrusted certificate fails as
+`transport_failed` with zero HTTP requests while the formal client keeps its
+default TLS chain validation. Test-only trust is injected through an internal
+handler factory and never reaches production composition.
+
 Offline and real-HTTP acceptance: [4C-02A](../docs/phase4/4C-02A.md).
+Host wiring and lifecycle: [4C-02B](../docs/phase4/4C-02B.md).
 
 ## Evidence
 

@@ -44,7 +44,13 @@ x64.
 with the real scheduler and an isolated loopback `TcpListener` receiver:
 incident-bound POST/field whitelist, summary allowlist, duplicate suppression, transport failure,
 non-2xx, redirect non-follow, timeout, null Faulted identity, task Stop and
-host cancellation. The sink is not registered by the application.
+host cancellation (extended with TLS valid/untrusted cases in 4C-02B).
+
+4C-02B [host notification acceptance](../docs/phase4/4C-02B.md) runs
+`--host-notification-tests` with the real scheduler and an isolated loopback
+HTTPS receiver: default off, explicit HTTPS enable, incident-bound delivery,
+revoke/switch timing gates, untrusted TLS, shared shutdown budget and deferred
+resource release. Repeat with Debug and Release x64.
 
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its

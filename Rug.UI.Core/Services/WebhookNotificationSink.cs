@@ -36,9 +36,9 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
         ILogger<WebhookNotificationSink>? logger = null)
         : this(endpoint, options, allowInsecureLoopback: false, logger) { }
 
-    /// <summary>Isolated loopback HTTP is reachable only through this internal test constructor.</summary>
+    /// <summary>Isolated loopback HTTP and TLS test trust are reachable only through this internal constructor.</summary>
     internal WebhookNotificationSink(Uri endpoint, WebhookOptions? options, bool allowInsecureLoopback,
-        ILogger<WebhookNotificationSink>? logger = null)
+        ILogger<WebhookNotificationSink>? logger = null, SocketsHttpHandler? handler = null)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         _options = options ?? WebhookOptions.Default;
@@ -47,13 +47,11 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
         ValidateEndpoint(endpoint, allowInsecureLoopback);
         _endpoint = endpoint;
         _logger = logger ?? NullLogger<WebhookNotificationSink>.Instance;
-        var handler = new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            UseProxy = false
-        };
-        _client = new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+        SocketsHttpHandler http = handler ?? new SocketsHttpHandler();
+        http.AllowAutoRedirect = false;
+        http.UseCookies = false;
+        http.UseProxy = false;
+        _client = new HttpClient(http, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
     }
 
     public WebhookDeliverySnapshot Snapshot
@@ -198,7 +196,7 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
         return JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions);
     }
 
-    private static void ValidateEndpoint(Uri endpoint, bool allowInsecureLoopback)
+    internal static void ValidateEndpoint(Uri endpoint, bool allowInsecureLoopback)
     {
         if (!endpoint.IsAbsoluteUri || string.IsNullOrEmpty(endpoint.Host))
             throw new ArgumentException("Webhook endpoint must be an absolute URL.", nameof(endpoint));

@@ -20,12 +20,16 @@ an external Inspector `mcpdo` client and records installation/exact scope,
 revocation, reconnect and shutdown evidence. No production code changed.
 
 [4C-01](../docs/phase4/4C-01.md) adds optional anomaly notification delivery.
-The application registers no sink, so the scheduler and recovery coordinator
-remain off by default. A host or acceptance fixture may inject one shared
-`INotificationPublisher`; the scheduler closes it during ordered shutdown.
+A host or acceptance fixture may inject one shared `INotificationPublisher`;
+the scheduler closes it during ordered shutdown.
 [4C-02A](../docs/phase4/4C-02A.md) adds an optional fixed-target
-`WebhookNotificationSink` over the same contract; the application still
-registers none.
+`WebhookNotificationSink` over the same contract.
+[4C-02B](../docs/phase4/4C-02B.md) registers one shared `HostNotificationEntry`
+as `INotificationPublisher` in the composition root and passes the same
+instance to the scheduler and the recovery coordinator. It starts disabled and
+creates no sink or HTTP client; a trusted host must explicitly enable a single
+HTTPS destination. Revoke closes admission synchronously and reuses the
+existing shutdown budget. No configuration UI or secret storage is added.
 
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;

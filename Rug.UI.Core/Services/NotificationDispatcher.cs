@@ -25,6 +25,8 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
     private readonly Dictionary<string, DateTimeOffset> _seen = new(StringComparer.Ordinal);
     private readonly TaskCompletionSource<Task> _cancellation =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _workCompletion =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task? _closeTask;
     private volatile bool _closed;
     private long _enqueued, _delivered, _duplicate, _queueFull, _failed, _skipped, _disabled, _invalid;
@@ -44,7 +46,7 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
         if (_options.ShutdownTimeout <= TimeSpan.Zero || _options.ShutdownTimeout > TimeSpan.FromSeconds(30))
             throw new ArgumentOutOfRangeException(nameof(options));
         if (_options.DedupeCapacity is < 1 or > 65536) throw new ArgumentOutOfRangeException(nameof(options));
-        if (sink is null) return;
+        if (sink is null) { _workCompletion.TrySetResult(); return; }
         _queue = Channel.CreateBounded<NotificationEvent>(new BoundedChannelOptions(_options.Capacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
@@ -60,6 +62,12 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
 
     /// <summary>Test-only gate before cancellation callbacks; production leaves it null.</summary>
     internal Action? BeforeCancellation { get; set; }
+
+    /// <summary>Test-only gate after admission and before the sink call; production leaves it null.</summary>
+    internal Action? BeforeDelivery { get; set; }
+
+    /// <summary>Completes when the consumer and cancellation task actually finish; not the bounded close task.</summary>
+    internal Task WorkCompletion => _workCompletion.Task;
 
     public NotificationQueueSnapshot Snapshot => new(
         Enabled, _closed, _options.Capacity, _options.DedupeWindow,
@@ -162,10 +170,13 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
 
     private async Task CloseCoreAsync()
     {
-        if (_consumer is null) return;
+        if (_consumer is null) { _workCompletion.TrySetResult(); return; }
         Task budget = Task.Delay(_options.ShutdownTimeout);
         Task cancellation = await _cancellation.Task.ConfigureAwait(false);
         Task work = Task.WhenAll(_consumer, cancellation);
+        _ = work.ContinueWith(task => { _ = task.Exception; _workCompletion.TrySetResult(); },
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously,
+            System.Threading.Tasks.TaskScheduler.Default);
         Task completed = await Task.WhenAny(work, budget).ConfigureAwait(false);
         if (!ReferenceEquals(completed, work))
         {
@@ -199,6 +210,12 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
                 // Close admission is the synchronous boundary; the token is only a wake-up.
                 // A delivery may not start after CloseAsync has closed admission, even if the
                 // asynchronous cancellation callback has not run yet.
+                if (_closed)
+                {
+                    Interlocked.Increment(ref _closingCancelled);
+                    continue;
+                }
+                BeforeDelivery?.Invoke();
                 if (_closed)
                 {
                     Interlocked.Increment(ref _closingCancelled);

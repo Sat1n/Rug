@@ -93,5 +93,7 @@ Rug/
 * **Phase 4:** [VLM and controlled recovery](Rug.Agent/README.md),
   [read-only MCP inspection](Rug.Mcp/README.md) and optional
   [anomaly notifications](Rug.UI.Core/Notifications.md), including a
-  fixed-target webhook adapter. The application still registers no sink.
+  fixed-target webhook adapter and [host enable/revoke wiring](docs/phase4/4C-02B.md).
+  The application registers one shared host notification entry, disabled by
+  default; no sink is created until a trusted host enables one HTTPS destination.
 * **Phase 5:** DevTools frame tracing/annotation, WebView2 container, demo plugin.
