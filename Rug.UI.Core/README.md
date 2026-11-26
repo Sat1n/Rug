@@ -194,9 +194,11 @@ It composes existing recovery contracts without adding a recovery or input polic
   HTTPS-only, loopback HTTP exists only behind an internal test constructor,
   embedded credentials are rejected and redirects are never followed.
 * One POST carries exactly `version`, `type`, `incidentId`, `reasonCode`,
-  `summary` and `occurredAt`. Only 2xx succeeds; HTTP rejection, transport
-  failure, the per-request timeout and host cancellation are distinct snapshot
-  outcomes. Logs contain only the result code, HTTP status and incident ID.
+  `summary` and `occurredAt`. `summary` is allowlisted to the fixed host value
+  for the event type; arbitrary text is invalid and sends nothing. Only 2xx
+  succeeds; HTTP rejection, transport failure, the per-request timeout and host
+  cancellation are distinct snapshot outcomes. Logs contain only the result
+  code, HTTP status and incident ID.
 * The application registers no sink. Delivery remains opt-in host composition;
   Task Stop never awaits the request, and host close cancels it in flight.
 

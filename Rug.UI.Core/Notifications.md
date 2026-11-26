@@ -114,8 +114,10 @@ unchanged; the application registers no sink.
 - **Fixed body.** One `POST` with `application/json` and exactly six fields:
   `version`, `type`, `incidentId`, `reasonCode`, `summary`, `occurredAt`.
   `type` is `anomaly.awaiting_human` or `run.faulted`; `incidentId` may be
-  `null` only for the independent Faulted event. Run identity, paths,
-  screenshots, exception text, Lua context and model output are never mapped.
+  `null` only for the independent Faulted event. `summary` must exactly equal
+  the fixed host summary for that type; arbitrary text, including a path, is
+  `invalid` and makes no request. Run identity, paths, screenshots, exception
+  text, Lua context and model output are never mapped.
 - **Outcomes.** Only 2xx is success. A non-2xx response is
   `http_rejected`; a connection/protocol failure is `transport_failed`; the
   per-request budget is `timeout`; dispatcher cancellation is `host_cancelled`;

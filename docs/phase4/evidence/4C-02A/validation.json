@@ -11,9 +11,9 @@
   ],
   "implementation": {
     "contract": "Rug.UI.Core/Notifications.md",
-    "contractSha256": "056315ac1016f55246d73fc9601e216397bb8c844a12ed529ae333f8e865af94",
+    "contractSha256": "d9b6c4e09cce29289f020d2ef8c384660b958e88fe83c77ba51b14500cb9cc5c",
     "taskDoc": "docs/phase4/4C-02A.md",
-    "taskDocSha256": "bfa001b73e5b34291b84054414ea07201cd4821d7f442223d6a81a481b1c16a2",
+    "taskDocSha256": "0187ccb17a0bc5667bd2963d160cdb48e5a69244bd94d6d043c3792e3fedbb1c",
     "files": [
       {
         "path": "Rug.UI.Core/Models/WebhookModels.cs",
@@ -21,11 +21,11 @@
       },
       {
         "path": "Rug.UI.Core/Services/WebhookNotificationSink.cs",
-        "sha256": "9f69971ee864ca68abd4c0a5be8fab9b1c3ee280b4652fdd5b584c75900b9ac9"
+        "sha256": "174481b48c2b6f4ec9887d8b75887bdd53c24f69414cf8e3de2c8f66402f154b"
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Webhook.cs",
-        "sha256": "30a3d5ab45929b8b4cdd6f440995eaf629eab1449947f773136fb0a2e17c3eb8"
+        "sha256": "703c728a5b15777594d54383a8329b4ff4231c6c0d52e2e00a2720044172bfe0"
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/Program.cs",
@@ -74,7 +74,7 @@
       "warnings": 0,
       "errors": 0,
       "log": "artifacts/4c02a-evidence/build-core-Debug.log",
-      "sha256": "7c9f3e080583dee3d91a41da4cc4ea82a5f34f0db14225fb49b614bf8568349b"
+      "sha256": "45bd7d4446b5ffe68b8eaf5eb6672d4ab20ed7f63e7ba1b7dfa44bf1751ad5c3"
     },
     {
       "configuration": "Release",
@@ -84,7 +84,7 @@
       "warnings": 0,
       "errors": 0,
       "log": "artifacts/4c02a-evidence/build-core-Release.log",
-      "sha256": "ab92b6e940967dbaecf2508300dbd23c8800ab2325e2be4bb633e671c14b5291"
+      "sha256": "812a5302246bda29f2ede9db28cb822e0d0d51afa96cf4438d924958977d5b2f"
     },
     {
       "configuration": "Debug",
@@ -94,7 +94,7 @@
       "warnings": 0,
       "errors": 0,
       "log": "artifacts/4c02a-evidence/build-tests-Debug.log",
-      "sha256": "96bc325bf29cfe6ea7844a9f31de6fd834af956f567331a3115af7bca807549a"
+      "sha256": "ab6f7f3bd805fd7ddc10221e4c114d2c8027429592bb15383a1572799444f393"
     },
     {
       "configuration": "Release",
@@ -104,7 +104,7 @@
       "warnings": 0,
       "errors": 0,
       "log": "artifacts/4c02a-evidence/build-tests-Release.log",
-      "sha256": "a6bbf6464ca713373ec5eb0bad84ddcedc778e20efb908905b942e578cd052a7"
+      "sha256": "35810b01cbf3a961329fbe58d9fdefc4cfd5fae99a79018a0546ddab7f558a00"
     }
   ],
   "tests": {
@@ -114,20 +114,20 @@
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --webhook-tests",
         "exitCode": 0,
         "result": "PASS",
-        "scenarios": 9,
-        "assertions": 46,
+        "scenarios": 10,
+        "assertions": 50,
         "log": "artifacts/4c02a-evidence/webhook-Debug.log",
-        "sha256": "2a7dc9387d79b93a1dbd16aa420e9a4863922183af41bc0027b18f1bd7c8e367"
+        "sha256": "a36cccc90d71f1dfbcdcb95a926b6b7ee953cca62cbcaf6a4d52b661e3fb3c35"
       },
       {
         "configuration": "Release",
         "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --webhook-tests",
         "exitCode": 0,
         "result": "PASS",
-        "scenarios": 9,
-        "assertions": 46,
+        "scenarios": 10,
+        "assertions": 50,
         "log": "artifacts/4c02a-evidence/webhook-Release.log",
-        "sha256": "2a7dc9387d79b93a1dbd16aa420e9a4863922183af41bc0027b18f1bd7c8e367"
+        "sha256": "a36cccc90d71f1dfbcdcb95a926b6b7ee953cca62cbcaf6a4d52b661e3fb3c35"
       }
     ],
     "notification": [
@@ -219,6 +219,10 @@
       "result": "PASS"
     },
     {
+      "name": "summary injection: arbitrary path text is rejected before any request",
+      "result": "PASS"
+    },
+    {
       "name": "Faulted identity: run.faulted with null incidentId and exact fields",
       "result": "PASS"
     },
@@ -236,5 +240,12 @@
     "The WinUI host-exit matrix was not rerun for this unit; application composition is unchanged.",
     "Only loopback HTTP was used for real receiver tests; production HTTPS is enforced by construction but no external HTTPS endpoint was contacted."
   ],
-  "productionCodeChanged": true
+  "productionCodeChanged": true,
+  "summaryReview": {
+    "before": "Only non-empty and maximum-length checks; arbitrary event text, including a fabricated path, was forwarded in the summary field.",
+    "after": "The outbound summary must exactly equal the fixed host summary for the event type. Any other text is invalid and makes no HTTP request; the path never enters the body or logs.",
+    "regression": "WebhookSummaryInjectionAsync: a dispatcher event with C://secret//incident.png in summary is rejected; receiver count 0 and Invalid=1.",
+    "negativeControl": "artifacts/4c02a-fix/summary-old.log",
+    "negativeControlSha256": "2400d3a07091ce665f75477d3a72ee253bba23598583edeedd1ef794661a9da3"
+  }
 }

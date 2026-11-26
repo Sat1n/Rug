@@ -182,11 +182,19 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
         };
         if (notification.Kind == NotificationKind.AnomalyAwaitingHuman && notification.IncidentId is null)
             throw new InvalidOperationException("AwaitingHuman requires an incident identity.");
-        if (string.IsNullOrWhiteSpace(notification.Summary) || notification.Summary.Length > NotificationSummaries.MaximumLength)
-            throw new InvalidOperationException("Notification summary is outside the host bound.");
+        // The outbound summary is an allowlisted host constant, never arbitrary event text.
+        // This keeps paths, exception text or other caller content out of the webhook body.
+        string summary = notification.Kind switch
+        {
+            NotificationKind.AnomalyAwaitingHuman when string.Equals(notification.Summary,
+                NotificationSummaries.AwaitingHuman, StringComparison.Ordinal) => NotificationSummaries.AwaitingHuman,
+            NotificationKind.Faulted when string.Equals(notification.Summary,
+                NotificationSummaries.Faulted, StringComparison.Ordinal) => NotificationSummaries.Faulted,
+            _ => throw new InvalidOperationException("Notification summary is not the fixed host summary for this event.")
+        };
 
         var payload = new Payload(notification.Version, type, notification.IncidentId?.ToString("D"), reason,
-            notification.Summary, notification.OccurredAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+            summary, notification.OccurredAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
         return JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions);
     }
 

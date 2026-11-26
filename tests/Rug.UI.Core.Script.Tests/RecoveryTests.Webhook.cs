@@ -21,8 +21,9 @@ internal static partial class RecoveryTests
         await WebhookRedirectAsync();
         await WebhookTimeoutAsync();
         await WebhookFaultedNullAsync();
+        await WebhookSummaryInjectionAsync();
         await WebhookStopAndShutdownAsync();
-        Console.WriteLine("4C-02A webhook PASS: HTTPS/loopback policy, transport failure, incident-bound POST, duplicate suppression, non-2xx, redirect non-follow, timeout, null Faulted identity, task Stop and host cancellation");
+        Console.WriteLine("4C-02A webhook PASS: HTTPS/loopback policy, transport failure, incident-bound POST, duplicate suppression, non-2xx, redirect non-follow, timeout, null Faulted identity, summary allowlist, task Stop and host cancellation");
     }
 
     private static async Task WebhookConfigurationAsync()
@@ -209,6 +210,31 @@ internal static partial class RecoveryTests
         Check(root.GetProperty("incidentId").ValueKind == JsonValueKind.Null, "faulted webhook incident was not null");
         Check(root.GetProperty("reasonCode").GetString() == NotificationReasonCodes.Faulted, "faulted webhook reason");
         Check(sink.Snapshot.LastIncidentId is null, "faulted webhook diagnostics");
+        await dispatcher.CloseAsync();
+    }
+
+    private static async Task WebhookSummaryInjectionAsync()
+    {
+        await using var receiver = new HttpReceiver();
+        var (sink, dispatcher, logger) = CreateWebhook(receiver);
+        await using var ownedSink = sink;
+        const string leaked = @"C:\secret\incident.png";
+        var injected = new NotificationEvent(NotificationEvent.CurrentVersion, NotificationKind.AnomalyAwaitingHuman,
+            NotificationChannels.Host, Guid.NewGuid(), "recovery", Guid.NewGuid(), 1, null,
+            NotificationReasonCodes.AwaitingHuman, "Incident at " + leaked, DateTimeOffset.UtcNow);
+        Check(dispatcher.Publish(injected) is { Outcome: NotificationPublishOutcome.Enqueued },
+            "summary injection enqueue");
+        await Until(() => sink.Snapshot.Invalid == 1 || receiver.RequestCount > 0);
+        Check(sink.Snapshot.Invalid == 1 && receiver.RequestCount == 0,
+            "webhook sent an arbitrary summary");
+        await Until(() => dispatcher.Snapshot.Failed == 1 &&
+            dispatcher.Snapshot.LastFailureType == "InvalidOperationException");
+        Check(sink.Snapshot.Attempted == 1 && sink.Snapshot.LastIncidentId == injected.IncidentId,
+            "summary injection diagnostics");
+        string logs = string.Join("\n", logger.Messages);
+        Check(!logs.Contains("secret", StringComparison.Ordinal) &&
+            !logs.Contains("incident.png", StringComparison.Ordinal),
+            "webhook log leaked the injected summary");
         await dispatcher.CloseAsync();
     }
 

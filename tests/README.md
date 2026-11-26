@@ -42,7 +42,7 @@ x64.
 
 4C-02A [webhook acceptance](../docs/phase4/4C-02A.md) runs `--webhook-tests`
 with the real scheduler and an isolated loopback `TcpListener` receiver:
-incident-bound POST/field whitelist, duplicate suppression, transport failure,
+incident-bound POST/field whitelist, summary allowlist, duplicate suppression, transport failure,
 non-2xx, redirect non-follow, timeout, null Faulted identity, task Stop and
 host cancellation. The sink is not registered by the application.
 
