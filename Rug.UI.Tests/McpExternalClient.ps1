@@ -16,6 +16,7 @@ if (Test-Path -LiteralPath $root) { throw 'Output directory already exists.' }
 $null = New-Item -ItemType Directory -Path $root
 
 $repo = Split-Path $PSScriptRoot
+. (Join-Path $PSScriptRoot 'McpExternalClient.Logic.ps1')
 if (!$InspectorRoot) { $InspectorRoot = Join-Path $repo 'artifacts/4b02c-tools/inspector-2.13.0' }
 $inspector = [IO.Path]::GetFullPath($InspectorRoot)
 $package = Join-Path $inspector 'node_modules/@modelcontextprotocol/inspector'
@@ -53,10 +54,12 @@ $report = [ordered]@{
     unit='4B-02C'; configuration=$Configuration; startedAt=(Get-Date).ToString('o')
     inspector=@{ package='@modelcontextprotocol/inspector'; version=$inspectorVersion; client='mcpdo'; node=$nodeVersion }
     scenarios=[ordered]@{}; processes=[ordered]@{}; checks=[Collections.Generic.List[object]]::new()
-    passed=$false
+    scenarioChecksPassed=$false; forcedCleanup=@(); passed=$false
 }
 $app = $null
 $script:window = $null
+$script:daemonOutcome = $null
+$script:daemonStopAttempted = $false
 
 function Assert-Check($condition, [string]$message) {
     if (!$condition) { throw $message }
@@ -84,7 +87,7 @@ function Start-Owned([string]$name, [string]$exe, [string[]]$arguments, [hashtab
     foreach ($arg in $arguments) { $psi.ArgumentList.Add($arg) }
     foreach ($item in $environment.GetEnumerator()) { $psi.Environment[$item.Key]=$item.Value }
     $proc = [Diagnostics.Process]::Start($psi)
-    $item = [pscustomobject]@{Name=$name; Process=$proc; Err=$proc.StandardError.ReadToEndAsync(); Out=$null}
+    $item = [pscustomobject]@{Name=$name; Process=$proc; Err=$proc.StandardError.ReadToEndAsync(); Out=$null; ForcedCleanup=$false}
     $owned.Add($item)
     return $item
 }
@@ -214,9 +217,9 @@ function Relay-Pids {
         try { $_.Path -and ([IO.Path]::GetFullPath($_.Path)).StartsWith([IO.Path]::GetFullPath((Split-Path $appExe)), [StringComparison]::OrdinalIgnoreCase) } catch { $false }
     } | Select-Object Id,StartTime,Path)
 }
-function Grant-QueryFails([string]$connection) {
-    $reply = Call-Tool $connection 'rug_list_instances' @{}
-    return [pscustomobject]@{failed=(-not (Tool-Ok $reply)); raw=$reply}
+function Get-ConnectionClosedAfter([string]$connection) {
+    $result = Mcpdo "closed query on $connection" @($connection,'tools/call','rug_list_instances','--tool-args-json','{}','--format','json') 30
+    return Get-ConnectionClosedOutcome $result
 }
 
 try {
@@ -342,25 +345,23 @@ try {
         }
     }
     $selected = Wait-For 'selected exact grant row' $readSelection 10
-    if (!$selected) {
-        Select-Combo McpGrants {param($name) $name -like "* · $($exactGrant.ConnectionShort)"}
-        $selected = Wait-For 'selected exact grant row after reselect' $readSelection 10
-    }
-    if (!$selected) { throw 'No grant row selected for revoke' }
     $selectedShort = ($selected -split ' · ')[-1]
     Add-Check 'selectedExactGrant' ($selectedShort -eq $exactGrant.ConnectionShort)
     Invoke-Ui McpRevoke -Id
     $null=Wait-For 'revoke acknowledged by the settings page' { (Ui-Text McpStatus) -eq "已撤销连接 · $selectedShort" } 30
-    Add-Check 'descriptorRemovedOnRevoke' (!(Test-Path -LiteralPath $exactGrant.Path))
-    $exactAfter = Grant-QueryFails '@rug-exact'
-    Add-Check 'exactQueryRejectedAfterRevoke' $exactAfter.failed
+    Add-Check 'descriptorStillAbsentAfterRevoke' (!(Test-Path -LiteralPath $exactGrant.Path))
+    $exactAfter = Get-ConnectionClosedAfter '@rug-exact'
+    Add-Check 'exactQueryClosedAfterRevoke' $exactAfter.Passed
     $installAfter = Call-Tool '@rug-install' 'rug_list_instances' @{}
     Add-Check 'installSurvivesRevoke' ((Tool-Ok $installAfter) -and @($installAfter.value.structuredContent.items).Count -eq 2)
-    $report.scenarios.revoke=@{status=(Ui-Text McpStatus); exactQueryFailed=$exactAfter.failed; installStillVisible=@($installAfter.value.structuredContent.items).Count}
+    $report.scenarios.revoke=@{status=(Ui-Text McpStatus); exactQueryPassed=$exactAfter.Passed;
+        exactQueryKind=$exactAfter.Kind; exactQueryExit=$exactAfter.ExitCode; exactQueryMessage=$exactAfter.Message;
+        installStillVisible=@($installAfter.value.structuredContent.items).Count}
 
     $reconnect = Mcpdo 'reconnect original args' @('connect','@rug-reconnect','--transport','stdio','--connect-timeout','8000','--',$exactGrant.Exe,$exactGrant.Path) 20
-    Add-Check 'originalArgsReconnectFails' ($reconnect.ExitCode -ne 0)
-    $report.scenarios.reconnectOld=@{exit=$reconnect.ExitCode; stderr=($reconnect.Err -replace '\s+',' ').Trim()}
+    $reconnectOutcome = Get-ConnectionClosedOutcome $reconnect
+    Add-Check 'originalArgsReconnectFails' $reconnectOutcome.Passed
+    $report.scenarios.reconnectOld=@{exit=$reconnect.ExitCode; kind=$reconnectOutcome.Kind; message=$reconnectOutcome.Message}
 
     $newGrant = New-Grant $installScope
     $newConnect = Mcpdo 'connect fresh grant' @('connect','@rug-fresh','--transport','stdio','--connect-timeout','10000','--',$newGrant.Exe,$newGrant.Path) 20
@@ -381,18 +382,27 @@ try {
     $shutdown = $app.Out.GetAwaiter().GetResult()
     Add-Check 'orderedShutdown' ($shutdown.IndexOf('shutdown:complete:mcp') -ge 0 -and $shutdown.IndexOf('shutdown:complete:mcp') -lt $shutdown.IndexOf('shutdown:start:scheduler'))
     Start-Sleep -Seconds 2
-    $installClosed = Grant-QueryFails '@rug-install'
-    $freshClosed = Grant-QueryFails '@rug-fresh'
-    Add-Check 'connectionsEndedOnHostClose' ($installClosed.failed -and $freshClosed.failed)
+    $installClosed = Get-ConnectionClosedAfter '@rug-install'
+    $freshClosed = Get-ConnectionClosedAfter '@rug-fresh'
+    Add-Check 'connectionsEndedOnHostClose' ($installClosed.Passed -and $freshClosed.Passed)
     $relayAfter = @(Relay-Pids)
     Add-Check 'relayProcessesExited' ($relayAfter.Count -eq 0)
     $left = @(Get-ChildItem -LiteralPath $descriptorRoot -Filter '*.json' -ErrorAction SilentlyContinue)
     Add-Check 'descriptorCleanup' ($left.Count -eq 0)
-    $report.processes.winui=@{exitCode=$app.Process.ExitCode; forcedCleanup=$false}
+    $daemonStop = Mcpdo 'daemon stop' @('daemon','stop') 15
+    $daemonStatus = Mcp-Json 'daemon status' @('daemon','status','--format','json') 15
+    $daemonOutcome = Get-DaemonCleanupOutcome -StopResult $daemonStop -StatusResult $daemonStatus
+    $script:daemonOutcome = $daemonOutcome
+    $script:daemonStopAttempted = $true
+    $report.processes.daemonStop=@{exit=$daemonStop.ExitCode; output=(($daemonStop.Out + ' ' + $daemonStop.Err) -replace '\s+',' ').Trim()}
+    $report.processes.daemonRunningAfterStop=$daemonOutcome.DaemonRunning
+    Add-Check 'daemonStopped' $daemonOutcome.Passed ($daemonOutcome.Reasons -join ',')
     $report.processes.relayAfterShutdown=@($relayAfter.Count)
-    $report.scenarios.shutdown=@{hostExit=$app.Process.ExitCode; installQueryFailed=$installClosed.failed; freshQueryFailed=$freshClosed.failed; relayCount=$relayAfter.Count; descriptorFiles=$left.Count}
+    $report.scenarios.shutdown=@{hostExit=$app.Process.ExitCode; installQueryPassed=$installClosed.Passed; freshQueryPassed=$freshClosed.Passed;
+        installQueryKind=$installClosed.Kind; freshQueryKind=$freshClosed.Kind; relayCount=$relayAfter.Count;
+        descriptorFiles=$left.Count; daemonStopExit=$daemonStop.ExitCode; daemonRunning=$daemonOutcome.DaemonRunning}
     $report.scenarios.shutdownState='PASS'
-    $report.passed=$true
+    $report.scenarioChecksPassed=$true
 }
 catch {
     $report.error=$_.ToString()
@@ -413,19 +423,37 @@ catch {
     Write-Error -ErrorAction Continue "$($report.error) $($report.scriptStack)"
 }
 finally {
+    $forced = [Collections.Generic.List[string]]::new()
     if ($app -and !$app.Process.HasExited) { $null=$app.Process.CloseMainWindow(); $null=$app.Process.WaitForExit(8000) }
-    if ($app -and !$app.Process.HasExited) { $app.Process.Kill($true); $app.Process.WaitForExit() }
-    $daemonStop = Mcpdo 'daemon stop' @('daemon','stop') 15
-    $report.processes.daemonStop=@{exit=$daemonStop.ExitCode; output=(($daemonStop.Out + ' ' + $daemonStop.Err) -replace '\s+',' ').Trim()}
-    $daemonStatus = Mcp-Json 'daemon status' @('daemon','status','--format','json') 15
-    if ($daemonStatus.ok) { $report.processes.daemonRunningAfterStop = $daemonStatus.value.running }
+    if ($app -and !$app.Process.HasExited) {
+        $app.Process.Kill($true)
+        $app.Process.WaitForExit()
+        $app.ForcedCleanup=$true
+    }
+    if (!$script:daemonStopAttempted) {
+        $daemonStop = Mcpdo 'daemon stop (cleanup)' @('daemon','stop') 15
+        $daemonStatus = Mcp-Json 'daemon status (cleanup)' @('daemon','status','--format','json') 15
+        $script:daemonOutcome = Get-DaemonCleanupOutcome -StopResult $daemonStop -StatusResult $daemonStatus
+        $report.processes.daemonStop=@{exit=$daemonStop.ExitCode; output=(($daemonStop.Out + ' ' + $daemonStop.Err) -replace '\s+',' ').Trim()}
+        $report.processes.daemonRunningAfterStop=$script:daemonOutcome.DaemonRunning
+    }
     foreach ($child in $owned) {
-        if (!$child.Process.HasExited) { $child.Process.Kill($true); $child.Process.WaitForExit() }
-        $report.processes[$child.Name]=@{exitCode=$child.Process.ExitCode; forcedCleanup=$false}
+        if (!$child.Process.HasExited) {
+            $child.Process.Kill($true)
+            $child.Process.WaitForExit()
+            $child.ForcedCleanup=$true
+        }
+        $record = Get-ProcessCleanupRecord -Name $child.Name -ExitCode $child.Process.ExitCode -ForcedCleanup $child.ForcedCleanup
+        $report.processes[$child.Name]=$record
+        if ($child.ForcedCleanup) { $forced.Add($child.Name) }
         if ($child.Out) { $child.Out.GetAwaiter().GetResult() | Set-Content -LiteralPath (Join-Path $root "$($child.Name).stdout.log") -Encoding utf8 }
         $child.Err.GetAwaiter().GetResult() | Set-Content -LiteralPath (Join-Path $root "$($child.Name).stderr.log") -Encoding utf8
         $child.Process.Dispose()
     }
+    $report.forcedCleanup=@($forced)
+    $final = Get-FinalAcceptance -ChecksPassed ([bool]$report.scenarioChecksPassed) -DaemonOutcome $script:daemonOutcome -ForcedCleanup ($forced.Count -gt 0)
+    $report.checks.Add([pscustomobject]@{name='finalAcceptance'; passed=$final.Passed; detail=($final.Reasons -join ',')})
+    $report.passed=$final.Passed
     $report.finishedAt=(Get-Date).ToString('o')
     $report | ConvertTo-Json -Depth 14 | Set-Content -LiteralPath (Join-Path $root 'report.json') -Encoding utf8
 }

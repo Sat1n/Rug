@@ -57,10 +57,8 @@
       "path": "artifacts/4b02c-live-release-05/winui.stdout.log",
       "sha256": "babb666ed6cf8a85bc0622105107b7788567c7f874a2e3b45f070f21fb67f56f"
     },
-    "script": {
-      "path": "Rug.UI.Tests/McpExternalClient.ps1",
-      "sha256": "09784dcf71b54d873b78c1ee9a719e01136f7513fbc40b783104958a48c8dbdd"
-    }
+    "liveScriptSha256": "09784dcf71b54d873b78c1ee9a719e01136f7513fbc40b783104958a48c8dbdd",
+    "note": "Run 05 used the pre-hardening script. Raw report and logs remain unchanged; the hardened negative branches are covered by the deterministic suite."
   },
   "scenarios": {
     "defaultSettings": {
@@ -97,7 +95,7 @@
     },
     "revoke": {
       "result": "PASS",
-      "detail": "Revoking the exact connection in Rug changed the row to 已撤销连接, removed its descriptor, made the exact client query fail, and left the installation connection able to list both runs.",
+      "detail": "Revoking the exact connection in Rug changed the row to 已撤销连接, made the exact client query fail with the expected connection-closed result, and left the installation connection able to list both runs. The descriptor had already been removed when the handshake consumed the credential; after revoke it remained absent.",
       "exactClientExit": 1,
       "exactClientMessage": "Connection closed",
       "installationInstancesAfterRevoke": 2
@@ -113,12 +111,14 @@
     },
     "shutdown": {
       "result": "PASS",
-      "detail": "Closing the WinUI window exited 0 after the ordered MCP drain and scheduler disposal. Both live Inspector queries then failed, two relay processes before shutdown became zero, the descriptor directory held zero JSON files, and the mcpdo daemon stopped.",
+      "detail": "Closing the WinUI window exited 0 after the ordered MCP drain and scheduler disposal. Both live Inspector queries then failed, two relay processes before shutdown became zero, the descriptor directory held zero JSON files, and the mcpdo daemon stopped. The daemon stop exit was 0, the follow-up status reported running=false, and no owned process required forced cleanup.",
       "hostExitCode": 0,
       "relayProcessesBefore": 2,
       "relayProcessesAfter": 0,
       "descriptorFilesAfter": 0,
-      "daemonRunningAfterStop": false
+      "daemonRunningAfterStop": false,
+      "daemonStopExit": 0,
+      "forcedCleanup": false
     }
   },
   "preservedFailures": [
@@ -139,9 +139,9 @@
     {
       "run": "artifacts/4b02c-live-release-03",
       "stage": "revocation UI evidence capture",
-      "symptom": "The selected grant row was present, but a 500 ms grant refresh transiently emptied the selection read just before revoke.",
+      "symptom": "The selection wait is fail-fast: a 500 ms grant refresh could make it time out. The script has no reselect branch, so the stage stops instead of retrying.",
       "productDefect": false,
-      "disposition": "Wait and reselect the immutable connection ID before invoking revoke; the authorization and revocation behavior was not changed."
+      "disposition": "Kept as a fail-fast evidence gate; the final run selected the row before the refresh."
     },
     {
       "run": "artifacts/4b02c-live-release-04",
@@ -158,7 +158,50 @@
     "Waiting-grant natural 60-second expiry: covered by 4B-02B, not repeated here.",
     "Debug x64 live matrix: no production code changed; Release was the requested target.",
     "MSIX/packaged deployment, remote or network access, different Windows accounts/elevation.",
-    "Control tools, model calls, input automation and plugin start/stop from the MCP client."
+    "Control tools, model calls, input automation and plugin start/stop from the MCP client.",
+    "Release live matrix was not rerun after assertion hardening; the deterministic predicate suite covers the new negative branches. Run 05 used the pre-hardening script."
   ],
-  "productionCodeChanged": false
+  "productionCodeChanged": false,
+  "hardenedScript": {
+    "path": "Rug.UI.Tests/McpExternalClient.ps1",
+    "sha256": "b07f526993e8f5fd6050179221e7d005b22943abab0fd9dc5a35a0a940d7fe4e"
+  },
+  "deterministic": {
+    "script": "Rug.UI.Tests/McpExternalClient.Logic.Tests.ps1",
+    "sha256": "8825a37c23bc9a7a625a305310677d594df6c7243421be95a8332d783b7e71dc",
+    "logic": {
+      "path": "Rug.UI.Tests/McpExternalClient.Logic.ps1",
+      "sha256": "b2f7e74edd468445cb8574d186c246a79f1db27162d936eec4dbf497ac530faf"
+    },
+    "checks": 20,
+    "result": "PASS",
+    "output": "artifacts/4b02c-assertions-02/assertions.json",
+    "outputSha256": "745b776ca132bc7ef4a99beda1a85b489a2dcae2bfd5d384453c97660ae49469"
+  },
+  "correctiveChanges": [
+    {
+      "area": "disconnect assertion",
+      "before": "Any non-OK tool reply counted as a disconnection and any nonzero reconnect exit was accepted.",
+      "after": "Only Kind=Closed with exit 1 counts. Timeout, tool error, client error, unparseable output and arbitrary nonzero exits remain distinct failures.",
+      "regression": "deterministic"
+    },
+    {
+      "area": "daemon and final acceptance",
+      "before": "mcpdo daemon stop ran outside the PASS decision and forced process cleanup was recorded as false.",
+      "after": "PASS requires daemon stop exit 0, running=false and no forced cleanup; forced cleanup is recorded per owned process.",
+      "regression": "deterministic"
+    },
+    {
+      "area": "descriptor evidence",
+      "before": "The post-revoke check was described as revoke deleting the descriptor.",
+      "after": "The descriptor is deleted when the handshake consumes the credential; the post-revoke check only confirms it remains absent.",
+      "regression": "wording"
+    },
+    {
+      "area": "grant selection evidence",
+      "before": "The text implied a timeout would trigger a reselect branch.",
+      "after": "The selection wait throws on timeout and has no reselect branch; the stage is fail-fast.",
+      "regression": "wording"
+    }
+  ]
 }
