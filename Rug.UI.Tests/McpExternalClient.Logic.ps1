@@ -1,48 +1,85 @@
 ﻿# Pure decision helpers for the external MCP client acceptance.
 # The live script and the deterministic regression both dot-source this file.
 
+function ConvertFrom-CompleteJsonObject {
+    param([string]$Text)
+
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $null }
+    $trim = $Text.Trim()
+    if (!$trim.StartsWith('{') -or !$trim.EndsWith('}')) { return $null }
+    try {
+        $value = $trim | ConvertFrom-Json -ErrorAction Stop
+        if ($value -is [pscustomobject]) { return $value }
+    }
+    catch { }
+    return $null
+}
+
+function Test-InspectorCloseError {
+    param($Value)
+
+    if ($null -eq $Value -or $Value -isnot [pscustomobject]) { return $false }
+    $errorProperty = $Value.PSObject.Properties['error']
+    if ($null -eq $errorProperty -or $errorProperty.Value -isnot [pscustomobject]) { return $false }
+    $codeProperty = $errorProperty.Value.PSObject.Properties['code']
+    $messageProperty = $errorProperty.Value.PSObject.Properties['message']
+    if ($null -eq $codeProperty -or $null -eq $messageProperty) { return $false }
+    if ($codeProperty.Value -isnot [string] -or $messageProperty.Value -isnot [string]) { return $false }
+    return ($codeProperty.Value -ceq 'error' -and $messageProperty.Value -ceq 'Connection closed')
+}
+
 function Get-McpResultClassification {
     param([Parameter(Mandatory=$true)]$Result)
 
     $exitCode = [int]$Result.ExitCode
     $stdout = if ($null -eq $Result.Out) { '' } else { [string]$Result.Out }
     $stderr = if ($null -eq $Result.Err) { '' } else { [string]$Result.Err }
-    $closedPattern = '(?i)connection\s+closed'
 
     if ($exitCode -eq -1 -or $stderr -match '(?i)mcpdo\s+timed\s+out') {
         return [pscustomobject]@{ Kind='Timeout'; ExitCode=$exitCode; Message='mcpdo timed out'; Value=$null }
     }
 
-    $value = $null
-    $parsed = $false
-    if ($stdout.TrimStart().StartsWith('{')) {
-        try { $value = $stdout | ConvertFrom-Json; $parsed = $true } catch { $parsed = $false }
+    $stdoutObject = ConvertFrom-CompleteJsonObject $stdout
+    if ($null -ne $stdoutObject) {
+        $errorProperty = $stdoutObject.PSObject.Properties['error']
+        if ($null -ne $errorProperty) {
+            $message = ''
+            if ($errorProperty.Value -is [pscustomobject]) {
+                $messageProperty = $errorProperty.Value.PSObject.Properties['message']
+                if ($null -ne $messageProperty -and $messageProperty.Value -is [string]) { $message = $messageProperty.Value }
+            }
+            $kind = if (Test-InspectorCloseError $stdoutObject) { 'Closed' } else { 'ClientError' }
+            return [pscustomobject]@{ Kind=$kind; ExitCode=$exitCode; Message=$message; Value=$stdoutObject }
+        }
+        if ($stdoutObject.PSObject.Properties['isError'] -and $stdoutObject.isError -eq $true) {
+            $message = ''
+            if ($stdoutObject.PSObject.Properties['content'] -and @($stdoutObject.content).Count -gt 0) {
+                $message = [string](@($stdoutObject.content)[0].text)
+            }
+            return [pscustomobject]@{ Kind='ToolError'; ExitCode=$exitCode; Message=$message; Value=$stdoutObject }
+        }
+        if ($stdoutObject.PSObject.Properties['structuredContent'] -and $stdoutObject.structuredContent) {
+            return [pscustomobject]@{ Kind='Success'; ExitCode=$exitCode; Message=''; Value=$stdoutObject }
+        }
+        return [pscustomobject]@{ Kind='Unparseable'; ExitCode=$exitCode; Message='JSON object without a recognized result'; Value=$stdoutObject }
     }
 
-    if ($parsed -and $value) {
-        $errorProperty = $value.PSObject.Properties['error']
-        if ($errorProperty -and $errorProperty.Value) {
-            $message = [string]$errorProperty.Value.message
-            $kind = if ($message -match $closedPattern) { 'Closed' } else { 'ClientError' }
-            return [pscustomobject]@{ Kind=$kind; ExitCode=$exitCode; Message=$message; Value=$value }
-        }
-        if ($value.PSObject.Properties['isError'] -and $value.isError -eq $true) {
+    $stderrObject = ConvertFrom-CompleteJsonObject $stderr
+    if ($null -ne $stderrObject) {
+        $errorProperty = $stderrObject.PSObject.Properties['error']
+        if ($null -ne $errorProperty) {
             $message = ''
-            if ($value.PSObject.Properties['content'] -and @($value.content).Count -gt 0) {
-                $message = [string](@($value.content)[0].text)
+            if ($errorProperty.Value -is [pscustomobject]) {
+                $messageProperty = $errorProperty.Value.PSObject.Properties['message']
+                if ($null -ne $messageProperty -and $messageProperty.Value -is [string]) { $message = $messageProperty.Value }
             }
-            return [pscustomobject]@{ Kind='ToolError'; ExitCode=$exitCode; Message=$message; Value=$value }
+            $kind = if (Test-InspectorCloseError $stderrObject) { 'Closed' } else { 'ClientError' }
+            return [pscustomobject]@{ Kind=$kind; ExitCode=$exitCode; Message=$message; Value=$stderrObject }
         }
-        if ($value.PSObject.Properties['structuredContent'] -and $value.structuredContent) {
-            return [pscustomobject]@{ Kind='Success'; ExitCode=$exitCode; Message=''; Value=$value }
-        }
-        return [pscustomobject]@{ Kind='Unparseable'; ExitCode=$exitCode; Message='JSON without a recognized result'; Value=$value }
+        return [pscustomobject]@{ Kind='Unparseable'; ExitCode=$exitCode; Message='stderr JSON without an error object'; Value=$stderrObject }
     }
 
     $combined = ($stdout + "`n" + $stderr).Trim()
-    if ($combined -match $closedPattern) {
-        return [pscustomobject]@{ Kind='Closed'; ExitCode=$exitCode; Message='Connection closed'; Value=$null }
-    }
     return [pscustomobject]@{ Kind='Unparseable'; ExitCode=$exitCode; Message=($combined -replace '\s+',' '); Value=$null }
 }
 
@@ -65,19 +102,40 @@ function Get-DaemonCleanupOutcome {
 
     $stopExit = [int]$StopResult.ExitCode
     $stopOk = $stopExit -eq 0
-    $statusAvailable = [bool]($StatusResult.ok -and $StatusResult.value)
-    $running = if ($statusAvailable) { $StatusResult.value.running } else { $null }
-    $stopped = $statusAvailable -and ($running -eq $false)
+
+    $hasStatusExit = $null -ne $StatusResult.PSObject.Properties['exit']
+    $statusExit = if ($hasStatusExit) { [int]$StatusResult.exit } else { $null }
+    $statusExitOk = $hasStatusExit -and ($statusExit -eq 0)
+    $statusOk = ($StatusResult.ok -is [bool]) -and $StatusResult.ok
+    $value = if ($statusOk) { $StatusResult.value } else { $null }
+    $valueIsObject = $value -is [pscustomobject]
+    $errorProperty = if ($valueIsObject) { $value.PSObject.Properties['error'] } else { $null }
+    $runningProperty = if ($valueIsObject) { $value.PSObject.Properties['running'] } else { $null }
+    $running = if ($null -ne $runningProperty) { $runningProperty.Value } else { $null }
+    $runningIsBool = $running -is [bool]
+
+    $stopped = $statusExitOk -and $statusOk -and $valueIsObject -and ($null -eq $errorProperty) -and
+        ($null -ne $runningProperty) -and $runningIsBool -and ($running -eq $false)
 
     $reasons = @()
     if (!$stopOk) { $reasons += "StopExit=$stopExit" }
-    if (!$statusAvailable) { $reasons += 'StatusUnavailable' }
+    if (!$hasStatusExit) { $reasons += 'StatusExit=Missing' }
+    elseif (!$statusExitOk) { $reasons += "StatusExit=$statusExit" }
+    if (!$statusOk) { $reasons += 'StatusUnparseable' }
+    elseif (!$valueIsObject) { $reasons += 'StatusShapeInvalid' }
+    elseif ($null -ne $errorProperty) { $reasons += 'StatusErrorObject' }
+    elseif ($null -eq $runningProperty) { $reasons += 'RunningMissing' }
+    elseif (!$runningIsBool) {
+        $type = if ($null -eq $running) { 'null' } else { $running.GetType().Name }
+        $reasons += "RunningType=$type"
+    }
     elseif ($running -ne $false) { $reasons += "DaemonRunning=$running" }
 
     return [pscustomobject]@{
         Passed = ($stopOk -and $stopped)
         StopExit = $stopExit
-        StatusAvailable = $statusAvailable
+        StatusExit = $statusExit
+        StatusAvailable = $statusOk
         DaemonRunning = $running
         Reasons = $reasons
     }

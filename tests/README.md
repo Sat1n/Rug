@@ -26,8 +26,10 @@ controlled catalog read.
 pinned Inspector 2.13.0 `mcpdo` client against an isolated Release WinUI host.
 It covers installation/exact scope, revocation, reconnect and shutdown; raw
 logs remain in gitignored `artifacts/`. Its desktop-free predicate regression is
-`Rug.UI.Tests/McpExternalClient.Logic.Tests.ps1` (closed vs timeout/tool
-error/unparseable, daemon stop/status, final acceptance and forced cleanup).
+`Rug.UI.Tests/McpExternalClient.Logic.Tests.ps1`: complete close objects versus
+truncated/substring/non-string variants, boolean `running` and status exit
+checks, daemon/final acceptance and forced cleanup. Pass `-ReplayLog` to replay
+the round-05 raw client log through the same predicates.
 
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its

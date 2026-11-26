@@ -58,7 +58,7 @@
       "sha256": "babb666ed6cf8a85bc0622105107b7788567c7f874a2e3b45f070f21fb67f56f"
     },
     "liveScriptSha256": "09784dcf71b54d873b78c1ee9a719e01136f7513fbc40b783104958a48c8dbdd",
-    "note": "Run 05 used the pre-hardening script. Raw report and logs remain unchanged; the hardened negative branches are covered by the deterministic suite."
+    "note": "Run 05 used the pre-hardening script. Raw report and logs remain unchanged; the hardened negative branches are covered by the deterministic suite and the round-05 raw-log replay."
   },
   "scenarios": {
     "defaultSettings": {
@@ -139,9 +139,9 @@
     {
       "run": "artifacts/4b02c-live-release-03",
       "stage": "revocation UI evidence capture",
-      "symptom": "The selection wait is fail-fast: a 500 ms grant refresh could make it time out. The script has no reselect branch, so the stage stops instead of retrying.",
+      "symptom": "The original run read the selected grant directly after Select-Combo and hit a null-valued expression. The current script waits for the row; a timeout fails fast and there is no reselect branch.",
       "productDefect": false,
-      "disposition": "Kept as a fail-fast evidence gate; the final run selected the row before the refresh."
+      "disposition": "Preserve the original null-read cause; the fail-fast wait is a later harness change."
     },
     {
       "run": "artifacts/4b02c-live-release-04",
@@ -168,27 +168,46 @@
   },
   "deterministic": {
     "script": "Rug.UI.Tests/McpExternalClient.Logic.Tests.ps1",
-    "sha256": "8825a37c23bc9a7a625a305310677d594df6c7243421be95a8332d783b7e71dc",
+    "sha256": "67c0bcfb9741404d2d0c47ff9731bc14a4df63f8dc1d28686ca03105899f3954",
     "logic": {
       "path": "Rug.UI.Tests/McpExternalClient.Logic.ps1",
-      "sha256": "b2f7e74edd468445cb8574d186c246a79f1db27162d936eec4dbf497ac530faf"
+      "sha256": "eab88d4ca90252d1cb743c90f4a1bc256c627c2a735cae5e631368d062134e33"
     },
-    "checks": 20,
+    "checks": 35,
     "result": "PASS",
-    "output": "artifacts/4b02c-assertions-02/assertions.json",
-    "outputSha256": "745b776ca132bc7ef4a99beda1a85b489a2dcae2bfd5d384453c97660ae49469"
+    "output": "artifacts/4b02c-assertions-03/assertions.json",
+    "outputSha256": "2f38cd79ff5c6e077cd37027986f7707669f8b990882d4ca797960c78a1d2537",
+    "covers": [
+      "complete close object on stdout and stderr",
+      "exit 1 required for Closed",
+      "truncated JSON rejected",
+      "arbitrary text containing Connection closed rejected",
+      "longer message, wrong code and non-string fields rejected",
+      "timeout, tool error, client error, unparseable and arbitrary nonzero rejected",
+      "daemon status exit 1 and timeout rejected",
+      "running string false and numeric 0 rejected",
+      "daemon error object, missing running and non-object status rejected",
+      "final acceptance gates scenario, daemon and forced cleanup",
+      "natural versus forced process cleanup records"
+    ]
   },
   "correctiveChanges": [
     {
-      "area": "disconnect assertion",
-      "before": "Any non-OK tool reply counted as a disconnection and any nonzero reconnect exit was accepted.",
-      "after": "Only Kind=Closed with exit 1 counts. Timeout, tool error, client error, unparseable output and arbitrary nonzero exits remain distinct failures.",
-      "regression": "deterministic"
+      "area": "closed parsing",
+      "before": "Any non-OK tool reply counted as a disconnection; a substring match on stdout or stderr could classify truncated JSON or unrelated text containing Connection closed as Closed.",
+      "after": "Closed requires a complete JSON object on stdout or stderr with error.code exactly \"error\", error.message exactly \"Connection closed\", and exit 1. Truncated, substring, longer-message, wrong-code and non-string cases are rejected.",
+      "regression": "deterministic; round-05 replay"
+    },
+    {
+      "area": "daemon status parsing",
+      "before": "daemon status only had to parse JSON; its exit code was ignored and string \"false\" or numeric 0 coerced to boolean.",
+      "after": "Requires daemon stop exit 0, daemon status exit 0, a valid object without an error property, and running as a boolean false. Exit 1, timeout, string false, numeric 0 and missing running are rejected.",
+      "regression": "deterministic; round-05 replay"
     },
     {
       "area": "daemon and final acceptance",
       "before": "mcpdo daemon stop ran outside the PASS decision and forced process cleanup was recorded as false.",
-      "after": "PASS requires daemon stop exit 0, running=false and no forced cleanup; forced cleanup is recorded per owned process.",
+      "after": "PASS requires daemon stop and status success, running=false as a boolean, and no forced cleanup; forced cleanup is recorded per owned process.",
       "regression": "deterministic"
     },
     {
@@ -199,9 +218,30 @@
     },
     {
       "area": "grant selection evidence",
-      "before": "The text implied a timeout would trigger a reselect branch.",
-      "after": "The selection wait throws on timeout and has no reselect branch; the stage is fail-fast.",
+      "before": "Round 03 read the selection directly and hit a null-valued expression; later text implied a timeout would trigger a reselect branch.",
+      "after": "The original null-read failure is retained; the current wait is fail-fast with no reselect branch.",
       "regression": "wording"
     }
-  ]
+  ],
+  "round05Replay": {
+    "log": "artifacts/4b02c-live-release-05/mcpdo.log",
+    "output": "artifacts/4b02c-replay-05/assertions.json",
+    "outputSha256": "5bf33142f2902ad6d8393c4af5abff5e15256557f3b381a9918fc0b72594fcfa",
+    "checks": 8,
+    "totalChecksWithStatic": 43,
+    "result": "PASS",
+    "closed": [
+      "call rug_list_instances on @rug-exact",
+      "reconnect original args",
+      "call rug_list_instances on @rug-install",
+      "call rug_list_instances on @rug-fresh"
+    ],
+    "covers": [
+      "four expected closed results from the raw log",
+      "exact closed count of four",
+      "tool error is not closed",
+      "daemon stop and status records present",
+      "daemon cleanup passes with exit 0 and boolean running=false"
+    ]
+  }
 }
