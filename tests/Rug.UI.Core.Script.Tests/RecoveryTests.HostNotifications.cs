@@ -36,7 +36,8 @@ internal static partial class RecoveryTests
         await HostSinkDisposeDoesNotHoldShutdownBudgetAsync();
         await HostSyncDisposeRevokeAndConcurrentCloseAsync();
         await HostSyncDisposeDirectCloseAsync();
-        Console.WriteLine($"4C-02B host notifications PASS: 13 scenarios, {_hostChecks} assertions - default off, explicit HTTPS enable, incident-bound delivery, revoke, three timing gates, untrusted TLS, shared shutdown budget, deferred resource release, synchronous revoke completion, revoke-timeout admission gate, a held sink release bounded by the shutdown budget and a synchronously blocking sink release scheduled off the close path");
+        await HostFixtureHooksAsync();
+        Console.WriteLine($"4C-02B host notifications PASS: 14 scenarios, {_hostChecks} assertions - default off, explicit HTTPS enable, incident-bound delivery, revoke, three timing gates, untrusted TLS, shared shutdown budget, deferred resource release, synchronous revoke completion, revoke-timeout admission gate, a held sink release bounded by the shutdown budget, a synchronously blocking sink release scheduled off the close path and the isolated-fixture hooks with host-provided enable admission");
     }
 
     /// <summary>Directed regression entry for the two enable/revoke findings, kept separate so a
@@ -742,6 +743,100 @@ internal static partial class RecoveryTests
         HostCheck(gatedEntry.State == HostNotificationState.Enabled &&
             gatedEntry.HostSnapshot.Generation == 2,
             "the enable gate did not open after the held sink was released");
+    }
+
+    /// <summary>4C-02C: the explicit fixture hooks and the host-provided enable admission. A pinned
+    /// handler is consulted for a loopback HTTPS destination and never for any other host. A
+    /// release delay holds the old generation in Revoked + Draining with CanEnable false while the
+    /// revoke still returns inside its budget; the direct host close behaves the same way.</summary>
+    private static async Task HostFixtureHooksAsync()
+    {
+        // Admission follows the registered revoke operation, not the state word alone.
+        await using (var plain = new HostNotificationEntry { SinkFactoryForTest = () => new NullSink() })
+        {
+            HostCheck(plain.HostSnapshot is { State: HostNotificationState.Disabled, CanEnable: true, Draining: false },
+                "a never-enabled entry did not admit enable");
+            plain.Enable(new Uri("https://example.com/hook"), new WebhookOptions(TimeSpan.FromSeconds(5)));
+            HostCheck(plain.HostSnapshot is { CanEnable: false, Draining: false },
+                "an already-enabled entry admitted a second enable");
+            await plain.RevokeAsync();
+            HostCheck(plain.HostSnapshot is { State: HostNotificationState.Revoked, CanEnable: true, Draining: false },
+                "a drained revoke did not admit enable again");
+            await plain.CloseAsync();
+            HostCheck(plain.HostSnapshot is { State: HostNotificationState.Closed, CanEnable: false },
+                "a closed entry admitted enable");
+        }
+
+        // A pinned loopback handler reaches the real sink; the same hook is ignored off loopback.
+        using X509Certificate2 certificate = CreateTestCertificate();
+        await using var receiver = new HttpReceiver { Certificate = certificate };
+        var consulted = new List<Uri>();
+        await using var pinned = new HostNotificationEntry
+        {
+            Hooks = new(HandlerFactory: endpoint =>
+            {
+                lock (consulted) consulted.Add(endpoint);
+                return TrustedHandler(certificate);
+            })
+        };
+        Uri endpoint = receiver.Endpoint("/hook");
+        pinned.Enable(endpoint, new WebhookOptions(TimeSpan.FromSeconds(5)));
+        HostCheck(pinned.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued },
+            "the pinned loopback generation did not admit an event");
+        await Until(() => pinned.HostSnapshot.Webhook!.Succeeded == 1);
+        HostCheck(receiver.RequestCount == 1, "the pinned handler did not deliver to the loopback receiver");
+        HostCheck(consulted.Count == 1 && consulted[0] == endpoint,
+            "the hook handler was not consulted exactly once for the loopback destination");
+        await pinned.RevokeAsync();
+
+        int offLoopback = 0;
+        await using var remote = new HostNotificationEntry
+        {
+            // No event is published, so nothing is sent; the hook must simply never be consulted.
+            Hooks = new(HandlerFactory: _ => { Interlocked.Increment(ref offLoopback); return TrustedHandler(certificate); })
+        };
+        remote.Enable(new Uri("https://example.com/hook"), new WebhookOptions(TimeSpan.FromSeconds(5)));
+        HostCheck(offLoopback == 0, "fixture trust was consulted for a destination that is not loopback");
+        await remote.RevokeAsync();
+
+        // A release delay keeps the old generation draining after the budgeted revoke returned.
+        var gate = Signal();
+        await using var delayed = new HostNotificationEntry
+        {
+            SinkFactoryForTest = () => new NullSink(),
+            Hooks = new(BeforeSinkRelease: _ => new ValueTask(gate.Task))
+        };
+        delayed.Enable(new Uri("https://example.com/hook"), new WebhookOptions(TimeSpan.FromSeconds(5)));
+        Task revoke = delayed.RevokeAsync().AsTask();
+        HostCheck(delayed.HostSnapshot is { State: HostNotificationState.Revoking, CanEnable: false, Draining: false },
+            "a revoking entry exposed the wrong admission");
+        await Bound(revoke);
+        HostCheck(delayed.HostSnapshot is { State: HostNotificationState.Revoked, CanEnable: false, Draining: true },
+            "a revoke whose release is still held did not report revoked-and-draining");
+        Throws<InvalidOperationException>(
+            () => delayed.Enable(new Uri("https://example.com/next"), new WebhookOptions(TimeSpan.FromSeconds(5))),
+            "enable was admitted while the old generation was still releasing");
+        gate.TrySetResult();
+        await Until(() => delayed.HostSnapshot is { Draining: false, CanEnable: true });
+        HostCheck(delayed.HostSnapshot.State == HostNotificationState.Revoked,
+            "the drained revoke did not settle to Revoked");
+
+        // The direct host close also returns inside its budget. It registers no revoke operation,
+        // so Closed is terminal and there is no draining state to report.
+        var closeGate = Signal();
+        await using var closing = new HostNotificationEntry
+        {
+            SinkFactoryForTest = () => new NullSink(),
+            Hooks = new(BeforeSinkRelease: _ => new ValueTask(closeGate.Task))
+        };
+        closing.Enable(new Uri("https://example.com/hook"), new WebhookOptions(TimeSpan.FromSeconds(5)));
+        var closeWatch = Stopwatch.StartNew();
+        await Bound(closing.CloseAsync().AsTask());
+        closeWatch.Stop();
+        HostCheck(closeWatch.Elapsed < TimeSpan.FromSeconds(4) &&
+            closing.HostSnapshot is { State: HostNotificationState.Closed, CanEnable: false, Draining: false },
+            "a held release delayed the direct host close, or a closed entry exposed enable or draining");
+        closeGate.TrySetResult();
     }
 
     private sealed class NullSink : INotificationSink

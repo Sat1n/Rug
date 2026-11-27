@@ -149,6 +149,7 @@ if (args.Contains("--host-revoke-timeout-tests")) { await RecoveryTests.RunHostR
 if (args.Contains("--host-dispose-budget-tests")) { await RecoveryTests.RunHostDisposeBudgetRegressionAsync(); return; }
 if (args.Contains("--host-sync-dispose-tests")) { await RecoveryTests.RunHostSyncDisposeRegressionAsync(); return; }
 if (args.Contains("--host-sync-dispose-close-tests")) { await RecoveryTests.RunHostSyncDisposeCloseRegressionAsync(); return; }
+if (args.Contains("--webhook-settings-ui")) { await RecoveryTests.RunWebhookSettingsUiAsync([.. args.Where(arg => !arg.StartsWith("--", StringComparison.Ordinal))]); return; }
 if (args.Contains("--recovery-tests")) { await RecoveryTests.RunAsync(); return; }
 if (args.Contains("--lifecycle-tests")) { await LifecycleTests.RunAsync(); return; }
 if (args.Contains("--observer-tests")) { await ExternalHookObserverTests.RunAsync(); return; }

@@ -59,6 +59,15 @@ entries `--host-revoke-sync-tests`, `--host-revoke-timeout-tests`,
 `--host-sync-dispose-tests` and `--host-sync-dispose-close-tests`. Repeat with
 Debug and Release x64.
 
+4C-02C [real WinUI settings acceptance](../docs/phase4/4C-02C.md) runs
+`--webhook-settings-ui` from the script harness: it launches the production
+`Rug.UI.exe` four times against one isolated loopback HTTPS receiver and
+`Rug.UI.Tests/WebhookSettingsUi.ps1` operates the real Settings controls.
+Phases `Trusted`, `Restart`, `Formal` and `Drain` record, per mark, the
+receiver count and the `ui-action` audit, then the WinUI exit code. The host
+suite gained `HostFixtureHooksAsync` (14 scenarios / 733 assertions). UI
+Automation is not human acceptance; see the unit for what each layer covers.
+
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its
 [validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred

@@ -100,7 +100,14 @@ public partial class App : Application
                 return registry;
             });
             services.AddSingleton<IRecoveryValidatorRegistry>(p => p.GetRequiredService<RecoveryValidatorRegistry>());
-            services.AddSingleton<HostNotificationEntry>();
+            // The shared notification entry. Fixture hooks are read from the environment and are
+            // null unless the isolated acceptance fixture sets them; production keeps default TLS
+            // validation and immediate resource release.
+            services.AddSingleton(p => new HostNotificationEntry(p.GetRequiredService<ILogger<HostNotificationEntry>>())
+            {
+                Hooks = WebhookFixtureHooks.FromEnvironment(p.GetRequiredService<ILogger<HostNotificationEntry>>())
+            });
+            services.AddSingleton<WebhookNotifications>();
             services.AddSingleton<INotificationPublisher>(p => p.GetRequiredService<HostNotificationEntry>());
             services.AddSingleton<IRecoveryCoordinator, RecoveryCoordinator>();
             services.AddSingleton<ICheckpointStore>(_ => new FileCheckpointStore(Environment.GetEnvironmentVariable("RUG_CHECKPOINT_ROOT")));

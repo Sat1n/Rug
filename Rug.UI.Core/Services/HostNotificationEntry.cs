@@ -39,6 +39,9 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
         _logger = logger ?? NullLogger<HostNotificationEntry>.Instance;
     }
 
+    /// <summary>Isolated-fixture hooks. Production composition leaves this null.</summary>
+    public HostNotificationHooks? Hooks { get; init; }
+
     private Action? _beforeDelivery;
 
     /// <summary>Test-only gate between dispatcher admission and the sink call. It is read on each
@@ -70,6 +73,7 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
         {
             HostNotificationState state;
             long generation, disabled, closing;
+            bool canEnable, draining;
             NotificationDispatcher? dispatcher;
             INotificationSink? sink;
             NotificationQueueSnapshot? lastQueue;
@@ -81,10 +85,14 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
                 closing = Interlocked.Read(ref _closingPublishes);
                 dispatcher = _dispatcher; sink = _sink;
                 lastQueue = _lastQueue; lastWebhook = _lastWebhook;
-            }
+                // Admission mirrors exactly what Enable accepts under this lock: a never-enabled or
+                // a fully drained revoked entry. An already-enabled, revoking, draining or closed
+                // entry refuses a new destination.
+                canEnable = _revoke is null && _state is HostNotificationState.Disabled or HostNotificationState.Revoked;
+                draining = _revoke is not null && _state != HostNotificationState.Revoking;            }
             NotificationQueueSnapshot queue = dispatcher?.Snapshot ?? lastQueue ?? DisabledQueue(state);
             WebhookDeliverySnapshot? webhook = (sink as WebhookNotificationSink)?.Snapshot ?? lastWebhook;
-            return new(state, generation, queue, webhook, disabled, closing);
+            return new(state, generation, queue, webhook, disabled, closing) { CanEnable = canEnable, Draining = draining };
         }
     }
 
@@ -115,7 +123,11 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
             if (SinkFactoryForTest is { } factory) sink = factory();
             else
             {
+                // A hook-supplied handler is consulted for loopback HTTPS destinations only, so
+                // fixture trust can never reach any other destination.
                 SocketsHttpHandler? handler = HandlerFactoryForTest?.Invoke();
+                if (handler is null && endpoint.IsLoopback && Hooks?.HandlerFactory is { } hookFactory)
+                    handler = hookFactory(endpoint);
                 if (handler is not null)
                     sink = new WebhookNotificationSink(endpoint, options, false, WebhookLoggerForTest, handler);
                 else if (AllowInsecureLoopbackForTest)
@@ -310,15 +322,21 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
 
     public ValueTask DisposeAsync() => CloseAsync();
 
-    private static async Task DisposeWhenDrainedAsync(NotificationDispatcher dispatcher, INotificationSink? sink)
+    private async Task DisposeWhenDrainedAsync(NotificationDispatcher dispatcher, INotificationSink? sink)
     {
         try { await dispatcher.WorkCompletion.ConfigureAwait(false); }
         catch (Exception) { }
         await DisposeSinkAsync(sink).ConfigureAwait(false);
     }
 
-    private static async Task DisposeSinkAsync(INotificationSink? sink)
+    private async Task DisposeSinkAsync(INotificationSink? sink)
     {
+        // Fixture hook only: it delays the drain, never a budgeted completion.
+        if (Hooks?.BeforeSinkRelease is { } beforeSinkRelease)
+        {
+            try { await beforeSinkRelease(CancellationToken.None).ConfigureAwait(false); }
+            catch (Exception) { }
+        }
         try
         {
             if (sink is IAsyncDisposable asyncDisposable) await asyncDisposable.DisposeAsync().ConfigureAwait(false);

@@ -18,20 +18,25 @@ public sealed partial class SettingsPage : Page
     private int _visit;
     private bool _visible;
     private McpConnectionRow[] _rows = [];
+    private readonly WebhookNotifications _webhook;
+    private string _webhookNotice = "";
+    private bool _webhookBusy;
 
     public SettingsPage()
     {
         ViewModel = App.GetService<SettingsViewModel>();
         _connections = App.GetService<McpConnections>();
+        _webhook = App.GetService<WebhookNotifications>();
         InitializeComponent();
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(500);
-        _timer.Tick += (_, _) => RefreshGrants();
+        _timer.Tick += (_, _) => { RefreshGrants(); RefreshWebhook(); };
         Loaded += async (_, _) =>
         {
             _visible = true;
             _visit++;
             RefreshGrants();
+            RefreshWebhook();
             _timer.Start();
             await RefreshScopesAsync();
         };
@@ -40,6 +45,9 @@ public sealed partial class SettingsPage : Page
             _visible = false;
             _visit++;
             _timer.Stop();
+            // The typed destination belongs to this visit only.
+            _webhookNotice = "";
+            WebhookAddress.Password = null;
             if (_scopeLoad is { } load) _ = load.CancelAsync();
             _scopeLoad = null;
         };
@@ -208,6 +216,110 @@ public sealed partial class SettingsPage : Page
                 throw;
             }
         }, "已撤销连接 · " + item.Id.ToString("N")[..8]);
+    }
+
+    private void RefreshWebhook()
+    {
+        if (!Current(_visit)) return;
+        WebhookNotificationRow row = _webhook.Snapshot();
+        // Both buttons follow the host: a revoked generation that is still releasing keeps Enable
+        // closed, and Revoke is offered for a delivering destination only.
+        WebhookEnable.IsEnabled = !_webhookBusy && row.CanEnable;
+        WebhookRevoke.IsEnabled = !_webhookBusy && row.CanRevoke;
+        WebhookStatus.Text = _webhookNotice.Length == 0 ? row.State : $"{_webhookNotice} · {row.State}";
+        WebhookDelivery.Text = row.Delivery;
+    }
+
+    private void WebhookAddress_PasswordChanged(object sender, RoutedEventArgs args)
+    {
+        if (!Current(_visit)) return;
+        _webhookNotice = "";
+        RefreshWebhook();
+    }
+
+    private async void WebhookEnable_Click(object sender, RoutedEventArgs args)
+    {
+        Guid action = Guid.NewGuid();
+        // Read once and dropped: the address is passed to the host and never kept on this page.
+        string address = WebhookAddress.Password ?? "";
+        UiActionAudit.Write(action, "webhook-enable", "entry");
+        if (!Current(_visit) || _webhookBusy || !_webhook.Snapshot().CanEnable)
+        {
+            UiActionAudit.Write(action, "webhook-enable", "completed", result: "NotAdmitted");
+            return;
+        }
+        int visit = _visit;
+        if (address.Trim().Length == 0)
+        {
+            _webhookNotice = "请输入 HTTPS 地址。";
+            UiActionAudit.Write(action, "webhook-enable", "completed", result: "EmptyAddress");
+            RefreshWebhook();
+            return;
+        }
+        _webhookBusy = true;
+        _webhookNotice = "";
+        RefreshWebhook();
+        try
+        {
+            UiActionAudit.Write(action, "webhook-enable", "manager");
+            await _webhook.EnableAsync(address);
+            UiActionAudit.Write(action, "webhook-enable", "completed", result: "Enabled");
+            if (Current(visit)) WebhookAddress.Password = null;
+        }
+        catch (Exception error)
+        {
+            // Fixed texts by exception type only; no exception message reaches the page or the audit.
+            UiActionAudit.Write(action, "webhook-enable", "completed", result: error.GetType().Name);
+            _webhookNotice = error switch
+            {
+                UriFormatException or ArgumentException => "地址无效：需要完整的 HTTPS 地址，且不能包含账号信息。",
+                ObjectDisposedException => "宿主正在关闭。",
+                InvalidOperationException => "现在无法启用：请先撤销，或等待上一代清理完成。",
+                _ => "无法启用 Webhook 通知。"
+            };
+        }
+        finally
+        {
+            _webhookBusy = false;
+            if (Current(visit)) RefreshWebhook();
+        }
+    }
+
+    private async void WebhookRevoke_Click(object sender, RoutedEventArgs args)
+    {
+        Guid action = Guid.NewGuid();
+        UiActionAudit.Write(action, "webhook-revoke", "entry");
+        if (!Current(_visit) || _webhookBusy || !_webhook.Snapshot().CanRevoke)
+        {
+            UiActionAudit.Write(action, "webhook-revoke", "completed", result: "NotAdmitted");
+            return;
+        }
+        // The admission read and this flag both run on the UI thread, and the host closes admission
+        // synchronously inside RevokeAsync: a repeated click finds no delivering destination and
+        // never starts a second revoke.
+        int visit = _visit;
+        _webhookBusy = true;
+        _webhookNotice = "";
+        RefreshWebhook();
+        try
+        {
+            UiActionAudit.Write(action, "webhook-revoke", "manager");
+            // Returns with the shared shutdown budget whether or not the old generation has drained.
+            await _webhook.RevokeAsync();
+            UiActionAudit.Write(action, "webhook-revoke", "completed", result: "BudgetReturned");
+        }
+        catch (Exception error)
+        {
+            UiActionAudit.Write(action, "webhook-revoke", "completed", result: error.GetType().Name);
+            _webhookNotice = "撤销未完成。";
+        }
+        finally
+        {
+            _webhookBusy = false;
+            // A late completion after this page was left must not touch the page; a reopened page
+            // reads the current host state on its own.
+            if (Current(visit)) RefreshWebhook();
+        }
     }
 
     private void McpCopy_Click(object sender, RoutedEventArgs args)

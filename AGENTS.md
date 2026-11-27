@@ -96,4 +96,6 @@ Rug/
   fixed-target webhook adapter and [host enable/revoke wiring](docs/phase4/4C-02B.md).
   The application registers one shared host notification entry, disabled by
   default; no sink is created until a trusted host enables one HTTPS destination.
+  [4C-02C](docs/phase4/4C-02C.md) adds the Settings area that drives that
+  entry through a host-owned service; the address lasts for the run only.
 * **Phase 5:** DevTools frame tracing/annotation, WebView2 container, demo plugin.

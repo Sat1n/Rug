@@ -1276,5 +1276,18 @@
     "notReRun": [
       "The WinUI --host-exit-ui matrix (3/3 in both configurations) was not re-run in this review; App.xaml.cs and the DI composition are unchanged and the release scheduling is covered by the directed regressions. The original logs remain indexed in tests.hostExit."
     ]
+  },
+  "laterChanges": {
+    "unit": "4C-02C",
+    "baseCommit": "630c366",
+    "note": "The hashes above were recorded at the 4C-02B acceptance. These indexed files changed afterwards in 4C-02C; their current hashes are in docs/phase4/evidence/4C-02C/validation.json. Raw 4C-02B logs are unchanged.",
+    "files": [
+      "Rug.UI.Core/Models/HostNotificationModels.cs",
+      "Rug.UI.Core/Notifications.md",
+      "Rug.UI.Core/Services/HostNotificationEntry.cs",
+      "Rug.UI/App.xaml.cs",
+      "tests/Rug.UI.Core.Script.Tests/Program.cs",
+      "tests/Rug.UI.Core.Script.Tests/RecoveryTests.HostNotifications.cs"
+    ]
   }
 }

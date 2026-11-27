@@ -208,6 +208,21 @@ header, request body or response body appears in the snapshot or in host logs.
 The application registers this entry but no sink: until a trusted host enables
 a destination, notification delivery remains off.
 
+`HostNotificationSnapshot.CanEnable` is the host's sanitized admission for a
+new destination and mirrors exactly what `Enable` accepts under the entry
+lock: a never-enabled or a fully drained revoked entry. `Draining` is true
+while a revoke is still registered after its budget returned. A UI follows
+these two flags instead of inferring from the state word, so "revoked, still
+cleaning" stays distinct from a settled revoke.
+
+[4C-02C](../docs/phase4/4C-02C.md) adds the Settings area that drives the
+entry through the host-owned `WebhookNotifications` service, and
+`HostNotificationHooks`: explicit opt-in hooks for an isolated acceptance
+fixture that runs the real host composition. They are null in production. The
+handler factory is consulted only for loopback HTTPS destinations, so fixture
+trust never reaches any other destination; the release hook is never awaited
+on a budgeted path.
+
 Acceptance uses a test certificate and an isolated loopback `TcpListener`/
 `SslStream` receiver. A valid certificate succeeds with the `incidentId`
 matching the archived record; an untrusted certificate fails as

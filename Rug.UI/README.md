@@ -31,6 +31,20 @@ creates no sink or HTTP client; a trusted host must explicitly enable a single
 HTTPS destination. Revoke closes admission synchronously and reuses the
 existing shutdown budget. No configuration UI or secret storage is added.
 
+[4C-02C](../docs/phase4/4C-02C.md) adds the **Webhook 通知** area in
+[Settings](Views/SettingsPage.xaml.cs#class:SettingsPage): a masked HTTPS
+address box, **启用**, **撤销**, a status line and a delivery line. The
+host-owned [WebhookNotifications](Services/WebhookNotifications.cs#class:WebhookNotifications)
+reads a sanitized row from the shared entry and makes the two host calls. Both
+buttons follow the host admission (`CanEnable`), so a revoked generation that
+is still releasing shows `已撤销，正在清理` and keeps enabling closed. The address
+is used for one host call and dropped; it is never persisted, shown in a status
+text or logged. Completions are fenced by page visit. `RUG_UI_ACTION_DIAGNOSTICS=1`
+records `webhook-enable` / `webhook-revoke` entry, manager and completion with
+fixed results only.
+[WebhookFixtureHooks](Helpers/WebhookFixtureHooks.cs) reads two environment
+variables for the isolated acceptance fixture and returns null in production.
+
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;
 existing recovery, observation and input behavior is unchanged.

@@ -24,6 +24,9 @@ contract. 4C-02B registers one shared `HostNotificationEntry` as the
 `INotificationPublisher` in the WinUI composition root; it starts disabled and
 creates no sink until a trusted host enables one HTTPS destination. Revoke
 closes admission synchronously and reuses the existing shutdown budget.
+[4C-02C](../docs/phase4/4C-02C.md) lets the WinUI Settings page drive that
+entry; the snapshot reports the host admission (`CanEnable`) and whether a
+revoke is still releasing (`Draining`).
 
 The [4B-02B](../docs/phase4/4B-02B.md) WinUI source reads
 `GetPublishedPluginSnapshotsAsync`. This accessor supplies only the
@@ -131,7 +134,7 @@ loading and the sandboxed Lua runtime. It contains no XAML.
 | `Abstractions/IAnomalyLogger.cs` · `Models/AnomalyLogModel.cs` · `Services/AnomalyLogger.cs` | Per-instance PNG/JSON archive, v1 incident identity and bounded pre-capture trace link |
 | `Models/Notifications.cs` · `Abstractions/INotificationSink.cs` · `Abstractions/INotificationPublisher.cs` · `Services/NotificationDispatcher.cs` | Optional immutable AwaitingHuman/Faulted summaries, bounded in-process queue, incident+channel dedupe and close/failure diagnostics; [contract](Notifications.md) |
 | `Models/WebhookModels.cs` · `Services/WebhookNotificationSink.cs` | Optional fixed-target HTTPS webhook sink with six-field JSON, no redirects, per-request timeout and sanitized outcome diagnostics; [contract](Notifications.md#webhook-adapter-4c-02a) |
-| `Models/HostNotificationModels.cs` · `Services/HostNotificationEntry.cs` | Host-owned publisher shared by the scheduler and recovery coordinator; disabled by default, one explicit HTTPS destination, synchronous revoke, shutdown-budget reuse, a drain gate that refuses a new enable until a timed-out old generation releases its resources, and a budgeted completion that a held or synchronously blocking sink `DisposeAsync` cannot delay; [contract](Notifications.md#host-enable-revoke-and-switch-4c-02b) |
+| `Models/HostNotificationModels.cs` · `Services/HostNotificationEntry.cs` | Host-owned publisher shared by the scheduler and recovery coordinator; disabled by default, one explicit HTTPS destination, synchronous revoke, shutdown-budget reuse, a drain gate that refuses a new enable until a timed-out old generation releases its resources, a budgeted completion that a held or synchronously blocking sink `DisposeAsync` cannot delay, the sanitized enable admission (`CanEnable`, `Draining`) and opt-in fixture hooks limited to loopback HTTPS destinations; [contract](Notifications.md#host-enable-revoke-and-switch-4c-02b) |
 | `Services/FileService.cs` · `Helpers/Json.cs` | File IO / JSON helpers |
 
 08C-01 provides a [persistent controlled visual sample](../samples/controlled-visual/README.md):

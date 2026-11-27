@@ -90,6 +90,25 @@
                     <Button x:Name="McpCopy" Content="复制启动参数" IsEnabled="False" Click="McpCopy_Click"/>
                 </StackPanel>
             </StackPanel>
+            <StackPanel Margin="0,20,0,0" Spacing="8" MaxWidth="680" HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="WebhookSettings">
+                <TextBlock Text="Webhook 通知" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <TextBlock TextWrapping="Wrap"
+                           Text="启用后，当前宿主的异常摘要会发送到这一个 HTTPS 地址。授权只对本次运行有效，重启后需要重新启用。打开本页、编辑地址和启用都不会发送测试请求。"/>
+                <PasswordBox x:Name="WebhookAddress" Header="HTTPS 地址" MaxLength="2048" Width="480" HorizontalAlignment="Left"
+                             PlaceholderText="https://host/path"
+                             AutomationProperties.AutomationId="WebhookAddress"
+                             PasswordChanged="WebhookAddress_PasswordChanged"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="WebhookEnable" Content="启用" IsEnabled="False" Click="WebhookEnable_Click"
+                            AutomationProperties.AutomationId="WebhookEnable"/>
+                    <Button x:Name="WebhookRevoke" Content="撤销" IsEnabled="False" Click="WebhookRevoke_Click"
+                            AutomationProperties.AutomationId="WebhookRevoke"/>
+                </StackPanel>
+                <TextBlock x:Name="WebhookStatus" TextWrapping="Wrap" AutomationProperties.AutomationId="WebhookStatus"/>
+                <TextBlock x:Name="WebhookDelivery" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}"
+                           AutomationProperties.AutomationId="WebhookDelivery"/>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>
