@@ -86,7 +86,9 @@ Release x64.
 `RetryLimit` and `RetryBudget`. The matrix also runs `Restart` with the
 same settings directory and `Inherited` with the production build. Each phase
 has an isolated HTTPS receiver and records counts, payload hashes, real control
-values and the owned WinUI process exit.
+values and the owned WinUI process exit. The standalone `Restart` phase
+launches WinUI twice and keeps its receiver, pinned certificate, endpoint and
+settings directory alive between launches.
 
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its

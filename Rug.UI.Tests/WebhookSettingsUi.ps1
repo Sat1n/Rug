@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][long]$TargetHwnd2,
     [Parameter(Mandatory)][string]$Address,
     [Parameter(Mandatory)][string]$MarksDirectory,
-    [Parameter(Mandatory)][ValidateSet('Trusted','Restart','Formal','Inherited','Drain','RetryOff','RetryOn','RetryRevoke','RetryLimit','RetryBudget')][string]$Phase
+    [Parameter(Mandatory)][ValidateSet('Trusted','RestartBefore','Restart','Formal','Inherited','Drain','RetryOff','RetryOn','RetryRevoke','RetryLimit','RetryBudget')][string]$Phase
 )
 # 4C-02C: UI Automation against the owned WinUI window. Every control below is a real SettingsPage or
 # MainWindow control. Address entry uses Unicode SendInput, so it does not depend on keyboard layout
@@ -265,9 +265,12 @@ try {
             Mark 'reenabled'
         }
         'Restart' {
-            # Same executable and same per-user settings location: nothing is restored.
+            # The harness keeps the tested endpoint, certificate pin and settings across launches.
             Wait-Status '未启用'
             Assert-EmptyAddress '未启用'
+            $script:facts.restartedStatus = '未启用'
+            $script:facts.restartedAddressEmpty = $true
+            $script:facts.restartedRetryUnchecked = $true
             Mark 'reopened'
             Invoke-Incident
             Open-Settings
@@ -325,7 +328,7 @@ try {
             Wait-Delivery '投递 · 事件 1 · HTTP 尝试 1 · 成功 1 · *'
             Mark 'drain-second-incident'
         }
-        { $_ -in 'RetryOff','RetryOn','RetryLimit','RetryBudget','RetryRevoke' } {
+        { $_ -in 'RetryOff','RetryOn','RestartBefore','RetryLimit','RetryBudget','RetryRevoke' } {
             $null = Await '最多尝试 3 次（含首发），总预算 15 秒。接收端可能收到重复通知。勾选和启用不会发送请求。修改当前策略需要先撤销并等待清理。'
             $retry = $Phase -ne 'RetryOff'
             if (!$retry) {
@@ -379,7 +382,7 @@ try {
                 Open-Settings
                 Assert-Policy $retry
                 $pattern = switch ($Phase) {
-                    'RetryOn' { '投递 · 事件 1 · HTTP 尝试 2 · 成功 1 · *上次结果 success (204)' }
+                    { $_ -in 'RetryOn','RestartBefore' } { '投递 · 事件 1 · HTTP 尝试 2 · 成功 1 · *上次结果 success (204)' }
                     'RetryLimit' { '投递 · 事件 1 · HTTP 尝试 3 · *重试次数耗尽 1 · 总预算耗尽 0 · 上次结果 retry_exhausted (503)' }
                     'RetryBudget' { '投递 · 事件 1 · HTTP 尝试 1 · *重试次数耗尽 0 · 总预算耗尽 1 · 上次结果 budget_exhausted (503)' }
                     default { '投递 · 事件 1 · HTTP 尝试 1 · *上次结果 http_rejected (503)' }

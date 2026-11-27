@@ -36,7 +36,8 @@ internal static partial class RecoveryTests
                 throw new ArgumentException("Unknown or repeated webhook settings UI phase: " + phase);
             (int Status, string? RetryAfter) Response(int attempt) => phase switch
             {
-                "RetryOn" when attempt > 1 => (204, null),
+                "RetryOn" or "Restart" when attempt > 1 => (204, null),
+                "Restart" => (503, null),
                 "RetryRevoke" when attempt == 1 => (503, "12"),
                 "RetryBudget" => (503, "15"),
                 _ when phase.StartsWith("Retry", StringComparison.Ordinal) => (503, null),
@@ -45,7 +46,9 @@ internal static partial class RecoveryTests
             await using var receiver = new HttpReceiver { Certificate = certificate, Respond = Response };
             try
             {
-                UiPhaseResult result = await WebhookSettingsPhaseAsync(repo, root, phase, receiver, pin);
+                UiPhaseResult result = phase == "Restart"
+                    ? await WebhookSettingsRestartAsync(repo, root, receiver, pin)
+                    : await WebhookSettingsPhaseAsync(repo, root, phase, receiver, pin);
                 results.Add(result);
                 passed &= result.Passed;
                 Console.WriteLine($"WEBHOOK SETTINGS UI {ControlledRecoverySample.Config} {phase}: passed={result.Passed} exit={result.ExitCode} newRequests={result.Counts["__total"]} " +
@@ -74,9 +77,35 @@ internal static partial class RecoveryTests
         if (!passed) throw new InvalidOperationException("Webhook settings UI acceptance failed; see " + root);
     }
 
+    private static async Task<UiPhaseResult> WebhookSettingsRestartAsync(string repo, string root,
+        HttpReceiver receiver, string pin)
+    {
+        // Both launches use the same receiver, endpoint, certificate pin and appdata directory.
+        // The first launch must deliver through that TLS connection and exit while still enabled.
+        UiPhaseResult before = await WebhookSettingsPhaseAsync(repo, root, "RestartBefore", receiver, pin);
+        UiPhaseResult? after = before.Passed
+            ? await WebhookSettingsPhaseAsync(repo, root, "Restart", receiver, pin)
+            : null;
+        var failures = before.Failures.Select(failure => "Before restart: " + failure)
+            .Concat(after?.Failures ?? []).ToList();
+        if (after is null) failures.Add("Relaunch was not run because the HTTPS positive control failed.");
+        int beforePosts = before.Counts["__total"];
+        int afterPosts = receiver.RequestCount;
+        if (beforePosts != 2 || afterPosts != beforePosts)
+            failures.Add($"Expected two baseline POSTs and zero new POSTs; receiver totals were {beforePosts} then {afterPosts}.");
+        await File.WriteAllTextAsync(Path.Combine(root, "restart.json"), JsonSerializer.Serialize(
+            new { before, after, beforePosts, afterPosts }, new JsonSerializerOptions { WriteIndented = true }));
+        var counts = new Dictionary<string, int> { ["before-restart"] = beforePosts, ["after-restart"] = afterPosts };
+        if (after is not null)
+            foreach (var (name, count) in after.Counts) counts.Add(name, count);
+        else counts["__total"] = 0;
+        return new("Restart", failures.Count == 0, after?.ExitCode, counts, failures, after?.ScriptReport);
+    }
+
     private static async Task<UiPhaseResult> WebhookSettingsPhaseAsync(string repo, string root, string phase,
         HttpReceiver receiver, string pin)
     {
+        int baseline = receiver.RequestCount;
         string area = Path.Combine(root, phase.ToLowerInvariant());
         string marks = Path.Combine(area, "marks");
         Directory.CreateDirectory(marks);
@@ -102,9 +131,9 @@ internal static partial class RecoveryTests
         start.Environment["RUG_TRACE_ROOT"] = Path.Combine(area, "traces");
         start.Environment["RUG_ANOMALY_ROOT"] = Path.Combine(area, "incidents");
         start.Environment["RUG_CHECKPOINT_ROOT"] = Path.Combine(area, "checkpoints");
-        // One persistent settings location shared by every phase of this run, so the restart phase
-        // starts from exactly what the earlier phases left behind.
-        start.Environment["LocalSettingsOptions__ApplicationDataFolder"] = Path.Combine(root, "appdata");
+        // The isolated restart pair shares its own persistent settings, including when run alone.
+        string appData = Path.Combine(root, phase is "RestartBefore" or "Restart" ? "restart-appdata" : "appdata");
+        start.Environment["LocalSettingsOptions__ApplicationDataFolder"] = appData;
         start.Environment["RUG_EXACT_BOUND_CAPTURE"] = "1";
         start.Environment["RUG_UI_ACTION_DIAGNOSTICS"] = "1";
         start.Environment["Logging__LogLevel__Default"] = "Warning";
@@ -112,7 +141,8 @@ internal static partial class RecoveryTests
             start.Environment["Logging__LogLevel__Rug.UI.Core.Services.WebhookNotificationSink"] = "Information";
         // Fixture trust is opt-in per run. The Inherited phase deliberately sets the same
         // variables on the production build: they must change nothing there.
-        if (phase is "Trusted" or "Drain" or "Inherited" || phase.StartsWith("Retry", StringComparison.Ordinal))
+        if (phase is "Trusted" or "Drain" or "Inherited" or "RestartBefore" or "Restart" ||
+            phase.StartsWith("Retry", StringComparison.Ordinal))
             start.Environment["RUG_WEBHOOK_TEST_CERT_SHA256"] = pin;
         if (phase == "RetryRevoke") start.Environment["RUG_WEBHOOK_TEST_RELEASE_DELAY_MS"] = "3500";
         if (phase == "Drain") start.Environment["RUG_WEBHOOK_TEST_RELEASE_DELAY_MS"] = "8000";
@@ -182,8 +212,8 @@ internal static partial class RecoveryTests
                     }
                     else await Task.Delay(1500);
                     int count = receiver.RequestCount;
-                    samples[name] = new { seconds = clock.Elapsed.TotalSeconds, newRequests = count };
-                    counts[name] = count;
+                    samples[name] = new { seconds = clock.Elapsed.TotalSeconds, newRequests = count - baseline, receiverTotal = count };
+                    counts[name] = count - baseline;
                     File.WriteAllText(ack, name);
                 }
             }
@@ -226,7 +256,6 @@ internal static partial class RecoveryTests
         string hostAndPort = $"127.0.0.1:{receiver.Port}";
         if (stdout.Contains(hostAndPort, StringComparison.Ordinal) || errorText.Contains(hostAndPort, StringComparison.Ordinal))
             failures.Add("the destination appeared in WinUI output");
-        string appData = Path.Combine(root, "appdata");
         if (Directory.Exists(appData) && Directory.GetFiles(appData, "*", SearchOption.AllDirectories)
             .Any(path => File.ReadAllText(path).Contains(hostAndPort, StringComparison.Ordinal)))
             failures.Add("the destination appeared in the persistent settings file");
@@ -237,7 +266,7 @@ internal static partial class RecoveryTests
 
         List<Guid> incidents = ReadUiIncidentIds(area);
         var delivered = new List<Guid>();
-        Request[] requests = receiver.Requests;
+        Request[] requests = receiver.Requests.Skip(baseline).ToArray();
         foreach (Request request in requests)
         {
             delivered.Add(UiRequestIncident(request, failures));
@@ -284,6 +313,7 @@ internal static partial class RecoveryTests
             case "Restart":
                 Expect("reopened", 0);
                 Expect("restart-incident", 0);
+                Expect("__total", 0);
                 ExpectTrue(Audit("webhook-enable", "manager") == 0 && Audit("webhook-revoke", "manager") == 0,
                     "the restarted host restored a destination");
                 ExpectTrue(incidents.Count == 1 && delivered.Count == 0, "the restarted host delivered a notification");
@@ -319,9 +349,10 @@ internal static partial class RecoveryTests
                 break;
             case "RetryOff":
             case "RetryOn":
+            case "RestartBefore":
             case "RetryLimit":
             case "RetryBudget":
-                int expected = phase switch { "RetryOn" => 2, "RetryLimit" => 3, _ => 1 };
+                int expected = phase switch { "RetryOn" or "RestartBefore" => 2, "RetryLimit" => 3, _ => 1 };
                 Expect("option-ready", 0);
                 Expect("retry-enabled", 0);
                 Expect("retry-incident", expected);

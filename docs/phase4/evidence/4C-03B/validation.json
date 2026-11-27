@@ -1154,5 +1154,215 @@
     "External webhook delivery",
     "Model server",
     "Human acceptance"
-  ]
+  ],
+
+  "restartFollowup": {
+    "baseline": "220a084",
+    "scope": "Replaces only the Restart POST evidence; prior phase entries remain historical.",
+    "fixture": "Same receiver, HTTPS endpoint, certificate pin and settings directory across both launches. Existing fixture binary hashes verified before running.",
+    "runs": [
+      {
+        "configuration": "Debug",
+        "build": {
+          "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": {
+            "path": "artifacts/4c03b-restart/Debug-build.log",
+            "sha256": "0d42156abb8691414e25351216fc306b6f86a305f5a3c175ba32edd1d25c051b"
+          }
+        },
+        "desktop": {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --webhook-settings-ui Restart",
+          "exitCode": 0,
+          "log": {
+            "path": "artifacts/4c03b-restart/Debug.log",
+            "sha256": "93664ac637f0795863a003d0e4e7b53b4858da3ad493665056ce8b3b3a25587f"
+          }
+        },
+        "winuiExitCodes": [
+          0,
+          0
+        ],
+        "beforeUiPolicy": "当前策略：遇到 429 或 503 时重试",
+        "beforeUiDelivery": "投递 · 事件 1 · HTTP 尝试 2 · 成功 1 · 被拒 0 · 传输失败 0 · 超时 0 · 宿主取消 0 · 重试次数耗尽 0 · 总预算耗尽 0 · 上次结果 success (204)",
+        "restartedStatus": "未启用",
+        "restartedAddressEmpty": true,
+        "restartedRetryUnchecked": true,
+        "beforePosts": 2,
+        "afterPosts": 2,
+        "newPosts": 0,
+        "artifacts": [
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/phases.json",
+            "sha256": "85ae609add68ab93eadaef62987ec40aaad30bf2b2aba76b8d73566d70171597"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart.json",
+            "sha256": "38eb99dab867c62ce6e84b1ff20a1973b946275dcae486349a2ca6a1eb3c607f"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart/receiver.json",
+            "sha256": "0deaa50cc84a356a3bfbf4c85f0b1556b0e27ec97216199b0d855586ec7851de"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restartbefore/winui.stdout.log",
+            "sha256": "046aed118bfd670a7b75541c4826ef4700a9a08ce2a729601a2cd1aad82c2d34"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restartbefore/winui.stderr.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restartbefore/script.stdout.log",
+            "sha256": "47c2d9f7fb9d98efc38e36c3b5b84ee0b0b41021398fe76e5d44b30c4e70165b"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restartbefore/script.stderr.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restartbefore/audits.json",
+            "sha256": "b8283e50d70dd5fd7ff1bc6a7a64a06deef2b9685e1ea5b44e60748f879aac7c"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restartbefore/marks.json",
+            "sha256": "d67a98ca0eeafd1414567acc0178a1b48bbd07243992fc4e21263c75f6e19bf8"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restartbefore/marks/script-report.json",
+            "sha256": "ea30dd0fa36597aa5ca976048725ec0d65e6373aadb95092b92a171dc9745991"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart/winui.stdout.log",
+            "sha256": "a4cb4742bd1f8587ecf65f4a12090d4a99bc72789a72e3caa18ecca360503fa2"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart/winui.stderr.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart/script.stdout.log",
+            "sha256": "a083cb3169bfe85245230dc8137bf8c34fdb332c67c84c341e35550ff9d5eb98"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart/script.stderr.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart/audits.json",
+            "sha256": "3a46436ab558f6c71220080890c7c13bc2af6df96eb431892dc14c3c8904ff71"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart/marks.json",
+            "sha256": "fd01392ee8fd25c941454b75e06eacb7da05cf1f3f741ed241c0642e9abc7fda"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Debug-9c05df268c1943b38940d3fbcdd55de3/restart/marks/script-report.json",
+            "sha256": "935e5249060b207414b0f7ec767a061a47d7e49014ab6408d31927fcf250e82f"
+          }
+        ]
+      },
+      {
+        "configuration": "Release",
+        "build": {
+          "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+          "exitCode": 0,
+          "log": {
+            "path": "artifacts/4c03b-restart/Release-build.log",
+            "sha256": "eec6adb2739287c55553f0e1953c9e9c74fa5280a1fbf114a9e65f946d0007ce"
+          }
+        },
+        "desktop": {
+          "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --webhook-settings-ui Restart",
+          "exitCode": 0,
+          "log": {
+            "path": "artifacts/4c03b-restart/Release.log",
+            "sha256": "1723003102e89020aec0e6ac636f2994aa607ca30861f80220435256194e9ced"
+          }
+        },
+        "winuiExitCodes": [
+          0,
+          0
+        ],
+        "beforeUiPolicy": "当前策略：遇到 429 或 503 时重试",
+        "beforeUiDelivery": "投递 · 事件 1 · HTTP 尝试 2 · 成功 1 · 被拒 0 · 传输失败 0 · 超时 0 · 宿主取消 0 · 重试次数耗尽 0 · 总预算耗尽 0 · 上次结果 success (204)",
+        "restartedStatus": "未启用",
+        "restartedAddressEmpty": true,
+        "restartedRetryUnchecked": true,
+        "beforePosts": 2,
+        "afterPosts": 2,
+        "newPosts": 0,
+        "artifacts": [
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/phases.json",
+            "sha256": "85ae609add68ab93eadaef62987ec40aaad30bf2b2aba76b8d73566d70171597"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart.json",
+            "sha256": "38eb99dab867c62ce6e84b1ff20a1973b946275dcae486349a2ca6a1eb3c607f"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart/receiver.json",
+            "sha256": "c02c5abfb0f658adbb9e92826e555601009472de5b1509df0ac6aeba291134b1"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restartbefore/winui.stdout.log",
+            "sha256": "4d889c5288f311e9c5200e85c430d4bf44353ea492a2052762a6c7ba780e93af"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restartbefore/winui.stderr.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restartbefore/script.stdout.log",
+            "sha256": "47c2d9f7fb9d98efc38e36c3b5b84ee0b0b41021398fe76e5d44b30c4e70165b"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restartbefore/script.stderr.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restartbefore/audits.json",
+            "sha256": "71fb5a457823b5e7e0466deafa34f3777691c83a18e3bb19c84b4bd7453796c5"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restartbefore/marks.json",
+            "sha256": "d519a928f04582c98980b52611583a84ae3a5afcba6edb6fa8c61dcd594a3b56"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restartbefore/marks/script-report.json",
+            "sha256": "ea30dd0fa36597aa5ca976048725ec0d65e6373aadb95092b92a171dc9745991"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart/winui.stdout.log",
+            "sha256": "b9bee3810ea7ec6491824be034c6e6d10b3345c5918ba4726007ccc91deb0ed1"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart/winui.stderr.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart/script.stdout.log",
+            "sha256": "a083cb3169bfe85245230dc8137bf8c34fdb332c67c84c341e35550ff9d5eb98"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart/script.stderr.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart/audits.json",
+            "sha256": "1dcec5a4c4801663d6a5eaf9c07e82c3c6e7bafd80ca777d2ab426f4a856912a"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart/marks.json",
+            "sha256": "62d160fc7bdf0a30a08e6641342a3160f94b72c9e8b44e02c73f8d4c5fe66f80"
+          },
+          {
+            "path": "artifacts/webhook-settings-ui/Release-fbd7b109cad64322867ace38b08b08c9/restart/marks/script-report.json",
+            "sha256": "935e5249060b207414b0f7ec767a061a47d7e49014ab6408d31927fcf250e82f"
+          }
+        ]
+      }
+    ]
+  }
 }
