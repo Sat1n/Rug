@@ -2,7 +2,7 @@
 namespace Rug.UI.Core.Models;
 
 /// <summary>Fixed webhook delivery outcomes. Only 2xx is success.</summary>
-public enum WebhookDeliveryOutcome { Success, HttpRejected, TransportFailed, TimedOut, HostCancelled, Invalid }
+public enum WebhookDeliveryOutcome { Success, HttpRejected, TransportFailed, TimedOut, HostCancelled, Invalid, RetryExhausted, BudgetExhausted }
 
 /// <summary>Fixed result codes used in logs and evidence; they never include a URL or body.</summary>
 public static class WebhookResultCodes
@@ -22,12 +22,14 @@ public static class WebhookResultCodes
         WebhookDeliveryOutcome.TimedOut => TimedOut,
         WebhookDeliveryOutcome.HostCancelled => HostCancelled,
         WebhookDeliveryOutcome.Invalid => Invalid,
+        WebhookDeliveryOutcome.RetryExhausted => "retry_exhausted",
+        WebhookDeliveryOutcome.BudgetExhausted => "budget_exhausted",
         _ => throw new ArgumentOutOfRangeException(nameof(outcome))
     };
 }
 
 /// <summary>Host-supplied webhook policy. The endpoint itself is fixed at sink construction.</summary>
-public sealed record WebhookOptions(TimeSpan RequestTimeout)
+public sealed record WebhookOptions(TimeSpan RequestTimeout, bool RetryEnabled = false)
 {
     public static WebhookOptions Default { get; } = new(TimeSpan.FromSeconds(5));
 }
@@ -45,4 +47,9 @@ public sealed record WebhookDeliverySnapshot(
     int? LastHttpStatus,
     Guid? LastIncidentId,
     long LastElapsedMilliseconds,
-    TimeSpan RequestTimeout);
+    TimeSpan RequestTimeout,
+    long RequestAttempts = 0,
+    int RetryExhausted = 0,
+    int BudgetExhausted = 0,
+    Guid? LastDeliveryId = null,
+    int LastRequestAttempts = 0);

@@ -149,6 +149,28 @@ host-cancel/invalid counters, the last outcome, HTTP status, incident ID,
 elapsed milliseconds and the configured request timeout. It contains no
 endpoint, headers or body.
 
+## Bounded webhook retry (4C-03A)
+
+A trusted host opts in with `new WebhookOptions(TimeSpan.FromSeconds(5), RetryEnabled: true)`.
+The default remains one request.
+Only explicit HTTP 429 or 503 responses are eligible for retransmission,
+up to three application attempts within a single 15-second monotonic budget.
+A valid Retry-After delta or HTTP date controls waiting. Past dates are due
+immediately. Missing or invalid values use a 500 ms delay. A delay that
+cannot leave time for a request finishes with `budget_exhausted`.
+
+The original endpoint and serialized six-field body stay fixed. Attempts
+run on the existing consumer, including the wait. Revocation and shutdown
+cancel both waiting and requests, while task Stop remains independent.
+Transport failures and request timeouts retain their original outcomes with
+unknown remote receipt. An eligible final rejection records `retry_exhausted`.
+The total budget can also expire during a request.
+
+The snapshot counts events separately from application requests and exposes
+the last event's opaque delivery ID and attempt count. Status diagnostics
+share that ID. Receivers may observe the same notification more than once.
+See [4C-03A](../docs/phase4/4C-03A.md) for test coverage.
+
 ## Host enable, revoke and switch (4C-02B)
 
 [HostNotificationEntry](Services/HostNotificationEntry.cs#class:HostNotificationEntry)

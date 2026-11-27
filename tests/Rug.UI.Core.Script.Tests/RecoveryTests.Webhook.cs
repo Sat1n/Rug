@@ -399,6 +399,7 @@ internal static partial class RecoveryTests
         public readonly TaskCompletionSource Release = Signal();
 
         public int StatusCode { get; init; } = 200;
+        public Func<int, (int Status, string? RetryAfter)>? Respond { get; init; }
         public string? RedirectLocation { get; init; }
         public string? ResponseBody { get; init; }
         public bool Hold { get; init; }
@@ -502,9 +503,13 @@ internal static partial class RecoveryTests
                     if (read == 0) return;
                     offset += read;
                 }
+                int attempt;
                 lock (_gate)
+                {
                     _requests.Add(new Request(requestLine[0], requestLine[1],
                         headers.GetValueOrDefault("Content-Type"), Encoding.UTF8.GetString(bodyBytes), headers));
+                    attempt = _requests.Count;
+                }
                 if (Abort) return;
 
                 if (Delay > TimeSpan.Zero) await Task.Delay(Delay, _stop.Token);
@@ -512,13 +517,15 @@ internal static partial class RecoveryTests
                 if (_stop.IsCancellationRequested) return;
 
                 byte[] responseBody = Encoding.UTF8.GetBytes(ResponseBody ?? "");
-                string reason = StatusCode switch
+                var (status, retryAfter) = Respond?.Invoke(attempt) ?? (StatusCode, null);
+                string reason = status switch
                 {
                     200 => "OK", 204 => "No Content", 302 => "Found", 400 => "Bad Request",
                     500 => "Internal Server Error", _ => "Status"
                 };
                 var response = new StringBuilder();
-                response.Append($"HTTP/1.1 {StatusCode} {reason}\r\n");
+                response.Append($"HTTP/1.1 {status} {reason}\r\n");
+                if (retryAfter is not null) response.Append($"Retry-After: {retryAfter}\r\n");
                 response.Append($"Content-Length: {responseBody.Length}\r\n");
                 response.Append("Connection: close\r\n");
                 if (RedirectLocation is { } location) response.Append($"Location: {location}\r\n");

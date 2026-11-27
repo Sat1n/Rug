@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "task": "4C-03A",
+  "baseline": "32552dcf8b26dd9256d38c4e6250374d74add7ef",
+  "sdk": "10.0.402",
+  "platform": "x64",
+  "commands": [
+    {
+      "configuration": "Debug",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Debug/build.log",
+        "sha256": "3ae3bac9908bc4eb4a2b3ea3f80737d9c19cb5cf2c7097a3af85a9ac0e4d6053"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Debug/winui.log",
+        "sha256": "e3a9562a5ab2dd767ac1d02278c6407ed9fbde26ab70873eff4192c75c73aa4d"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --webhook-retry-tests",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Debug/webhook-retry-tests.log",
+        "sha256": "852e30ca726721f79e58f94f8fa64a1d9b36fd6dae45224bb4bab2942eca7e72"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --webhook-tests",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Debug/webhook-tests.log",
+        "sha256": "e792e49e26b81dc74448948bf24872c80020be280cda35127648ef655aba3918"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --notification-tests",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Debug/notification-tests.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --host-notification-tests",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Debug/host-notification-tests.log",
+        "sha256": "9142c271788c7dc69c96c5d1570cf38ee9ad35fb68b09d283f6e735942a2be86"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Release/build.log",
+        "sha256": "280c2f53906cbf778959ff392131789b4a96ba1b40f5032c50bcb5983f47e242"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Release/winui.log",
+        "sha256": "2466ffba77a20bcdbbf9eb3f765ab4e5de259389bd97d2995e55286e2e99adfa"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --webhook-retry-tests",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Release/webhook-retry-tests.log",
+        "sha256": "852e30ca726721f79e58f94f8fa64a1d9b36fd6dae45224bb4bab2942eca7e72"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --webhook-tests",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Release/webhook-tests.log",
+        "sha256": "e792e49e26b81dc74448948bf24872c80020be280cda35127648ef655aba3918"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --notification-tests",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Release/notification-tests.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --host-notification-tests",
+      "exitCode": 0,
+      "log": {
+        "path": "artifacts/4c03a-final-Release/host-notification-tests.log",
+        "sha256": "9142c271788c7dc69c96c5d1570cf38ee9ad35fb68b09d283f6e735942a2be86"
+      }
+    }
+  ],
+  "preservedFailures": [
+    {
+      "configuration": "Debug",
+      "exitCode": 1,
+      "reason": "Initial test build passed ValueTask to a Task-only watchdog.",
+      "log": {
+        "path": "artifacts/4c03a-Debug/build.log",
+        "sha256": "3a06b2e8bda80250adb03d72ccaedf662b520e3809a22c09bc218bf5f95500bd"
+      }
+    },
+    {
+      "configuration": "Release",
+      "exitCode": 1,
+      "reason": "Initial test build passed ValueTask to a Task-only watchdog.",
+      "log": {
+        "path": "artifacts/4c03a-Release/build.log",
+        "sha256": "cd277d87089cf4286a7694bb274d676195c826c8e31a28b40bf3818e5840c778"
+      }
+    }
+  ],
+  "notRun": [
+    "Desktop UI",
+    "External webhooks",
+    "Model server",
+    "Restart delivery"
+  ]
+}

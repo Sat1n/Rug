@@ -142,6 +142,7 @@ if (args.Contains("--intervention-tests")) { await InputInterventionTests.RunAsy
 if (args.Contains("--recovery-native")) { await NativeRecoveryTests.RunAsync(); return; }
 if (args.Contains("--notification-tests")) { await RecoveryTests.RunNotificationsAsync(); return; }
 if (args.Contains("--webhook-tests")) { await RecoveryTests.RunWebhookAsync(); return; }
+if (args.Contains("--webhook-retry-tests")) { await RecoveryTests.RunWebhookRetryAsync(); return; }
 if (args.Contains("--host-notification-tests")) { await RecoveryTests.RunHostNotificationsAsync(); return; }
 if (args.Contains("--host-revoke-regression-tests")) { await RecoveryTests.RunHostRevokeRegressionsAsync(); return; }
 if (args.Contains("--host-revoke-sync-tests")) { await RecoveryTests.RunHostRevokeSyncRegressionAsync(); return; }

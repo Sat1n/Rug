@@ -1,5 +1,4 @@
 #nullable enable
-using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -21,12 +20,17 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
+    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(15);
+    private readonly TimeProvider _clock;
     private readonly Uri _endpoint;
     private readonly WebhookOptions _options;
     private readonly HttpClient _client;
     private readonly ILogger<WebhookNotificationSink> _logger;
     private readonly object _lastGate = new();
     private int _attempted, _succeeded, _httpRejected, _transportFailed, _timedOut, _hostCancelled, _invalid;
+    private long _requests;
+    private int _exhausted, _budgetExhausted, _lastAttempts;
+    private Guid? _lastDelivery;
     private WebhookDeliveryOutcome? _lastOutcome;
     private int? _lastHttpStatus;
     private Guid? _lastIncidentId;
@@ -38,9 +42,10 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
 
     /// <summary>Isolated loopback HTTP and TLS test trust are reachable only through this internal constructor.</summary>
     internal WebhookNotificationSink(Uri endpoint, WebhookOptions? options, bool allowInsecureLoopback,
-        ILogger<WebhookNotificationSink>? logger = null, SocketsHttpHandler? handler = null)
+        ILogger<WebhookNotificationSink>? logger = null, SocketsHttpHandler? handler = null, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
+        _clock = clock ?? TimeProvider.System;
         _options = options ?? WebhookOptions.Default;
         if (_options.RequestTimeout <= TimeSpan.Zero || _options.RequestTimeout > TimeSpan.FromSeconds(30))
             throw new ArgumentOutOfRangeException(nameof(options), "Webhook request timeout must be greater than zero and at most 30 seconds.");
@@ -64,7 +69,8 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
                     Volatile.Read(ref _httpRejected), Volatile.Read(ref _transportFailed),
                     Volatile.Read(ref _timedOut), Volatile.Read(ref _hostCancelled),
                     Volatile.Read(ref _invalid), _lastOutcome, _lastHttpStatus, _lastIncidentId,
-                    _lastElapsedMilliseconds, _options.RequestTimeout);
+                    _lastElapsedMilliseconds, _options.RequestTimeout, Interlocked.Read(ref _requests),
+                    Volatile.Read(ref _exhausted), Volatile.Read(ref _budgetExhausted), _lastDelivery, _lastAttempts);
         }
     }
 
@@ -72,61 +78,117 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
     {
         ArgumentNullException.ThrowIfNull(notification);
         Interlocked.Increment(ref _attempted);
-        Guid? incidentId = notification.IncidentId;
-        var watch = Stopwatch.StartNew();
+        Guid delivery = Guid.NewGuid();
+        long started = _clock.GetTimestamp();
+        int attempts = 0;
+        TimeSpan Remaining() => Budget - _clock.GetElapsedTime(started);
+        void Finish(WebhookDeliveryOutcome outcome, int? status = null) =>
+            Complete(outcome, status, notification.IncidentId, _clock.GetElapsedTime(started), delivery, attempts);
         byte[] body;
         try { body = BuildPayload(notification); }
         catch (Exception error)
         {
-            Complete(WebhookDeliveryOutcome.Invalid, null, incidentId, watch.Elapsed);
+            Finish(WebhookDeliveryOutcome.Invalid);
             throw new InvalidOperationException("Webhook notification payload is not supported.", error);
         }
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_options.RequestTimeout);
+        using var budget = _options.RetryEnabled
+            ? new CancellationTokenSource(TimeSpan.FromTicks(Math.Max(0, Remaining().Ticks)), _clock)
+            : new CancellationTokenSource();
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.Token);
+        void Check()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            lifetime.Token.ThrowIfCancellationRequested();
+            if (_options.RetryEnabled && Remaining() <= TimeSpan.Zero) throw new OperationCanceledException();
+        }
+
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint);
-            request.Headers.ExpectContinue = false;
-            using var content = new ByteArrayContent(body);
-            content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-            request.Content = content;
-            using HttpResponseMessage response = await _client.SendAsync(request,
-                HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-            int status = (int)response.StatusCode;
-            if (status is >= 200 and <= 299)
+            while (true)
             {
-                Complete(WebhookDeliveryOutcome.Success, status, incidentId, watch.Elapsed);
-                return;
+                using var timer = new CancellationTokenSource(_options.RequestTimeout, _clock);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, timer.Token);
+                using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint);
+                request.Headers.ExpectContinue = false;
+                request.Content = new ByteArrayContent(body);
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+                Check();
+                attempts++;
+                Interlocked.Increment(ref _requests);
+                int status;
+                TimeSpan delay;
+                try
+                {
+                    using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                        timeout.Token).ConfigureAwait(false);
+                    Check();
+                    timeout.Token.ThrowIfCancellationRequested();
+                    status = (int)response.StatusCode;
+                    delay = _options.RetryEnabled && status is 429 or 503 ? RetryDelay(response.Headers) : TimeSpan.Zero;
+                }
+                catch (HttpRequestException) when (timeout.IsCancellationRequested || cancellationToken.IsCancellationRequested ||
+                    (_options.RetryEnabled && Remaining() <= TimeSpan.Zero))
+                {
+                    throw new OperationCanceledException(timeout.Token);
+                }
+                _logger.LogDebug("Webhook response delivery={DeliveryId} attempt={Attempt} status={HttpStatus}",
+                    delivery, attempts, status);
+                Check();
+                if (status is >= 200 and <= 299)
+                {
+                    Finish(WebhookDeliveryOutcome.Success, status);
+                    return;
+                }
+                if (!_options.RetryEnabled || status is not (429 or 503) || attempts == 3)
+                {
+                    Finish(_options.RetryEnabled && status is 429 or 503
+                        ? WebhookDeliveryOutcome.RetryExhausted : WebhookDeliveryOutcome.HttpRejected, status);
+                    throw new WebhookRejectedException((HttpStatusCode)status);
+                }
+                Check();
+                if (delay >= Remaining())
+                {
+                    Finish(WebhookDeliveryOutcome.BudgetExhausted, status);
+                    throw new TimeoutException("Webhook delivery budget exhausted.");
+                }
+                await Task.Delay(delay, _clock, lifetime.Token).ConfigureAwait(false);
             }
-            Complete(WebhookDeliveryOutcome.HttpRejected, status, incidentId, watch.Elapsed);
-            throw new WebhookRejectedException(response.StatusCode);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            Complete(WebhookDeliveryOutcome.HostCancelled, null, incidentId, watch.Elapsed);
+            Finish(WebhookDeliveryOutcome.HostCancelled);
             throw;
+        }
+        catch (OperationCanceledException) when (_options.RetryEnabled && (budget.IsCancellationRequested || Remaining() <= TimeSpan.Zero))
+        {
+            Finish(WebhookDeliveryOutcome.BudgetExhausted);
+            throw new TimeoutException("Webhook delivery budget exhausted.");
         }
         catch (OperationCanceledException)
         {
-            Complete(WebhookDeliveryOutcome.TimedOut, null, incidentId, watch.Elapsed);
+            Finish(WebhookDeliveryOutcome.TimedOut);
             throw new TimeoutException("Webhook request timed out.");
-        }
-        catch (HttpRequestException) when (cancellationToken.IsCancellationRequested)
-        {
-            Complete(WebhookDeliveryOutcome.HostCancelled, null, incidentId, watch.Elapsed);
-            throw new OperationCanceledException(cancellationToken);
-        }
-        catch (HttpRequestException error) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-        {
-            Complete(WebhookDeliveryOutcome.TimedOut, null, incidentId, watch.Elapsed);
-            throw new TimeoutException("Webhook request timed out.", error);
         }
         catch (HttpRequestException)
         {
-            Complete(WebhookDeliveryOutcome.TransportFailed, null, incidentId, watch.Elapsed);
+            Finish(WebhookDeliveryOutcome.TransportFailed);
             throw;
         }
+    }
+
+    private TimeSpan RetryDelay(HttpResponseHeaders headers)
+    {
+        if (headers.TryGetValues("Retry-After", out var values))
+        {
+            var candidates = values.Take(2).ToArray();
+            if (candidates.Length == 1 && RetryConditionHeaderValue.TryParse(candidates[0], out var retry))
+            {
+                var delay = retry.Delta ?? retry.Date!.Value - _clock.GetUtcNow();
+                return delay < TimeSpan.Zero ? TimeSpan.Zero : delay;
+            }
+        }
+        return TimeSpan.FromMilliseconds(500);
     }
 
     public ValueTask DisposeAsync()
@@ -135,7 +197,7 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
         return ValueTask.CompletedTask;
     }
 
-    private void Complete(WebhookDeliveryOutcome outcome, int? status, Guid? incidentId, TimeSpan elapsed)
+    private void Complete(WebhookDeliveryOutcome outcome, int? status, Guid? incidentId, TimeSpan elapsed, Guid delivery, int attempts)
     {
         switch (outcome)
         {
@@ -144,20 +206,24 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
             case WebhookDeliveryOutcome.TransportFailed: Interlocked.Increment(ref _transportFailed); break;
             case WebhookDeliveryOutcome.TimedOut: Interlocked.Increment(ref _timedOut); break;
             case WebhookDeliveryOutcome.HostCancelled: Interlocked.Increment(ref _hostCancelled); break;
+            case WebhookDeliveryOutcome.RetryExhausted: Interlocked.Increment(ref _exhausted); break;
+            case WebhookDeliveryOutcome.BudgetExhausted: Interlocked.Increment(ref _budgetExhausted); break;
             case WebhookDeliveryOutcome.Invalid: Interlocked.Increment(ref _invalid); break;
         }
         lock (_lastGate)
         {
+            _lastDelivery = delivery;
+            _lastAttempts = attempts;
             _lastOutcome = outcome; _lastHttpStatus = status; _lastIncidentId = incidentId;
             _lastElapsedMilliseconds = (long)elapsed.TotalMilliseconds;
         }
         string code = WebhookResultCodes.For(outcome);
         if (outcome == WebhookDeliveryOutcome.Success)
-            _logger.LogInformation("Webhook delivery {ResultCode} status={HttpStatus} incident={IncidentId}",
-                code, status, incidentId);
+            _logger.LogInformation("Webhook delivery {ResultCode} status={HttpStatus} incident={IncidentId} delivery={DeliveryId} attempts={Attempts}",
+                code, status, incidentId, delivery, attempts);
         else
-            _logger.LogWarning("Webhook delivery {ResultCode} status={HttpStatus} incident={IncidentId}",
-                code, status, incidentId);
+            _logger.LogWarning("Webhook delivery {ResultCode} status={HttpStatus} incident={IncidentId} delivery={DeliveryId} attempts={Attempts}",
+                code, status, incidentId, delivery, attempts);
     }
 
     private static byte[] BuildPayload(NotificationEvent notification)
