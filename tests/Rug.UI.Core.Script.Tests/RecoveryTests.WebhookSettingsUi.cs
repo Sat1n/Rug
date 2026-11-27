@@ -21,8 +21,6 @@ internal static partial class RecoveryTests
             ControlledRecoverySample.Config + "-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         using X509Certificate2 certificate = CreateTestCertificate();
-        await using var receiver = new HttpReceiver { Certificate = certificate };
-        string address = receiver.Endpoint("/hook").ToString();
         // The fixture trusts exactly this certificate and nothing else.
         string pin = Convert.ToHexString(certificate.GetCertHash(HashAlgorithmName.SHA256));
 
@@ -33,12 +31,21 @@ internal static partial class RecoveryTests
         foreach (string phase in selected)
         {
             if (selected.Distinct(StringComparer.Ordinal).Count() != selected.Length ||
-                phase is not ("Trusted" or "Restart" or "Formal" or "Inherited" or "Drain"))
+                phase is not ("Trusted" or "Restart" or "Formal" or "Inherited" or "Drain" or
+                    "RetryOff" or "RetryOn" or "RetryRevoke" or "RetryLimit" or "RetryBudget"))
                 throw new ArgumentException("Unknown or repeated webhook settings UI phase: " + phase);
-            int baseline = receiver.RequestCount;
+            (int Status, string? RetryAfter) Response(int attempt) => phase switch
+            {
+                "RetryOn" when attempt > 1 => (204, null),
+                "RetryRevoke" when attempt == 1 => (503, "12"),
+                "RetryBudget" => (503, "15"),
+                _ when phase.StartsWith("Retry", StringComparison.Ordinal) => (503, null),
+                _ => (200, null)
+            };
+            await using var receiver = new HttpReceiver { Certificate = certificate, Respond = Response };
             try
             {
-                UiPhaseResult result = await WebhookSettingsPhaseAsync(repo, root, phase, receiver, address, pin, baseline);
+                UiPhaseResult result = await WebhookSettingsPhaseAsync(repo, root, phase, receiver, pin);
                 results.Add(result);
                 passed &= result.Passed;
                 Console.WriteLine($"WEBHOOK SETTINGS UI {ControlledRecoverySample.Config} {phase}: passed={result.Passed} exit={result.ExitCode} newRequests={result.Counts["__total"]} " +
@@ -48,9 +55,17 @@ internal static partial class RecoveryTests
             catch (Exception error)
             {
                 passed = false;
-                results.Add(new(phase, false, null, new() { ["__total"] = receiver.RequestCount - baseline }, [error.ToString()], null));
+                results.Add(new(phase, false, null, new() { ["__total"] = receiver.RequestCount }, [error.ToString()], null));
                 Console.WriteLine($"WEBHOOK SETTINGS UI {ControlledRecoverySample.Config} {phase}: FAILED {error}");
             }
+            await File.WriteAllTextAsync(Path.Combine(root, phase.ToLowerInvariant(), "receiver.json"), JsonSerializer.Serialize(
+                receiver.Requests.Select((request, index) => new
+                {
+                    Attempt = index + 1, request.Method, request.Path,
+                    BodySha256 = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(request.Body))),
+                    Response = Response(index + 1).Status,
+                    RetryAfter = Response(index + 1).RetryAfter
+                }), new JsonSerializerOptions { WriteIndented = true }));
         }
         await File.WriteAllTextAsync(Path.Combine(root, "phases.json"), JsonSerializer.Serialize(results,
             new JsonSerializerOptions { WriteIndented = true }));
@@ -60,7 +75,7 @@ internal static partial class RecoveryTests
     }
 
     private static async Task<UiPhaseResult> WebhookSettingsPhaseAsync(string repo, string root, string phase,
-        HttpReceiver receiver, string address, string pin, int baseline)
+        HttpReceiver receiver, string pin)
     {
         string area = Path.Combine(root, phase.ToLowerInvariant());
         string marks = Path.Combine(area, "marks");
@@ -93,9 +108,13 @@ internal static partial class RecoveryTests
         start.Environment["RUG_EXACT_BOUND_CAPTURE"] = "1";
         start.Environment["RUG_UI_ACTION_DIAGNOSTICS"] = "1";
         start.Environment["Logging__LogLevel__Default"] = "Warning";
+        if (phase == "RetryRevoke")
+            start.Environment["Logging__LogLevel__Rug.UI.Core.Services.WebhookNotificationSink"] = "Information";
         // Fixture trust is opt-in per run. The Inherited phase deliberately sets the same
         // variables on the production build: they must change nothing there.
-        if (phase is "Trusted" or "Drain" or "Inherited") start.Environment["RUG_WEBHOOK_TEST_CERT_SHA256"] = pin;
+        if (phase is "Trusted" or "Drain" or "Inherited" || phase.StartsWith("Retry", StringComparison.Ordinal))
+            start.Environment["RUG_WEBHOOK_TEST_CERT_SHA256"] = pin;
+        if (phase == "RetryRevoke") start.Environment["RUG_WEBHOOK_TEST_RELEASE_DELAY_MS"] = "3500";
         if (phase == "Drain") start.Environment["RUG_WEBHOOK_TEST_RELEASE_DELAY_MS"] = "8000";
         if (phase == "Inherited") start.Environment["RUG_WEBHOOK_TEST_RELEASE_DELAY_MS"] = "4000";
 
@@ -104,11 +123,15 @@ internal static partial class RecoveryTests
         var lines = new List<string>();
         var audits = new List<(double Seconds, JsonElement Record)>();
         var clock = Stopwatch.StartNew();
+        var first503 = new TaskCompletionSource<double>(TaskCreationOptions.RunContinuationsAsynchronously);
         Task pump = Task.Run(async () =>
         {
             while (await app.StandardOutput.ReadLineAsync() is { } line)
             {
                 lock (lines) lines.Add(line);
+                if (line.Contains("Webhook attempt ", StringComparison.Ordinal) &&
+                    line.Contains(" attempt=1 status=503", StringComparison.Ordinal))
+                    first503.TrySetResult(clock.Elapsed.TotalSeconds);
                 const string prefix = "ui-action ";
                 if (line.StartsWith(prefix, StringComparison.Ordinal))
                 {
@@ -135,7 +158,7 @@ internal static partial class RecoveryTests
             var ps = new ProcessStartInfo("pwsh") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             foreach (string arg in new[] { "-NoProfile", "-File", Path.Combine(repo, "Rug.UI.Tests", "WebhookSettingsUi.ps1"),
                 "-AppProcessId", app.Id.ToString(), "-TargetHwnd", hwnd.ToInt64().ToString(),
-                "-TargetHwnd2", secondHwnd.ToInt64().ToString(), "-Address", address,
+                "-TargetHwnd2", secondHwnd.ToInt64().ToString(), "-Address", receiver.Endpoint("/hook").ToString(),
                 "-MarksDirectory", marks, "-Phase", phase })
                 ps.ArgumentList.Add(arg);
             using Process probe = Process.Start(ps)!;
@@ -152,9 +175,14 @@ internal static partial class RecoveryTests
                     string name = Path.GetFileNameWithoutExtension(readyFile);
                     string ack = Path.Combine(marks, name + ".ack");
                     if (File.Exists(ack)) continue;
-                    await Task.Delay(1500);
-                    int count = receiver.RequestCount - baseline;
-                    samples[name] = new { seconds = clock.Elapsed.TotalSeconds, newRequests = count, receiverTotal = receiver.RequestCount };
+                    if (name == "retry-backoff")
+                    {
+                        try { await first503.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+                        catch (TimeoutException) { failures.Add("No 503 attempt was observed at the revoke barrier"); }
+                    }
+                    else await Task.Delay(1500);
+                    int count = receiver.RequestCount;
+                    samples[name] = new { seconds = clock.Elapsed.TotalSeconds, newRequests = count };
                     counts[name] = count;
                     File.WriteAllText(ack, name);
                 }
@@ -209,12 +237,13 @@ internal static partial class RecoveryTests
 
         List<Guid> incidents = ReadUiIncidentIds(area);
         var delivered = new List<Guid>();
-        foreach (Request request in receiver.Requests.Skip(baseline))
+        Request[] requests = receiver.Requests;
+        foreach (Request request in requests)
         {
             delivered.Add(UiRequestIncident(request, failures));
             if (request.Method != "POST" || request.Path != "/hook") failures.Add("unexpected request line " + request.Method + " " + request.Path);
         }
-        counts["__total"] = receiver.RequestCount - baseline;
+        counts["__total"] = requests.Length;
         await File.WriteAllTextAsync(Path.Combine(area, "audits.json"), JsonSerializer.Serialize(
             audits.Select(audit => new { audit.Seconds, audit.Record }), new JsonSerializerOptions { WriteIndented = true }));
 
@@ -287,6 +316,38 @@ internal static partial class RecoveryTests
                 ExpectTrue(manager is { } from && completed is { } to && to - from <= 3.0,
                     $"the revoke did not return with its budget: manager={manager}, completed={completed}");
                 await File.WriteAllTextAsync(Path.Combine(area, "budget.json"), JsonSerializer.Serialize(new { manager, completed, budgetSeconds = 2.0 }));
+                break;
+            case "RetryOff":
+            case "RetryOn":
+            case "RetryLimit":
+            case "RetryBudget":
+                int expected = phase switch { "RetryOn" => 2, "RetryLimit" => 3, _ => 1 };
+                Expect("option-ready", 0);
+                Expect("retry-enabled", 0);
+                Expect("retry-incident", expected);
+                Expect("__total", expected);
+                ExpectTrue(incidents.Count == 1 && delivered.Count == expected && delivered.All(id => id == incidents[0]) &&
+                    requests.Select(request => request.Body).Distinct().Count() == 1,
+                    "retry chain did not use one unchanged archived incident payload");
+                break;
+            case "RetryRevoke":
+                Expect("option-ready", 0);
+                Expect("retry-enabled", 0);
+                Expect("retry-backoff", 1);
+                Expect("retry-revoked", 1);
+                Expect("retry-reenabled", 1);
+                Expect("retry-new-incident", 2);
+                Expect("__total", 2);
+                ExpectTrue(incidents.Count == 2 && delivered.SequenceEqual(incidents),
+                    "old event replayed or the new enable did not deliver its own incident exactly once");
+                double? revoke = audits.Where(a => Field(a.Record, "action") == "webhook-revoke" &&
+                    Field(a.Record, "phase") == "manager").Select(a => (double?)a.Seconds).FirstOrDefault();
+                double? rejected = first503.Task.IsCompletedSuccessfully ? first503.Task.Result : null;
+                ExpectTrue(rejected is { } startBackoff && revoke is { } revokedAt &&
+                    revokedAt >= startBackoff && revokedAt - startBackoff < 12,
+                    "revoke did not reach the host inside the 503 Retry-After window");
+                await File.WriteAllTextAsync(Path.Combine(area, "backoff.json"),
+                    JsonSerializer.Serialize(new { rejected, revoke, retryAfterSeconds = 12 }));
                 break;
         }
 

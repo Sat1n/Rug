@@ -21,6 +21,9 @@ public sealed record HostNotificationSnapshot(
 {
     public bool Enabled => State == HostNotificationState.Enabled;
 
+    /// <summary>The fixed retry policy of an enabled generation, or null when none is delivering.</summary>
+    public bool? RetryEnabled { get; init; }
+
     /// <summary>Host-provided admission for a new destination. It is false while a revoke is
     /// registered, including after its budget returned but the old generation is still draining,
     /// and after the host closed. A UI follows this instead of inferring from the state word.</summary>

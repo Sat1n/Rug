@@ -59,6 +59,13 @@ sanitized. Revoke and host close also stop the next retry synchronously through
 the dispatcher's admission boundary, while cancellation of an in-flight request
 stays asynchronous and inside the existing shutdown budget.
 
+[4C-03B](../docs/phase4/4C-03B.md) adds an unchecked retry option to Settings.
+Enable captures the address and option together for one host generation.
+The active policy is shown separately from the draft controls. Drafts clear
+on navigation and the controls stay closed until the previous generation
+has drained. The delivery summary shows events, HTTP attempts and the last
+result separately, including retry-count and total-budget exhaustion.
+
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;
 existing recovery, observation and input behavior is unchanged.

@@ -45,9 +45,10 @@ public sealed partial class SettingsPage : Page
             _visible = false;
             _visit++;
             _timer.Stop();
-            // The typed destination belongs to this visit only.
+            // The unsubmitted destination and retry choice belong to this visit only.
             _webhookNotice = "";
             WebhookAddress.Password = null;
+            WebhookRetry.IsChecked = false;
             if (_scopeLoad is { } load) _ = load.CancelAsync();
             _scopeLoad = null;
         };
@@ -225,9 +226,16 @@ public sealed partial class SettingsPage : Page
         // Both buttons follow the host: a revoked generation that is still releasing keeps Enable
         // closed, and Revoke is offered for a delivering destination only.
         WebhookEnable.IsEnabled = !_webhookBusy && row.CanEnable;
+        WebhookAddress.IsEnabled = WebhookRetry.IsEnabled = WebhookEnable.IsEnabled;
         WebhookRevoke.IsEnabled = !_webhookBusy && row.CanRevoke;
         WebhookStatus.Text = _webhookNotice.Length == 0 ? row.State : $"{_webhookNotice} · {row.State}";
         WebhookDelivery.Text = row.Delivery;
+        WebhookPolicy.Text = row.RetryEnabled switch
+        {
+            true => "当前策略：遇到 429 或 503 时重试",
+            false => "当前策略：单次投递",
+            null => ""
+        };
     }
 
     private void WebhookAddress_PasswordChanged(object sender, RoutedEventArgs args)
@@ -242,6 +250,7 @@ public sealed partial class SettingsPage : Page
         Guid action = Guid.NewGuid();
         // Read once and dropped: the address is passed to the host and never kept on this page.
         string address = WebhookAddress.Password ?? "";
+        bool retryEnabled = WebhookRetry.IsChecked == true;
         UiActionAudit.Write(action, "webhook-enable", "entry");
         if (!Current(_visit) || _webhookBusy || !_webhook.Snapshot().CanEnable)
         {
@@ -262,9 +271,13 @@ public sealed partial class SettingsPage : Page
         try
         {
             UiActionAudit.Write(action, "webhook-enable", "manager");
-            await _webhook.EnableAsync(address);
+            await _webhook.EnableAsync(address, retryEnabled);
             UiActionAudit.Write(action, "webhook-enable", "completed", result: "Enabled");
-            if (Current(visit)) WebhookAddress.Password = null;
+            if (Current(visit))
+            {
+                WebhookAddress.Password = null;
+                WebhookRetry.IsChecked = false;
+            }
         }
         catch (Exception error)
         {

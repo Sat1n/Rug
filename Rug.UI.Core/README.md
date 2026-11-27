@@ -27,6 +27,8 @@ closes admission synchronously and reuses the existing shutdown budget.
 [4C-02C](../docs/phase4/4C-02C.md) lets the WinUI Settings page drive that
 entry; the snapshot reports the host admission (`CanEnable`) and whether a
 revoke is still releasing (`Draining`).
+[4C-03B](../docs/phase4/4C-03B.md) adds the active retry policy and presents
+delivery events and HTTP attempts separately.
 
 The [4B-02B](../docs/phase4/4B-02B.md) WinUI source reads
 `GetPublishedPluginSnapshotsAsync`. This accessor supplies only the

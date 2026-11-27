@@ -7,7 +7,7 @@ namespace Rug.UI.Services;
 /// <summary>Sanitized settings view of the single host notification destination. It carries state
 /// words, the host admission and delivery counters only, never the endpoint.</summary>
 internal sealed record WebhookNotificationRow(
-    string State, bool CanEnable, bool CanRevoke, bool Draining, long Generation, string Delivery);
+    string State, bool CanEnable, bool CanRevoke, bool Draining, long Generation, string Delivery, bool? RetryEnabled);
 
 /// <summary>Host ownership for the webhook destination used from Settings. The destination lives for
 /// the current run only and is never persisted; the shared entry is closed with the scheduler.</summary>
@@ -38,14 +38,14 @@ internal sealed class WebhookNotifications
         };
         return new(state, snapshot.CanEnable,
             CanRevoke: snapshot.State == HostNotificationState.Enabled,
-            snapshot.Draining, snapshot.Generation, Describe(snapshot));
+            snapshot.Draining, snapshot.Generation, Describe(snapshot), snapshot.RetryEnabled);
     }
 
     /// <summary>Enables one destination for this run. The address is used here and dropped; it is
     /// neither stored nor logged, and enabling sends no request.</summary>
-    public Task EnableAsync(string address) => Task.Run(() =>
+    public Task EnableAsync(string address, bool retryEnabled) => Task.Run(() =>
     {
-        _entry.Enable(new Uri(address.Trim(), UriKind.Absolute), WebhookOptions.Default);
+        _entry.Enable(new Uri(address.Trim(), UriKind.Absolute), WebhookOptions.Default with { RetryEnabled = retryEnabled });
         _logger.LogInformation("Webhook notifications {Action} completed generation={Generation}",
             "enable", _entry.HostSnapshot.Generation);
     });
@@ -58,11 +58,13 @@ internal sealed class WebhookNotifications
     {
         WebhookDeliverySnapshot? webhook = snapshot.Webhook;
         if (webhook is null || webhook.Attempted == 0) return "尚无投递";
-        string text = $"投递 · 已尝试 {webhook.Attempted} · 成功 {webhook.Succeeded} · 被拒 {webhook.HttpRejected}" +
-            $" · 传输失败 {webhook.TransportFailed} · 超时 {webhook.TimedOut} · 宿主取消 {webhook.HostCancelled}";
+        string text = $"投递 · 事件 {webhook.Attempted} · HTTP 尝试 {webhook.RequestAttempts}" +
+            $" · 成功 {webhook.Succeeded} · 被拒 {webhook.HttpRejected} · 传输失败 {webhook.TransportFailed}" +
+            $" · 超时 {webhook.TimedOut} · 宿主取消 {webhook.HostCancelled}" +
+            $" · 重试次数耗尽 {webhook.RetryExhausted} · 总预算耗尽 {webhook.BudgetExhausted}";
         return webhook.LastOutcome is { } outcome
             ? $"{text} · 上次结果 {WebhookResultCodes.For(outcome)}" +
               (webhook.LastHttpStatus is { } status ? $" ({status})" : "")
-            : text;
+            : $"{text} · 上次结果 无";
     }
 }

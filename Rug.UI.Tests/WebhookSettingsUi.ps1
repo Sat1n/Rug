@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][long]$TargetHwnd2,
     [Parameter(Mandatory)][string]$Address,
     [Parameter(Mandatory)][string]$MarksDirectory,
-    [Parameter(Mandatory)][ValidateSet('Trusted','Restart','Formal','Inherited','Drain')][string]$Phase
+    [Parameter(Mandatory)][ValidateSet('Trusted','Restart','Formal','Inherited','Drain','RetryOff','RetryOn','RetryRevoke','RetryLimit','RetryBudget')][string]$Phase
 )
 # 4C-02C: UI Automation against the owned WinUI window. Every control below is a real SettingsPage or
 # MainWindow control. Address entry uses Unicode SendInput, so it does not depend on keyboard layout
@@ -117,6 +117,27 @@ function Wait-Status([string]$text, [int]$seconds=20) {
 function Wait-Delivery([string]$pattern, [int]$seconds=20) {
     $null = Wait-For "delivery '$pattern'" { (Ui-Text 'WebhookDelivery') -like $pattern } $seconds
 }
+function Retry-Toggle {
+    (Await-Id 'WebhookRetry').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+}
+function Assert-RetryOff {
+    Assert-Check ((Retry-Toggle).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) 'Retry choice was restored'
+}
+function Toggle-RetryOn {
+    Assert-RetryOff
+    (Retry-Toggle).Toggle()
+    $null = Wait-For 'retry checkbox on' { (Retry-Toggle).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On }
+}
+function Assert-EmptyAddress([string]$status) {
+    Invoke-Id 'WebhookEnable'
+    Wait-Status "请输入 HTTPS 地址。 · $status"
+}
+function Assert-Policy([bool]$retry) {
+    $expectedPolicy = if ($retry) { '当前策略：遇到 429 或 503 时重试' } else { '当前策略：单次投递' }
+    $null = Wait-For "policy '$expectedPolicy'" { (Ui-Text 'WebhookPolicy') -eq $expectedPolicy }
+    Assert-Check (!(Is-Enabled 'WebhookRetry') -and !(Is-Enabled 'WebhookAddress')) 'Enabled policy can still be edited'
+    $script:facts.policy = Ui-Text 'WebhookPolicy'
+}
 # Signal the harness, which samples the receiver and acknowledges. Nothing here reads a request.
 function Mark([string]$name) {
     Set-Content -LiteralPath (Join-Path $MarksDirectory "$name.ready") -Value $name
@@ -141,7 +162,7 @@ function Bind-Target([long]$Hwnd) {
     [WebhookUiNative]::mouse_event(4,0,0,0,[UIntPtr]0x52554749)
     $null = Await ('0x'+$Hwnd.ToString('X'))
 }
-function Invoke-Incident([long]$Hwnd = 0) {
+function Invoke-Incident([long]$Hwnd = 0, [switch]$KeepWaiting) {
     # Real recovery: the controlled plugin reaches AwaitingHuman over a real archived incident, then
     # is stopped from that wait. No Return/Verify is involved.
     if ($Hwnd) {
@@ -156,6 +177,9 @@ function Invoke-Incident([long]$Hwnd = 0) {
         Find-Name '等待人工 · controlled-visual-ready'
     } 45
     $null = Await '人工控制已生效'
+    if (!$KeepWaiting) { Stop-Incident }
+}
+function Stop-Incident {
     Invoke 'Stop instance'
     $null = Await '无运行实例'
     # Stopping from the human wait keeps manual control, as in the recovery flow: hand it back
@@ -180,6 +204,7 @@ try {
     $script:facts.addressMasked = [bool]$box.Current.IsPassword
     Assert-Check $script:facts.addressMasked 'The address box is not a masked (password) control'
     Wait-Status '未启用'
+    Assert-RetryOff
     Assert-Check ((Ui-Text 'WebhookDelivery') -eq '尚无投递' -and (Is-Enabled 'WebhookEnable') -and !(Is-Enabled 'WebhookRevoke')) 'Startup did not show the default disabled destination'
 
     switch ($Phase) {
@@ -208,7 +233,7 @@ try {
             Wait-Status '已启用 · 第 1 代'
             Invoke-Incident
             Open-Settings
-            Wait-Delivery '投递 · 已尝试 1 · 成功 1 · *上次结果 success*'
+            Wait-Delivery '投递 · 事件 1 · HTTP 尝试 1 · 成功 1 · *上次结果 success*'
             $script:facts.firstDelivery = Ui-Text 'WebhookDelivery'
             Mark 'first-incident'
             # Revoke, then immediately invoke the same control again: no second revoke may start.
@@ -229,7 +254,7 @@ try {
             Wait-Status '已撤销'
             Invoke-Incident $TargetHwnd2
             Open-Settings
-            Wait-Delivery '投递 · 已尝试 1 · 成功 1 · *'
+            Wait-Delivery '投递 · 事件 1 · HTTP 尝试 1 · 成功 1 · *'
             Start-Sleep -Milliseconds 1500
             Mark 'second-incident'
             # A new enable is a new generation and sends no test request.
@@ -242,6 +267,7 @@ try {
         'Restart' {
             # Same executable and same per-user settings location: nothing is restored.
             Wait-Status '未启用'
+            Assert-EmptyAddress '未启用'
             Mark 'reopened'
             Invoke-Incident
             Open-Settings
@@ -259,7 +285,7 @@ try {
             Mark "$label-enabled"
             Invoke-Incident
             Open-Settings
-            Wait-Delivery '投递 · 已尝试 1 · 成功 0 · *传输失败 1 · *上次结果 transport_failed*'
+            Wait-Delivery '投递 · 事件 1 · HTTP 尝试 1 · 成功 0 · *传输失败 1 · *上次结果 transport_failed*'
             $script:facts.delivery = Ui-Text 'WebhookDelivery'
             Mark "$label-incident"
             Invoke-Id 'WebhookRevoke'
@@ -273,7 +299,7 @@ try {
             Wait-Status '已启用 · 第 1 代'
             Invoke-Incident
             Open-Settings
-            Wait-Delivery '投递 · 已尝试 1 · 成功 1 · *'
+            Wait-Delivery '投递 · 事件 1 · HTTP 尝试 1 · 成功 1 · *'
             Mark 'drain-incident'
             $watch = [Diagnostics.Stopwatch]::StartNew()
             Invoke-Id 'WebhookRevoke'
@@ -296,8 +322,72 @@ try {
             Assert-Check ((Ui-Text 'WebhookDelivery') -eq '尚无投递') 'Generation 2 inherited the delivery counters'
             Invoke-Incident $TargetHwnd2
             Open-Settings
-            Wait-Delivery '投递 · 已尝试 1 · 成功 1 · *'
+            Wait-Delivery '投递 · 事件 1 · HTTP 尝试 1 · 成功 1 · *'
             Mark 'drain-second-incident'
+        }
+        { $_ -in 'RetryOff','RetryOn','RetryLimit','RetryBudget','RetryRevoke' } {
+            $null = Await '最多尝试 3 次（含首发），总预算 15 秒。接收端可能收到重复通知。勾选和启用不会发送请求。修改当前策略需要先撤销并等待清理。'
+            $retry = $Phase -ne 'RetryOff'
+            if (!$retry) {
+                Set-Address $Address
+                Toggle-RetryOn
+                Mark 'unsubmitted'
+                Select-Item '开发工具'
+                Open-Settings
+                Assert-RetryOff
+                Assert-EmptyAddress '未启用'
+                $script:facts.navigationClearedDraft = $true
+            }
+            Set-Address $Address
+            if ($retry) { Toggle-RetryOn }
+            Mark 'option-ready'
+            Invoke-Id 'WebhookEnable'
+            Wait-Status '已启用 · 第 1 代'
+            Assert-Policy $retry
+            Assert-Check ((Ui-Text 'WebhookDelivery') -eq '尚无投递') 'Enable created a delivery'
+            Mark 'retry-enabled'
+
+            if ($Phase -eq 'RetryRevoke') {
+                Invoke-Incident -KeepWaiting
+                Open-Settings
+                Assert-Policy $true
+                Mark 'retry-backoff'
+                Invoke-Id 'WebhookRevoke'
+                Wait-Status '已撤销，正在清理'
+                Assert-Check (!(Is-Enabled 'WebhookEnable') -and !(Is-Enabled 'WebhookRetry')) 'Enable was admitted before old delivery cleanup'
+                Mark 'retry-revoked'
+                Wait-Status '已撤销'
+                Wait-Delivery '投递 · 事件 1 · HTTP 尝试 1 · *上次结果 host_cancelled*'
+                $script:facts.revokedDelivery = Ui-Text 'WebhookDelivery'
+                Assert-RetryOff
+                Assert-EmptyAddress '已撤销'
+                Set-Address $Address
+                Invoke-Id 'WebhookEnable'
+                Wait-Status '已启用 · 第 2 代'
+                Assert-Policy $false
+                Mark 'retry-reenabled'
+                Select-Item 'Controlled visual recovery'
+                Stop-Incident
+                Invoke-Incident $TargetHwnd2
+                Open-Settings
+                Assert-Policy $false
+                Wait-Delivery '投递 · 事件 1 · HTTP 尝试 1 · *上次结果 http_rejected*'
+                $script:facts.delivery = Ui-Text 'WebhookDelivery'
+                Mark 'retry-new-incident'
+            } else {
+                Invoke-Incident
+                Open-Settings
+                Assert-Policy $retry
+                $pattern = switch ($Phase) {
+                    'RetryOn' { '投递 · 事件 1 · HTTP 尝试 2 · 成功 1 · *上次结果 success (204)' }
+                    'RetryLimit' { '投递 · 事件 1 · HTTP 尝试 3 · *重试次数耗尽 1 · 总预算耗尽 0 · 上次结果 retry_exhausted (503)' }
+                    'RetryBudget' { '投递 · 事件 1 · HTTP 尝试 1 · *重试次数耗尽 0 · 总预算耗尽 1 · 上次结果 budget_exhausted (503)' }
+                    default { '投递 · 事件 1 · HTTP 尝试 1 · *上次结果 http_rejected (503)' }
+                }
+                Wait-Delivery $pattern
+                $script:facts.delivery = Ui-Text 'WebhookDelivery'
+                Mark 'retry-incident'
+            }
         }
     }
     Set-Content -LiteralPath (Join-Path $MarksDirectory 'script-report.json') -Value ($script:facts | ConvertTo-Json -Depth 6)

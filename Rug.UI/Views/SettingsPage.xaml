@@ -99,6 +99,10 @@
                              PlaceholderText="https://host/path"
                              AutomationProperties.AutomationId="WebhookAddress"
                              PasswordChanged="WebhookAddress_PasswordChanged"/>
+                <CheckBox x:Name="WebhookRetry" Content="遇到 429 或 503 时重试" IsChecked="False" IsEnabled="False"
+                          AutomationProperties.AutomationId="WebhookRetry"/>
+                <TextBlock TextWrapping="Wrap"
+                           Text="最多尝试 3 次（含首发），总预算 15 秒。接收端可能收到重复通知。勾选和启用不会发送请求。修改当前策略需要先撤销并等待清理。"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button x:Name="WebhookEnable" Content="启用" IsEnabled="False" Click="WebhookEnable_Click"
                             AutomationProperties.AutomationId="WebhookEnable"/>
@@ -106,6 +110,7 @@
                             AutomationProperties.AutomationId="WebhookRevoke"/>
                 </StackPanel>
                 <TextBlock x:Name="WebhookStatus" TextWrapping="Wrap" AutomationProperties.AutomationId="WebhookStatus"/>
+                <TextBlock x:Name="WebhookPolicy" TextWrapping="Wrap" AutomationProperties.AutomationId="WebhookPolicy"/>
                 <TextBlock x:Name="WebhookDelivery" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}"
                            AutomationProperties.AutomationId="WebhookDelivery"/>
             </StackPanel>

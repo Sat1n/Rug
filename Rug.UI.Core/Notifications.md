@@ -161,6 +161,12 @@ unchanged.
   The host that opts in owns the sink and disposes it after closing the
   dispatcher.
 
+[4C-03B](../docs/phase4/4C-03B.md) exposes the enabled generation's fixed
+`RetryEnabled` policy through the sanitized
+[HostNotificationSnapshot](Models/HostNotificationModels.cs#class:HostNotificationSnapshot).
+The policy is absent when no generation is enabled. Settings reads event
+count, HTTP attempt count and final result from the same host snapshot.
+
 `WebhookDeliverySnapshot` exposes attempt/success/rejection/transport/timeout/
 host-cancel/invalid counters, the last outcome, HTTP status, incident ID,
 elapsed milliseconds and the configured request timeout. It contains no

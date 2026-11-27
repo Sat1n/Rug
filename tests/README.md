@@ -81,6 +81,13 @@ The same entry verifies the production sink logger: per-attempt and final
 delivery entries share one delivery ID and stay sanitized. Repeat with Debug and
 Release x64.
 
+4C-03B [Webhook retry settings acceptance](../docs/phase4/4C-03B.md) extends
+`--webhook-settings-ui` with `RetryOff`, `RetryOn`, `RetryRevoke`,
+`RetryLimit` and `RetryBudget`. The matrix also runs `Restart` with the
+same settings directory and `Inherited` with the production build. Each phase
+has an isolated HTTPS receiver and records counts, payload hashes, real control
+values and the owned WinUI process exit.
+
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its
 [validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred

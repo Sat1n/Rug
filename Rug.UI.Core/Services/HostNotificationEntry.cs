@@ -17,6 +17,7 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
     private readonly ILogger<WebhookNotificationSink> _webhookLogger;
     private NotificationDispatcher? _dispatcher;
     private INotificationSink? _sink;
+    private bool _retryEnabled;
     private RevokeOperation? _revoke;
     private Task? _closeTask;
     private HostNotificationState _state = HostNotificationState.Disabled;
@@ -79,6 +80,7 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
             HostNotificationState state;
             long generation, disabled, closing;
             bool canEnable, draining;
+            bool? retryEnabled;
             NotificationDispatcher? dispatcher;
             INotificationSink? sink;
             NotificationQueueSnapshot? lastQueue;
@@ -94,10 +96,15 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
                 // a fully drained revoked entry. An already-enabled, revoking, draining or closed
                 // entry refuses a new destination.
                 canEnable = _revoke is null && _state is HostNotificationState.Disabled or HostNotificationState.Revoked;
-                draining = _revoke is not null && _state != HostNotificationState.Revoking;            }
+                draining = _revoke is not null && _state != HostNotificationState.Revoking;
+                retryEnabled = state == HostNotificationState.Enabled ? _retryEnabled : null;
+            }
             NotificationQueueSnapshot queue = dispatcher?.Snapshot ?? lastQueue ?? DisabledQueue(state);
             WebhookDeliverySnapshot? webhook = (sink as WebhookNotificationSink)?.Snapshot ?? lastWebhook;
-            return new(state, generation, queue, webhook, disabled, closing) { CanEnable = canEnable, Draining = draining };
+            return new(state, generation, queue, webhook, disabled, closing)
+            {
+                CanEnable = canEnable, Draining = draining, RetryEnabled = retryEnabled
+            };
         }
     }
 
@@ -151,6 +158,7 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
             dispatcher.BeforeCancellation = () => BeforeCancellation?.Invoke();
             _sink = sink;
             _dispatcher = dispatcher;
+            _retryEnabled = effective.RetryEnabled;
             _state = HostNotificationState.Enabled;
             generation = ++_generation;
         }
