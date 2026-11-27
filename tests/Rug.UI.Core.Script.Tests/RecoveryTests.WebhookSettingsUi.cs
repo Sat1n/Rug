@@ -29,11 +29,11 @@ internal static partial class RecoveryTests
         bool passed = true;
         var results = new List<UiPhaseResult>();
         // An empty selection is not a vacuous pass: it means every phase.
-        string[] selected = phases is { Length: > 0 } ? phases : ["Trusted", "Restart", "Formal", "Drain"];
+        string[] selected = phases is { Length: > 0 } ? phases : ["Trusted", "Restart", "Inherited", "Formal", "Drain"];
         foreach (string phase in selected)
         {
             if (selected.Distinct(StringComparer.Ordinal).Count() != selected.Length ||
-                phase is not ("Trusted" or "Restart" or "Formal" or "Drain"))
+                phase is not ("Trusted" or "Restart" or "Formal" or "Inherited" or "Drain"))
                 throw new ArgumentException("Unknown or repeated webhook settings UI phase: " + phase);
             int baseline = receiver.RequestCount;
             try
@@ -74,8 +74,14 @@ internal static partial class RecoveryTests
         using var secondTarget = new CaptureGeometryDiagnosticWindow(install, 180, 155, recovery: true);
         nint secondHwnd = await secondTarget.Ready;
 
-        var start = new ProcessStartInfo(Path.Combine(repo, "Rug.UI", "bin", "x64", config,
-            "net10.0-windows10.0.22621.0", "win-x64", "Rug.UI.exe"))
+        string appKind = phase is "Formal" or "Inherited" ? "production" : "fixture";
+        // Formal and Inherited exercise the production build, which has no fixture trust code at
+        // all. The other phases exercise the isolated acceptance build (WebhookFixtureTrust=true).
+        string appExe = appKind == "production"
+            ? Path.Combine(repo, "Rug.UI", "bin", "x64", config, "net10.0-windows10.0.22621.0", "win-x64", "Rug.UI.exe")
+            : Path.Combine(repo, "Rug.UI", "bin", "fixture", "x64", config, "net10.0-windows10.0.22621.0", "win-x64", "Rug.UI.exe");
+        if (!File.Exists(appExe)) throw new FileNotFoundException($"Missing {appKind} app build: {appExe}");
+        var start = new ProcessStartInfo(appExe)
         { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         start.Environment["RUG_PLUGINS_ROOT"] = Path.Combine(area, "plugins");
         start.Environment["RUG_TRACE_ROOT"] = Path.Combine(area, "traces");
@@ -87,9 +93,11 @@ internal static partial class RecoveryTests
         start.Environment["RUG_EXACT_BOUND_CAPTURE"] = "1";
         start.Environment["RUG_UI_ACTION_DIAGNOSTICS"] = "1";
         start.Environment["Logging__LogLevel__Default"] = "Warning";
-        // Fixture trust is opt-in per run; the Formal phase deliberately gets none.
-        if (phase is "Trusted" or "Drain") start.Environment["RUG_WEBHOOK_TEST_CERT_SHA256"] = pin;
+        // Fixture trust is opt-in per run. The Inherited phase deliberately sets the same
+        // variables on the production build: they must change nothing there.
+        if (phase is "Trusted" or "Drain" or "Inherited") start.Environment["RUG_WEBHOOK_TEST_CERT_SHA256"] = pin;
         if (phase == "Drain") start.Environment["RUG_WEBHOOK_TEST_RELEASE_DELAY_MS"] = "8000";
+        if (phase == "Inherited") start.Environment["RUG_WEBHOOK_TEST_RELEASE_DELAY_MS"] = "4000";
 
         using Process app = Process.Start(start) ?? throw new InvalidOperationException("Owned WinUI launch failed.");
         Task<string> stderr = app.StandardError.ReadToEndAsync();
@@ -255,6 +263,13 @@ internal static partial class RecoveryTests
                 Expect("formal-enabled", 0);
                 Expect("formal-incident", 0);
                 ExpectTrue(incidents.Count == 1 && delivered.Count == 0, "the formal client accepted the test certificate");
+                break;
+            case "Inherited":
+                // The production build must ignore inherited fixture variables completely.
+                Expect("inherited-enabled", 0);
+                Expect("inherited-incident", 0);
+                ExpectTrue(incidents.Count == 1 && delivered.Count == 0,
+                    "the production build adopted inherited test certificate trust");
                 break;
             case "Drain":
                 Expect("drain-incident", 1);

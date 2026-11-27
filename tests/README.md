@@ -60,12 +60,15 @@ entries `--host-revoke-sync-tests`, `--host-revoke-timeout-tests`,
 Debug and Release x64.
 
 4C-02C [real WinUI settings acceptance](../docs/phase4/4C-02C.md) runs
-`--webhook-settings-ui` from the script harness: it launches the production
-`Rug.UI.exe` four times against one isolated loopback HTTPS receiver and
+`--webhook-settings-ui` from the script harness: it launches `Rug.UI.exe` five
+times per configuration against one isolated loopback HTTPS receiver and
 `Rug.UI.Tests/WebhookSettingsUi.ps1` operates the real Settings controls.
-Phases `Trusted`, `Restart`, `Formal` and `Drain` record, per mark, the
-receiver count and the `ui-action` audit, then the WinUI exit code. The host
-suite gained `HostFixtureHooksAsync` (14 scenarios / 733 assertions). UI
+Phases `Trusted`, `Restart`, `Inherited`, `Formal` and `Drain` record, per
+mark, the receiver count and the `ui-action` audit, then the WinUI exit code.
+`Formal` and `Inherited` use the production build; the others use the fixture
+build (`-p:WebhookFixtureTrust=true`, separate output). `Inherited` sets the
+fixture variables on the production build and must still deliver nothing. The
+host suite gained `HostFixtureHooksAsync` (14 scenarios / 733 assertions). UI
 Automation is not human acceptance; see the unit for what each layer covers.
 
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with

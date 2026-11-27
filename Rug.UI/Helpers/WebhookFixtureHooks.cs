@@ -1,3 +1,6 @@
+// Compiled only into the isolated acceptance build (WebhookFixtureTrust=true). The
+// production application contains no code that reads a test certificate pin.
+#if WEBHOOK_FIXTURE_TRUST
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Net;
@@ -69,3 +72,4 @@ internal static class WebhookFixtureHooks
         return delay;
     }
 }
+#endif

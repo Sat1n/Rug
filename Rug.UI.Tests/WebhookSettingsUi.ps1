@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][long]$TargetHwnd2,
     [Parameter(Mandatory)][string]$Address,
     [Parameter(Mandatory)][string]$MarksDirectory,
-    [Parameter(Mandatory)][ValidateSet('Trusted','Restart','Formal','Drain')][string]$Phase
+    [Parameter(Mandatory)][ValidateSet('Trusted','Restart','Formal','Inherited','Drain')][string]$Phase
 )
 # 4C-02C: UI Automation against the owned WinUI window. Every control below is a real SettingsPage or
 # MainWindow control. Address entry uses Unicode SendInput, so it does not depend on keyboard layout
@@ -249,17 +249,19 @@ try {
             Start-Sleep -Milliseconds 1500
             Mark 'restart-incident'
         }
-        'Formal' {
-            # No certificate trust is injected: the formal client keeps default chain validation.
+        { $_ -in 'Formal','Inherited' } {
+            $label = if ($Phase -eq 'Inherited') { 'inherited' } else { 'formal' }
+            # Formal: no trust is injected. Inherited: the same variables are set on the production
+            # build, which contains no fixture trust code. Both must fail the same way.
             Set-Address $Address
             Invoke-Id 'WebhookEnable'
             Wait-Status '已启用 · 第 1 代'
-            Mark 'formal-enabled'
+            Mark "$label-enabled"
             Invoke-Incident
             Open-Settings
             Wait-Delivery '投递 · 已尝试 1 · 成功 0 · *传输失败 1 · *上次结果 transport_failed*'
-            $script:facts.formalDelivery = Ui-Text 'WebhookDelivery'
-            Mark 'formal-incident'
+            $script:facts.delivery = Ui-Text 'WebhookDelivery'
+            Mark "$label-incident"
             Invoke-Id 'WebhookRevoke'
             Wait-Status '已撤销'
         }

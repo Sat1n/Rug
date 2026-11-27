@@ -218,10 +218,11 @@ cleaning" stays distinct from a settled revoke.
 [4C-02C](../docs/phase4/4C-02C.md) adds the Settings area that drives the
 entry through the host-owned `WebhookNotifications` service, and
 `HostNotificationHooks`: explicit opt-in hooks for an isolated acceptance
-fixture that runs the real host composition. They are null in production. The
-handler factory is consulted only for loopback HTTPS destinations, so fixture
-trust never reaches any other destination; the release hook is never awaited
-on a budgeted path.
+fixture that runs the real host composition. The hooks are wired only into an
+acceptance build of the app (a compile-time constant); the production build
+contains no code that can set them. The handler factory is consulted only for
+loopback HTTPS destinations, so fixture trust never reaches any other
+destination; the release hook is never awaited on a budgeted path.
 
 Acceptance uses a test certificate and an isolated loopback `TcpListener`/
 `SslStream` receiver. A valid certificate succeeds with the `incidentId`

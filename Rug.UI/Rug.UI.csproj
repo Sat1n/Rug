@@ -20,6 +20,15 @@
     <WindowsSdkPackageVersion>10.0.22621.57</WindowsSdkPackageVersion>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(WebhookFixtureTrust)' == 'true'">
+    <!-- Isolated acceptance only. The production build does not define this constant, so it
+         contains no code path that can read a test certificate pin at all. The fixture build is
+         written to its own output directory; the project-level redirection does not leak into the
+         referenced projects. -->
+    <DefineConstants>$(DefineConstants);WEBHOOK_FIXTURE_TRUST</DefineConstants>
+    <BaseOutputPath>$(MSBuildProjectDirectory)\bin\fixture\</BaseOutputPath>
+  </PropertyGroup>
+
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>

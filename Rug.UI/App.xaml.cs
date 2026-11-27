@@ -100,12 +100,17 @@ public partial class App : Application
                 return registry;
             });
             services.AddSingleton<IRecoveryValidatorRegistry>(p => p.GetRequiredService<RecoveryValidatorRegistry>());
-            // The shared notification entry. Fixture hooks are read from the environment and are
-            // null unless the isolated acceptance fixture sets them; production keeps default TLS
-            // validation and immediate resource release.
-            services.AddSingleton(p => new HostNotificationEntry(p.GetRequiredService<ILogger<HostNotificationEntry>>())
+            // The shared notification entry. The production build contains no fixture trust code:
+            // the isolated acceptance build defines WEBHOOK_FIXTURE_TRUST and reads its own
+            // environment variables. Nothing here consults a test certificate pin otherwise.
+            services.AddSingleton(p =>
             {
-                Hooks = WebhookFixtureHooks.FromEnvironment(p.GetRequiredService<ILogger<HostNotificationEntry>>())
+                ILogger<HostNotificationEntry> logger = p.GetRequiredService<ILogger<HostNotificationEntry>>();
+#if WEBHOOK_FIXTURE_TRUST
+                return new HostNotificationEntry(logger) { Hooks = WebhookFixtureHooks.FromEnvironment(logger) };
+#else
+                return new HostNotificationEntry(logger);
+#endif
             });
             services.AddSingleton<WebhookNotifications>();
             services.AddSingleton<INotificationPublisher>(p => p.GetRequiredService<HostNotificationEntry>());

@@ -1280,7 +1280,7 @@
   "laterChanges": {
     "unit": "4C-02C",
     "baseCommit": "630c366",
-    "note": "The hashes above were recorded at the 4C-02B acceptance. These indexed files changed afterwards in 4C-02C; their current hashes are in docs/phase4/evidence/4C-02C/validation.json. Raw 4C-02B logs are unchanged.",
+    "note": "Hashes above were recorded at the 4C-02B acceptance. These indexed files changed afterwards in 4C-02C; current hashes are in docs/phase4/evidence/4C-02C/validation.json. Raw 4C-02B logs are unchanged.",
     "files": [
       "Rug.UI.Core/Models/HostNotificationModels.cs",
       "Rug.UI.Core/Notifications.md",

@@ -15,14 +15,16 @@ The script-host launcher preserves the actual UI exit code separately from UIA
 assertions. See [sample and boundaries](../samples/controlled-visual/RECOVERY.md).
 
 4C-02C `WebhookSettingsUi.ps1` is invoked only by the isolated script-host
-`--webhook-settings-ui` entry with `-Phase Trusted|Restart|Formal|Drain`. It
-operates the real **设置 → Webhook 通知** controls with UI Automation: types the
+`--webhook-settings-ui` entry with `-Phase Trusted|Restart|Formal|Inherited|Drain`.
+It operates the real **设置 → Webhook 通知** controls with UI Automation: types the
 destination into the masked `PasswordBox` through Unicode `SendInput`, invokes
 **启用** and **撤销**, reads the status and delivery lines, and drives a real
 controlled recovery incident. It never reads a request count: it writes a
 mark file and waits for the harness to sample the isolated HTTPS receiver and
-acknowledge. The address control's `IsPassword` flag and the visible scope
-statement are recorded in `script-report.json`. See
+acknowledge. `Formal` and `Inherited` run the production build (the production
+binary has no fixture trust code); the other phases run the fixture build
+(`-p:WebhookFixtureTrust=true`). The address control's `IsPassword` flag and
+the visible scope statement are recorded in `script-report.json`. See
 [unit and coverage](../docs/phase4/4C-02C.md).
 
 08C-01 `ControlledVisualSampleUi.ps1` is invoked only by the isolated script-host

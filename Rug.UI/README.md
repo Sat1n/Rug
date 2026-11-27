@@ -42,8 +42,11 @@ is used for one host call and dropped; it is never persisted, shown in a status
 text or logged. Completions are fenced by page visit. `RUG_UI_ACTION_DIAGNOSTICS=1`
 records `webhook-enable` / `webhook-revoke` entry, manager and completion with
 fixed results only.
-[WebhookFixtureHooks](Helpers/WebhookFixtureHooks.cs) reads two environment
-variables for the isolated acceptance fixture and returns null in production.
+[WebhookFixtureHooks](Helpers/WebhookFixtureHooks.cs) is compiled only into
+the isolated acceptance build (`-p:WebhookFixtureTrust=true`, output under
+`bin/fixture/`); it reads the two fixture variables there. The production build
+contains no code that reads a test certificate pin, so inheriting those
+variables changes nothing.
 
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;
