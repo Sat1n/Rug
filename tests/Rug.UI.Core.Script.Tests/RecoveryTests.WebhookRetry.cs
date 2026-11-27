@@ -4,9 +4,10 @@ using Rug.UI.Core.Services;
 
 internal static partial class RecoveryTests
 {
-    private sealed class RetryClock : TimeProvider
+    private sealed class RetryClock(TimeSpan? controlledRequestTimeout = null) : TimeProvider
     {
         public readonly Channel<DelayGate> Delays = Channel.CreateBounded<DelayGate>(1);
+        public readonly Channel<DelayGate> RequestTimers = Channel.CreateBounded<DelayGate>(1);
         private long _ticks;
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
         public override long GetTimestamp() => Interlocked.Read(ref _ticks);
@@ -14,14 +15,15 @@ internal static partial class RecoveryTests
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            if (dueTime != TimeSpan.FromMilliseconds(500) && dueTime != TimeSpan.FromSeconds(2) &&
+            bool requestTimer = dueTime == controlledRequestTimeout;
+            if (!requestTimer && dueTime != TimeSpan.FromMilliseconds(500) && dueTime != TimeSpan.FromSeconds(2) &&
                 dueTime != TimeSpan.FromSeconds(8)) return base.CreateTimer(callback, state, dueTime, period);
             var gate = new DelayGate(dueTime, () =>
             {
                 Interlocked.Add(ref _ticks, dueTime.Ticks);
                 callback(state);
             });
-            Check(Delays.Writer.TryWrite(gate), "Multiple waits were started");
+            Check((requestTimer ? RequestTimers : Delays).Writer.TryWrite(gate), "Multiple waits were started");
             return gate;
         }
 
@@ -59,7 +61,8 @@ internal static partial class RecoveryTests
         await RetryAdmissionGateAsync(close: false);
         await RetryAdmissionGateAsync(close: true);
         await RetryDeliveryLoggingAsync();
-        Console.WriteLine("4C-03A PASS: 15 real loopback retry, budget, dedup, revoke, close, admission-gate and delivery-log scenarios");
+        await RetryTimeoutLoggingAsync();
+        Console.WriteLine("4C-03A PASS: 16 real loopback retry, budget, dedup, revoke, close, admission-gate and delivery-log scenarios");
     }
 
     private static NotificationEvent RetryEvent() => new(NotificationEvent.CurrentVersion, NotificationKind.Faulted,
@@ -127,7 +130,8 @@ internal static partial class RecoveryTests
         var clock = new RetryClock();
         await using var receiver = new HttpReceiver { Respond = n => n == 1 ? (503, null) : (204, null) };
         var policy = new WebhookOptions(TimeSpan.FromSeconds(5), RetryEnabled: true);
-        var sink = new WebhookNotificationSink(receiver.Endpoint(), policy, true, clock: clock);
+        var sinkLog = new CaptureLogger<WebhookNotificationSink>();
+        var sink = new WebhookNotificationSink(receiver.Endpoint(), policy, true, logger: sinkLog, clock: clock);
         await using var host = new HostNotificationEntry
         {
             AllowInsecureLoopbackForTest = true,
@@ -161,6 +165,8 @@ internal static partial class RecoveryTests
 
         releaseCancel.TrySetResult();
         await stopping.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(sinkLog.Messages.Count(m => m.StartsWith("Webhook attempt ", StringComparison.Ordinal)) == 1,
+            "Refused retry was logged as an HTTP attempt");
         NotificationQueueSnapshot queue = host.HostSnapshot.Queue;
         Check(queue.ClosingCancelled == 1 && queue.Failed == 0 && queue.Delivered == 0,
             $"closing cancellation was not counted: cancelled={queue.ClosingCancelled} failed={queue.Failed}");
@@ -216,5 +222,46 @@ internal static partial class RecoveryTests
               !all.Contains("127.0.0.1", StringComparison.Ordinal) &&
               !all.Contains(NotificationSummaries.Faulted, StringComparison.Ordinal),
             "delivery logs leaked the destination or the payload");
+    }
+
+    private static async Task RetryTimeoutLoggingAsync()
+    {
+        var requestTimeout = TimeSpan.FromSeconds(5);
+        var clock = new RetryClock(requestTimeout);
+        await using var receiver = new HttpReceiver
+        {
+            Respond = n => n == 1 ? (503, null) : (204, null),
+            HoldAttempt = 2
+        };
+        var sinkLog = new CaptureLogger<WebhookNotificationSink>();
+        var policy = new WebhookOptions(requestTimeout, RetryEnabled: true);
+        await using var sink = new WebhookNotificationSink(receiver.Endpoint("/private-hook"), policy,
+            true, logger: sinkLog, clock: clock);
+        var work = sink.DeliverAsync(RetryEvent(), Admitted, default).AsTask();
+        var backoff = await clock.NextAsync();
+        Check(receiver.RequestCount == 1 && clock.RequestTimers.Reader.TryRead(out _),
+            "First HTTP attempt did not reach its retry delay");
+        backoff.Fire();
+        Check(await receiver.WaitForRequestsAsync(2, TimeSpan.FromSeconds(5)), "Second POST never arrived");
+        Check(clock.RequestTimers.Reader.TryRead(out var secondTimer), "Second request timer was missing");
+        secondTimer!.Fire();
+        try { await work.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch (TimeoutException) when (work.IsCompleted) { }
+
+        var snapshot = sink.Snapshot;
+        var requests = receiver.Requests;
+        Check(snapshot.LastOutcome == WebhookDeliveryOutcome.TimedOut && snapshot.LastRequestAttempts == 2 &&
+              snapshot.RequestAttempts == 2 && snapshot.LastDeliveryId.HasValue && requests.Length == 2 &&
+              requests.All(r => r.Method == "POST") && requests[0].Body == requests[1].Body,
+            "503 followed by a timed-out POST must finish as timeout after exactly two POSTs");
+
+        string delivery = snapshot.LastDeliveryId!.Value.ToString("D");
+        Check(sinkLog.Messages.SequenceEqual(new[]
+        {
+            $"Webhook attempt delivery={delivery} attempt=1 status=503",
+            $"Webhook attempt delivery={delivery} attempt=2 status=(null)",
+            $"Webhook delivery timeout status=(null) incident=(null) delivery={delivery} attempts=2"
+        }), "Expected only the two redacted attempt entries and the timeout result with the same delivery ID");
+        Console.WriteLine("Webhook timeout logging PASS: POST=2, HTTP=503 then no response, two redacted attempts, final timeout, shared delivery ID");
     }
 }

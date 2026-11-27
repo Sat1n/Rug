@@ -412,6 +412,7 @@ internal static partial class RecoveryTests
         public string? RedirectLocation { get; init; }
         public string? ResponseBody { get; init; }
         public bool Hold { get; init; }
+        public int? HoldAttempt { get; init; }
         public bool Abort { get; init; }
         public TimeSpan Delay { get; init; }
         public X509Certificate2? Certificate { get; init; }
@@ -522,7 +523,7 @@ internal static partial class RecoveryTests
                 if (Abort) return;
 
                 if (Delay > TimeSpan.Zero) await Task.Delay(Delay, _stop.Token);
-                if (Hold) await Release.Task.WaitAsync(_stop.Token);
+                if (Hold || HoldAttempt == attempt) await Release.Task.WaitAsync(_stop.Token);
                 if (_stop.IsCancellationRequested) return;
 
                 byte[] responseBody = Encoding.UTF8.GetBytes(ResponseBody ?? "");

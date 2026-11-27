@@ -149,7 +149,10 @@ unchanged.
 - **Attempt and result logs.** One Information entry per application attempt
   (`Webhook attempt ... delivery=… attempt=… status=…`) and one final outcome
   entry share the same delivery ID, so a host that enables retries can follow
-  every attempt from the ordinary production log. The WinUI composition passes
+  every HTTP client submission from the ordinary production log. The attempt
+  entry is written even if the submission times out, fails in transport or is
+  cancelled. Its HTTP status is null if no response headers were received.
+  Refused admission produces no attempt entry. The WinUI composition passes
   the sink its real `ILogger<WebhookNotificationSink>`; production logging admits
   Information by default.
 - **Shutdown.** Delivery runs on the dispatcher consumer. Task Stop does not

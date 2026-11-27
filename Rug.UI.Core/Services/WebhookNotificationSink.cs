@@ -135,14 +135,16 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
                 attempts++;
                 Interlocked.Increment(ref _requests);
                 int status;
+                int? receivedStatus = null;
                 TimeSpan delay;
                 try
                 {
                     using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
                         timeout.Token).ConfigureAwait(false);
+                    status = (int)response.StatusCode;
+                    receivedStatus = status;
                     Check();
                     timeout.Token.ThrowIfCancellationRequested();
-                    status = (int)response.StatusCode;
                     delay = _options.RetryEnabled && status is 429 or 503 ? RetryDelay(response.Headers) : TimeSpan.Zero;
                 }
                 catch (HttpRequestException) when (timeout.IsCancellationRequested || cancellationToken.IsCancellationRequested ||
@@ -150,10 +152,11 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
                 {
                     throw new OperationCanceledException(timeout.Token);
                 }
-                // One entry per application attempt, so a host that enables retries can follow every
-                // attempt of one delivery ID. Production logging admits Information by default.
-                _logger.LogInformation("Webhook attempt delivery={DeliveryId} attempt={Attempt} status={HttpStatus}",
-                    delivery, attempts, status);
+                finally
+                {
+                    _logger.LogInformation("Webhook attempt delivery={DeliveryId} attempt={Attempt} status={HttpStatus}",
+                        delivery, attempts, receivedStatus);
+                }
                 Check();
                 if (status is >= 200 and <= 299)
                 {
