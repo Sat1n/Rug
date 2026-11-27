@@ -102,10 +102,9 @@ internal static partial class RecoveryTests
     {
         var hostLog = new CaptureLogger<HostNotificationEntry>();
         var sinkLog = new CaptureLogger<WebhookNotificationSink>();
-        var entry = new HostNotificationEntry(hostLog)
+        var entry = new HostNotificationEntry(hostLog, sinkLog)
         {
-            HandlerFactoryForTest = () => TrustedHandler(certificate),
-            WebhookLoggerForTest = sinkLog
+            HandlerFactoryForTest = () => TrustedHandler(certificate)
         };
         return (entry, hostLog, sinkLog);
     }
@@ -249,7 +248,7 @@ internal static partial class RecoveryTests
         await using var receiver = new HttpReceiver { Certificate = certificate };
         var hostLog = new CaptureLogger<HostNotificationEntry>();
         var sinkLog = new CaptureLogger<WebhookNotificationSink>();
-        await using var entry = new HostNotificationEntry(hostLog) { WebhookLoggerForTest = sinkLog };
+        await using var entry = new HostNotificationEntry(hostLog, sinkLog);
         entry.Enable(receiver.Endpoint("/hook"), new WebhookOptions(TimeSpan.FromSeconds(2)));
         HostCheck(entry.Publish(Event()) is { Outcome: NotificationPublishOutcome.Enqueued },
             "untrusted TLS event was not enqueued");
@@ -841,7 +840,7 @@ internal static partial class RecoveryTests
 
     private sealed class NullSink : INotificationSink
     {
-        public ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken) =>
+        public ValueTask DeliverAsync(NotificationEvent notification, INotificationAdmission admission, CancellationToken cancellationToken) =>
             ValueTask.CompletedTask;
     }
 
@@ -850,7 +849,7 @@ internal static partial class RecoveryTests
         public readonly TaskCompletionSource Entered = Signal(), Release = Signal();
         public int Deliveries, Disposed;
 
-        public async ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
+        public async ValueTask DeliverAsync(NotificationEvent notification, INotificationAdmission admission, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Deliveries);
             Entered.TrySetResult();
@@ -872,7 +871,7 @@ internal static partial class RecoveryTests
         public readonly TaskCompletionSource Entered = Signal(), Release = Signal(), DisposeEntered = Signal();
         public int Deliveries, Disposed;
 
-        public ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
+        public ValueTask DeliverAsync(NotificationEvent notification, INotificationAdmission admission, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Deliveries);
             Entered.TrySetResult();
@@ -897,7 +896,7 @@ internal static partial class RecoveryTests
         public readonly TaskCompletionSource Entered = Signal(), Release = Signal(), DisposeEntered = Signal();
         public int Deliveries, Disposed;
 
-        public ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
+        public ValueTask DeliverAsync(NotificationEvent notification, INotificationAdmission admission, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Deliveries);
             Entered.TrySetResult();

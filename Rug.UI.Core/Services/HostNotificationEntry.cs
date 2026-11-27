@@ -14,6 +14,7 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
 {
     private readonly object _gate = new();
     private readonly ILogger<HostNotificationEntry> _logger;
+    private readonly ILogger<WebhookNotificationSink> _webhookLogger;
     private NotificationDispatcher? _dispatcher;
     private INotificationSink? _sink;
     private RevokeOperation? _revoke;
@@ -34,9 +35,11 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
             new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public HostNotificationEntry(ILogger<HostNotificationEntry>? logger = null)
+    public HostNotificationEntry(ILogger<HostNotificationEntry>? logger = null,
+        ILogger<WebhookNotificationSink>? webhookLogger = null)
     {
         _logger = logger ?? NullLogger<HostNotificationEntry>.Instance;
+        _webhookLogger = webhookLogger ?? NullLogger<WebhookNotificationSink>.Instance;
     }
 
     /// <summary>Isolated-fixture hooks. Production composition leaves this null.</summary>
@@ -62,8 +65,10 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
     /// created per Enable because the owning HttpClient disposes its handler on revoke.</summary>
     internal Func<SocketsHttpHandler>? HandlerFactoryForTest { get; set; }
 
-    /// <summary>Test-only capture of the sink logger for sanitization assertions.</summary>
-    internal ILogger<WebhookNotificationSink>? WebhookLoggerForTest { get; set; }
+    /// <summary>Test-only gate before the dispatcher's asynchronous cancellation callback. The
+    /// entry forwards it on every Enable, so a controlled test can hold cancellation while close
+    /// admission has already been closed synchronously.</summary>
+    internal Action? BeforeCancellation { get; set; }
 
     public HostNotificationState State { get { lock (_gate) return _state; } }
 
@@ -129,11 +134,11 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
                 if (handler is null && endpoint.IsLoopback && Hooks?.HandlerFactory is { } hookFactory)
                     handler = hookFactory(endpoint);
                 if (handler is not null)
-                    sink = new WebhookNotificationSink(endpoint, options, false, WebhookLoggerForTest, handler);
+                    sink = new WebhookNotificationSink(endpoint, options, false, _webhookLogger, handler);
                 else if (AllowInsecureLoopbackForTest)
-                    sink = new WebhookNotificationSink(endpoint, options, true, WebhookLoggerForTest);
+                    sink = new WebhookNotificationSink(endpoint, options, true, _webhookLogger);
                 else
-                    sink = new WebhookNotificationSink(endpoint, options, WebhookLoggerForTest);
+                    sink = new WebhookNotificationSink(endpoint, options, _webhookLogger);
             }
             NotificationDispatcher dispatcher;
             try { dispatcher = new NotificationDispatcher(sink, NotificationOptions.Default); }
@@ -143,6 +148,7 @@ public sealed class HostNotificationEntry : INotificationPublisher, IAsyncDispos
                 throw;
             }
             dispatcher.BeforeDelivery = () => BeforeDelivery?.Invoke();
+            dispatcher.BeforeCancellation = () => BeforeCancellation?.Invoke();
             _sink = sink;
             _dispatcher = dispatcher;
             _state = HostNotificationState.Enabled;

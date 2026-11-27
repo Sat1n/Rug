@@ -106,10 +106,15 @@ public partial class App : Application
             services.AddSingleton(p =>
             {
                 ILogger<HostNotificationEntry> logger = p.GetRequiredService<ILogger<HostNotificationEntry>>();
+                // The host also gives the webhook sink its real logger. Production logging admits
+                // Information by default, which is where the per-attempt delivery entries are
+                // written; the delivery ID correlates every attempt with the final result.
+                ILogger<WebhookNotificationSink> webhookLogger =
+                    p.GetRequiredService<ILogger<WebhookNotificationSink>>();
 #if WEBHOOK_FIXTURE_TRUST
-                return new HostNotificationEntry(logger) { Hooks = WebhookFixtureHooks.FromEnvironment(logger) };
+                return new HostNotificationEntry(logger, webhookLogger) { Hooks = WebhookFixtureHooks.FromEnvironment(logger) };
 #else
-                return new HostNotificationEntry(logger);
+                return new HostNotificationEntry(logger, webhookLogger);
 #endif
             });
             services.AddSingleton<WebhookNotifications>();

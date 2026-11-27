@@ -12,7 +12,9 @@ namespace Rug.UI.Core.Services;
 
 /// <summary>Fixed-target webhook delivery for one notification event.
 /// The endpoint is immutable; production accepts HTTPS only and redirects are never followed.
-/// Logs contain only the fixed result code, HTTP status and incident ID.</summary>
+/// Every application attempt must pass the dispatcher's synchronous admission boundary, so a
+/// retry cannot start after the host revoked or closed.
+/// Logs contain only the fixed result code, HTTP status, delivery ID and incident ID.</summary>
 public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -74,13 +76,16 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
         }
     }
 
-    public async ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
+    public async ValueTask DeliverAsync(NotificationEvent notification, INotificationAdmission admission,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
+        ArgumentNullException.ThrowIfNull(admission);
         Interlocked.Increment(ref _attempted);
         Guid delivery = Guid.NewGuid();
         long started = _clock.GetTimestamp();
         int attempts = 0;
+        bool admissionRefused = false;
         TimeSpan Remaining() => Budget - _clock.GetElapsedTime(started);
         void Finish(WebhookDeliveryOutcome outcome, int? status = null) =>
             Complete(outcome, status, notification.IncidentId, _clock.GetElapsedTime(started), delivery, attempts);
@@ -103,6 +108,19 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
             if (_options.RetryEnabled && Remaining() <= TimeSpan.Zero) throw new OperationCanceledException();
         }
 
+        // Attempt admission is the synchronous close boundary: a retry may not start after the host
+        // revoked or closed, even when the cancellation callback has not run yet. The token below is
+        // only a wake-up for an attempt already in flight.
+        void Admit()
+        {
+            if (!admission.TryAdmit())
+            {
+                admissionRefused = true;
+                throw new OperationCanceledException(cancellationToken);
+            }
+            Check();
+        }
+
         try
         {
             while (true)
@@ -113,7 +131,7 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
                 request.Headers.ExpectContinue = false;
                 request.Content = new ByteArrayContent(body);
                 request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-                Check();
+                Admit();
                 attempts++;
                 Interlocked.Increment(ref _requests);
                 int status;
@@ -132,7 +150,9 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
                 {
                     throw new OperationCanceledException(timeout.Token);
                 }
-                _logger.LogDebug("Webhook response delivery={DeliveryId} attempt={Attempt} status={HttpStatus}",
+                // One entry per application attempt, so a host that enables retries can follow every
+                // attempt of one delivery ID. Production logging admits Information by default.
+                _logger.LogInformation("Webhook attempt delivery={DeliveryId} attempt={Attempt} status={HttpStatus}",
                     delivery, attempts, status);
                 Check();
                 if (status is >= 200 and <= 299)
@@ -146,7 +166,7 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
                         ? WebhookDeliveryOutcome.RetryExhausted : WebhookDeliveryOutcome.HttpRejected, status);
                     throw new WebhookRejectedException((HttpStatusCode)status);
                 }
-                Check();
+                Admit();
                 if (delay >= Remaining())
                 {
                     Finish(WebhookDeliveryOutcome.BudgetExhausted, status);
@@ -154,6 +174,13 @@ public sealed class WebhookNotificationSink : INotificationSink, IAsyncDisposabl
                 }
                 await Task.Delay(delay, _clock, lifetime.Token).ConfigureAwait(false);
             }
+        }
+        catch (OperationCanceledException) when (admissionRefused)
+        {
+            // Close admission refused the attempt that was about to start; an earlier attempt may
+            // already have reached the peer, so this is host cancellation, not a request timeout.
+            Finish(WebhookDeliveryOutcome.HostCancelled);
+            throw;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

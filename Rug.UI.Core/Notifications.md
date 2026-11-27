@@ -85,6 +85,14 @@ owns one bounded in-process channel and one background consumer:
   cancellation signal. A queued item that is read after close is counted as
   `ClosingCancelled` and is never delivered, even if the cancellation callback
   has not run yet.
+- The same synchronous boundary is handed to the sink as
+  [INotificationAdmission](Abstractions/INotificationSink.cs#interface:INotificationAdmission).
+  A sink that retries internally must call `TryAdmit()` before every application
+  attempt. `CloseAsync` closes admission under the dispatcher gate, so
+  `TryAdmit()` is atomic with the close: an attempt admitted before the close may
+  still be sent, and no attempt starts after it — even while the cancellation
+  callback is still pending. An attempt refused there ends as
+  `ClosingCancelled`, not `Failed`.
 - `NotificationQueueSnapshot` exposes `Enqueued`, `Delivered`, `Duplicate`,
   `QueueFull`, `Failed`, `Skipped`, `Disabled`, `Invalid`, `ClosingCancelled`,
   `ClosingRejected`, `ShutdownTimedOut` and the last skip/failure reason.
@@ -136,8 +144,14 @@ unchanged.
   linked cancellation source covers the whole send; the host token wins over
   the timeout when both are set.
 - **Sanitized logs.** Events carry only the fixed result code, optional HTTP
-  status and incident ID. The URL, request headers, request body and response
-  body are never logged or copied into diagnostics.
+  status, incident ID and opaque delivery ID. The URL, request headers, request
+  body and response body are never logged or copied into diagnostics.
+- **Attempt and result logs.** One Information entry per application attempt
+  (`Webhook attempt ... delivery=… attempt=… status=…`) and one final outcome
+  entry share the same delivery ID, so a host that enables retries can follow
+  every attempt from the ordinary production log. The WinUI composition passes
+  the sink its real `ILogger<WebhookNotificationSink>`; production logging admits
+  Information by default.
 - **Shutdown.** Delivery runs on the dispatcher consumer. Task Stop does not
   await the HTTP request; host close cancels the in-flight request through the
   dispatcher token, and queued notifications never start after close admission.
@@ -169,6 +183,14 @@ The total budget can also expire during a request.
 The snapshot counts events separately from application requests and exposes
 the last event's opaque delivery ID and attempt count. Status diagnostics
 share that ID. Receivers may observe the same notification more than once.
+
+Every application attempt is admitted through the dispatcher's synchronous
+admission boundary immediately before the POST and before the backoff wait.
+Revocation and host close therefore stop the next attempt synchronously: a
+backoff that ends after admission closed finishes as `host_cancelled` and makes
+no further request, even while the asynchronous cancellation callback is still
+held. Cancelling an attempt that is already in flight stays asynchronous and is
+still covered by the existing shutdown budget.
 See [4C-03A](../docs/phase4/4C-03A.md) for test coverage.
 
 ## Host enable, revoke and switch (4C-02B)

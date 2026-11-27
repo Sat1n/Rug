@@ -10,11 +10,20 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Rug.UI.Core.Abstractions;
 using Rug.UI.Core.Models;
 using Rug.UI.Core.Services;
 
 internal static partial class RecoveryTests
 {
+    /// <summary>Admission used when a test drives one sink directly, outside a dispatcher.
+    /// The dispatcher-backed paths use its synchronous close boundary instead.</summary>
+    private static readonly INotificationAdmission Admitted = new AlwaysAdmitted();
+
+    private sealed class AlwaysAdmitted : INotificationAdmission
+    {
+        public bool TryAdmit() => true;
+    }
     public static async Task RunWebhookAsync()
     {
         await WebhookConfigurationAsync();
@@ -62,7 +71,7 @@ internal static partial class RecoveryTests
         var notification = new NotificationEvent(NotificationEvent.CurrentVersion, NotificationKind.Faulted,
             NotificationChannels.Host, null, "recovery", Guid.NewGuid(), 1, null,
             NotificationReasonCodes.Faulted, NotificationSummaries.Faulted, DateTimeOffset.UtcNow);
-        try { await sink.DeliverAsync(notification, CancellationToken.None); }
+        try { await sink.DeliverAsync(notification, Admitted, CancellationToken.None); }
         catch (HttpRequestException) { }
         Check(receiver.RequestCount == 1, "transport failure request count");
         Check(sink.Snapshot.TransportFailed == 1 &&
@@ -238,7 +247,7 @@ internal static partial class RecoveryTests
         var notification = new NotificationEvent(NotificationEvent.CurrentVersion, NotificationKind.AnomalyAwaitingHuman,
             NotificationChannels.Host, Guid.NewGuid(), "recovery", Guid.NewGuid(), 1, null,
             NotificationReasonCodes.AwaitingHuman, NotificationSummaries.AwaitingHuman, DateTimeOffset.UtcNow);
-        try { await sink.DeliverAsync(notification, CancellationToken.None); }
+        try { await sink.DeliverAsync(notification, Admitted, CancellationToken.None); }
         catch (Exception error) { throw new Exception($"valid test certificate path failed: {receiver.LastError ?? error}"); }
         await Until(() => receiver.RequestCount == 1);
         Check(receiver.IsHttps && sink.Snapshot.Succeeded == 1 && sink.Snapshot.LastHttpStatus == 200,
@@ -258,7 +267,7 @@ internal static partial class RecoveryTests
         var notification = new NotificationEvent(NotificationEvent.CurrentVersion, NotificationKind.Faulted,
             NotificationChannels.Host, null, "recovery", Guid.NewGuid(), 1, null,
             NotificationReasonCodes.Faulted, NotificationSummaries.Faulted, DateTimeOffset.UtcNow);
-        try { await sink.DeliverAsync(notification, CancellationToken.None); }
+        try { await sink.DeliverAsync(notification, Admitted, CancellationToken.None); }
         catch (HttpRequestException) { }
         Check(sink.Snapshot.TransportFailed == 1 && sink.Snapshot.LastOutcome == WebhookDeliveryOutcome.TransportFailed,
             "untrusted certificate was accepted or misclassified");

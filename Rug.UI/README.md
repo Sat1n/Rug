@@ -51,6 +51,14 @@ its own `bin/`, `obj/`, and publish artifacts isolated from fixture builds, so
 neither inherited variables nor `dotnet publish --no-build` can pick up fixture
 trust.
 
+[4C-03A](../docs/phase4/4C-03A.md) wires the real sink logger in the composition
+root: `App.xaml.cs` resolves `ILogger<WebhookNotificationSink>` and passes it to
+the shared entry, so production logging records one Information entry per
+application attempt and the final outcome under the same delivery ID, still
+sanitized. Revoke and host close also stop the next retry synchronously through
+the dispatcher's admission boundary, while cancellation of an in-flight request
+stays asynchronous and inside the existing shutdown budget.
+
 4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
 only. No VLM provider/service is registered or enabled in App's composition root;
 existing recovery, observation and input behavior is unchanged.

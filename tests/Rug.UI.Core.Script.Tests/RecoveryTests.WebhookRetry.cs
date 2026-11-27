@@ -56,7 +56,10 @@ internal static partial class RecoveryTests
         await RetryCaseAsync(200, null, [], WebhookDeliveryOutcome.TransportFailed, 1, abort: true);
         await RetryHostCancelAsync(close: false);
         await RetryHostCancelAsync(close: true);
-        Console.WriteLine("4C-03A PASS: 12 real loopback retry, budget, dedup, revoke, close and destination scenarios");
+        await RetryAdmissionGateAsync(close: false);
+        await RetryAdmissionGateAsync(close: true);
+        await RetryDeliveryLoggingAsync();
+        Console.WriteLine("4C-03A PASS: 15 real loopback retry, budget, dedup, revoke, close, admission-gate and delivery-log scenarios");
     }
 
     private static NotificationEvent RetryEvent() => new(NotificationEvent.CurrentVersion, NotificationKind.Faulted,
@@ -74,7 +77,7 @@ internal static partial class RecoveryTests
         };
         await using var sink = new WebhookNotificationSink(receiver.Endpoint(),
             new(TimeSpan.FromMilliseconds(hold ? 350 : 5000), enabled), true, clock: clock);
-        var work = sink.DeliverAsync(RetryEvent(), default).AsTask();
+        var work = sink.DeliverAsync(RetryEvent(), Admitted, default).AsTask();
         for (int i = 0; i < delays.Length; i++)
         {
             var gate = await clock.NextAsync();
@@ -114,5 +117,104 @@ internal static partial class RecoveryTests
             await Until(() => host.HostSnapshot.Webhook?.Succeeded == 1);
             Check(next.RequestCount == 1 && next.Requests.Single().Body != old.Requests.Single().Body, "Old event replayed to new endpoint");
         }
+    }
+
+    /// <summary>P2 review regression: close admission must stop the next retry synchronously, even
+    /// while the dispatcher's cancellation callback is still held. The backoff is released after
+    /// admission closed but before cancellation runs; the receiver must never see a second POST.</summary>
+    private static async Task RetryAdmissionGateAsync(bool close)
+    {
+        var clock = new RetryClock();
+        await using var receiver = new HttpReceiver { Respond = n => n == 1 ? (503, null) : (204, null) };
+        var policy = new WebhookOptions(TimeSpan.FromSeconds(5), RetryEnabled: true);
+        var sink = new WebhookNotificationSink(receiver.Endpoint(), policy, true, clock: clock);
+        await using var host = new HostNotificationEntry
+        {
+            AllowInsecureLoopbackForTest = true,
+            SinkFactoryForTest = () => sink
+        };
+        var cancelEntered = Signal();
+        var releaseCancel = Signal();
+        host.BeforeCancellation = () =>
+        {
+            cancelEntered.TrySetResult();
+            releaseCancel.Task.GetAwaiter().GetResult();
+        };
+        host.Enable(receiver.Endpoint(), policy);
+        Check(host.Publish(RetryEvent()).Outcome == NotificationPublishOutcome.Enqueued,
+            "admission-gate event was not enqueued");
+        var backoff = await clock.NextAsync();
+        Check(receiver.RequestCount == 1 && backoff.Duration == TimeSpan.FromMilliseconds(500),
+            "admission-gate scenario did not reach the first attempt and its backoff");
+
+        Task stopping = (close ? host.CloseAsync() : host.RevokeAsync()).AsTask();
+        await cancelEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        // Admission is closed synchronously; only the cancellation callback is still held here.
+        Check(receiver.RequestCount == 1, "closing admission by itself sent another request");
+        backoff.Fire();
+        await Until(() => sink.Snapshot.LastOutcome is not null);
+        Check(receiver.RequestCount == 1,
+            "a retry POST started after the host closed admission while cancellation was still held");
+        Check(sink.Snapshot.LastOutcome == WebhookDeliveryOutcome.HostCancelled &&
+              sink.Snapshot.RequestAttempts == 1 && sink.Snapshot.LastRequestAttempts == 1,
+            $"retry admission outcome changed: {sink.Snapshot.LastOutcome}/{sink.Snapshot.RequestAttempts}");
+
+        releaseCancel.TrySetResult();
+        await stopping.WaitAsync(TimeSpan.FromSeconds(5));
+        NotificationQueueSnapshot queue = host.HostSnapshot.Queue;
+        Check(queue.ClosingCancelled == 1 && queue.Failed == 0 && queue.Delivered == 0,
+            $"closing cancellation was not counted: cancelled={queue.ClosingCancelled} failed={queue.Failed}");
+        Check(host.State == (close ? HostNotificationState.Closed : HostNotificationState.Revoked),
+            "admission-gate host state did not settle");
+        host.BeforeCancellation = null;
+    }
+
+    /// <summary>P3 review regression: the production host wiring gives the sink a real logger, and
+    /// every application attempt of one delivery ID is logged together with the final result,
+    /// without the destination or the payload.</summary>
+    private static async Task RetryDeliveryLoggingAsync()
+    {
+        // Production wiring only: no injected clock or sink, so the default 500 ms retry delay is
+        // the real one and the host entry constructs the sink itself.
+        await using var receiver = new HttpReceiver { Respond = n => n == 1 ? (503, null) : (204, null) };
+        var sinkLog = new CaptureLogger<WebhookNotificationSink>();
+        var policy = new WebhookOptions(TimeSpan.FromSeconds(5), RetryEnabled: true);
+        // Production wiring: the entry receives the sink logger and passes it to the sink.
+        await using var host = new HostNotificationEntry(webhookLogger: sinkLog)
+        {
+            AllowInsecureLoopbackForTest = true
+        };
+        host.Enable(receiver.Endpoint(), policy);
+        Check(host.Publish(RetryEvent()).Outcome == NotificationPublishOutcome.Enqueued,
+            "delivery-logging event was not enqueued");
+        await Until(() => host.HostSnapshot.Webhook!.Succeeded == 1 &&
+            host.HostSnapshot.Queue.Delivered == 1);
+
+        WebhookDeliverySnapshot webhook = host.HostSnapshot.Webhook!;
+        Guid? completed = webhook.LastDeliveryId;
+        Check(completed.HasValue && webhook.LastRequestAttempts == 2,
+            "the host snapshot did not expose the completed two-attempt delivery");
+        string delivery = completed!.Value.ToString("D");
+        string tagged = $"delivery={delivery}";
+        string[] messages = sinkLog.Messages.ToArray();
+        string[] attemptLines = messages.Where(m => m.StartsWith("Webhook attempt ", StringComparison.Ordinal) &&
+            m.Contains(tagged, StringComparison.Ordinal)).ToArray();
+        string[] resultLines = messages.Where(m => m.StartsWith("Webhook delivery ", StringComparison.Ordinal) &&
+            m.Contains(tagged, StringComparison.Ordinal)).ToArray();
+        Check(attemptLines.Length == 2 &&
+              attemptLines[0].Contains("attempt=1", StringComparison.Ordinal) &&
+              attemptLines[0].Contains("status=503", StringComparison.Ordinal) &&
+              attemptLines[1].Contains("attempt=2", StringComparison.Ordinal) &&
+              attemptLines[1].Contains("status=204", StringComparison.Ordinal),
+            "per-attempt delivery logs did not share one delivery ID in order");
+        Check(resultLines.Length == 1 &&
+              resultLines[0].Contains($"attempts=2", StringComparison.Ordinal) &&
+              resultLines[0].Contains(WebhookResultCodes.Success, StringComparison.Ordinal),
+            "the final delivery log did not close the attempt chain");
+        string all = string.Join("\n", messages);
+        Check(!all.Contains("https://", StringComparison.Ordinal) &&
+              !all.Contains("127.0.0.1", StringComparison.Ordinal) &&
+              !all.Contains(NotificationSummaries.Faulted, StringComparison.Ordinal),
+            "delivery logs leaked the destination or the payload");
     }
 }

@@ -71,6 +71,16 @@ fixture variables on the production build and must still deliver nothing. The
 host suite gained `HostFixtureHooksAsync` (14 scenarios / 733 assertions). UI
 Automation is not human acceptance; see the unit for what each layer covers.
 
+4C-03A [bounded webhook retry](../docs/phase4/4C-03A.md) runs
+`--webhook-retry-tests` with a controllable backoff clock and an isolated loopback
+receiver: request order and count, Retry-After delta/date, budget exhaustion,
+dedupe during backoff, revoke/close/destination switching, plus two admission
+gates that hold the dispatcher cancellation callback while releasing the backoff
+— the receiver must stay at one request on both the revoke and host-close paths.
+The same entry verifies the production sink logger: per-attempt and final
+delivery entries share one delivery ID and stay sanitized. Repeat with Debug and
+Release x64.
+
 Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
 Fake Provider/HTTP and no Native/model/desktop requirement. See its
 [validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred

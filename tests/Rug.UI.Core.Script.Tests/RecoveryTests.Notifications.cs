@@ -414,7 +414,7 @@ internal static partial class RecoveryTests
         public Exception? CancellationError;
         public int Count { get { lock (_events) return _events.Count; } }
         public NotificationEvent[] Snapshot() { lock (_events) return _events.ToArray(); }
-        public async ValueTask DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
+        public async ValueTask DeliverAsync(NotificationEvent notification, INotificationAdmission admission, CancellationToken cancellationToken)
         {
             if (Throw) throw new InvalidOperationException("sink failure");
             lock (_events) _events.Add(notification);

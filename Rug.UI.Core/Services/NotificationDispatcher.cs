@@ -12,7 +12,7 @@ namespace Rug.UI.Core.Services;
 /// Publish never awaits a sink. Dedupe is incidentId+channel, with a run fallback for Faulted.
 /// Full queue drops the event and records QueueFull; each event is attempted at most once.
 /// </summary>
-public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDisposable
+public sealed class NotificationDispatcher : INotificationPublisher, INotificationAdmission, IAsyncDisposable
 {
     private readonly INotificationSink? _sink;
     private readonly NotificationOptions _options;
@@ -59,6 +59,15 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
     }
 
     public bool Enabled => _sink is not null;
+
+    /// <summary>The synchronous admission boundary shared with the sink. CloseAsync sets
+    /// <c>_closed</c> under the same gate, so an attempt admitted here linearizes before the close
+    /// and an attempt that starts after it is refused even while the cancellation callback is still
+    /// pending. The mutable <c>_closing</c> token stays a wake-up signal only.</summary>
+    bool INotificationAdmission.TryAdmit()
+    {
+        lock (_gate) return !_closed;
+    }
 
     /// <summary>Test-only gate before cancellation callbacks; production leaves it null.</summary>
     internal Action? BeforeCancellation { get; set; }
@@ -223,11 +232,16 @@ public sealed class NotificationDispatcher : INotificationPublisher, IAsyncDispo
                 }
                 try
                 {
-                    await _sink!.DeliverAsync(notification, _closing.Token).ConfigureAwait(false);
+                    // The sink gets the same admission boundary, so a retry inside the sink cannot
+                    // start a new attempt after this synchronous close even while cancellation is
+                    // still pending asynchronously.
+                    await _sink!.DeliverAsync(notification, this, _closing.Token).ConfigureAwait(false);
                     Interlocked.Increment(ref _delivered);
                 }
-                catch (OperationCanceledException) when (_closing.IsCancellationRequested)
+                catch (OperationCanceledException) when (_closed || _closing.IsCancellationRequested)
                 {
+                    // Closing admission - not only the cancellation token - ends admission; the
+                    // attempt refused by an asynchronous sink is counted here, not as a failure.
                     Interlocked.Increment(ref _closingCancelled);
                 }
                 catch (Exception error)
