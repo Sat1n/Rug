@@ -1,4 +1,16 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project>
+  <PropertyGroup Condition="'$(WebhookFixtureTrust)' == 'true'">
+    <!-- Isolated acceptance only. Redirect bin and obj before Sdk.props so NuGet assets,
+         MSBuildProjectExtensionsPath, and intermediate outputs never mix with production; the
+         project-level redirection does not leak into referenced projects. Keep default bin/obj
+         trees excluded from SDK globs when the roots are redirected. -->
+    <BaseOutputPath>$(MSBuildProjectDirectory)\bin\fixture\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\obj\fixture\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
@@ -22,11 +34,8 @@
 
   <PropertyGroup Condition="'$(WebhookFixtureTrust)' == 'true'">
     <!-- Isolated acceptance only. The production build does not define this constant, so it
-         contains no code path that can read a test certificate pin at all. The fixture build is
-         written to its own output directory; the project-level redirection does not leak into the
-         referenced projects. -->
+         contains no code path that can read a test certificate pin at all. -->
     <DefineConstants>$(DefineConstants);WEBHOOK_FIXTURE_TRUST</DefineConstants>
-    <BaseOutputPath>$(MSBuildProjectDirectory)\bin\fixture\</BaseOutputPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -92,4 +101,6 @@
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
   </PropertyGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 </Project>
