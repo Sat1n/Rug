@@ -1,0 +1,197 @@
+{
+  "ProviderId": "llama.cpp",
+  "ModelId": "Qwen3.8-27B-UD-Q4_K_XL",
+  "PolicyId": "local-original-images",
+  "Revision": 1,
+  "Fingerprint": "F0A007139033B27DF21235CD9AE121C439D21E18970C3C607E2F367444D0B632",
+  "Host": {
+    "MaxEncodedBytes": 16777216,
+    "MaxRequestBodyBytes": 33554432,
+    "MaxRawFrameBytes": 67108864,
+    "MaxWidth": null,
+    "MaxHeight": null,
+    "MaxPixels": null
+  },
+  "EffectiveLimits": [
+    {
+      "Name": "encodedBytes",
+      "Value": 16777216,
+      "Unit": "bytes",
+      "Origin": "Host"
+    },
+    {
+      "Name": "requestBodyBytes",
+      "Value": 33554432,
+      "Unit": "bytes",
+      "Origin": "Host"
+    },
+    {
+      "Name": "rawFrameBytes",
+      "Value": 67108864,
+      "Unit": "bytes",
+      "Origin": "Host"
+    },
+    {
+      "Name": "width",
+      "Value": 32768,
+      "Unit": "pixels",
+      "Origin": "Absolute"
+    },
+    {
+      "Name": "height",
+      "Value": 32768,
+      "Unit": "pixels",
+      "Origin": "Absolute"
+    },
+    {
+      "Name": "pixels",
+      "Value": 1073741824,
+      "Unit": "pixels",
+      "Origin": "Absolute"
+    }
+  ],
+  "ProviderLimits": [
+    {
+      "Name": "encodedBytes",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "bytes",
+      "Source": "HostConfiguration",
+      "VersionScope": "llama.cpp configured model; upload hard limit not confirmed",
+      "Reference": "No official input limit entered; finite host limits still apply"
+    },
+    {
+      "Name": "requestBodyBytes",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "bytes",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "width",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "pixels",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "height",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "pixels",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "pixels",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "pixels",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "formats",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "media-types",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    }
+  ],
+  "VisualProcessing": [
+    {
+      "Name": "serverResize",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "description",
+      "Source": "HostConfiguration",
+      "VersionScope": "Qwen3.8-27B-UD-Q4_K_XL; exact preprocessing not verified",
+      "Reference": "Original bytes uploaded; server-side transform unknown"
+    },
+    {
+      "Name": "imageMaxTokens",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "tokens/image",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "mtmdBatchMaxTokens",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "tokens/batch",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "encoderWidth",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "pixels",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "encoderHeight",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "pixels",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "recommendedWidth",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "pixels",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "recommendedHeight",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "pixels",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    },
+    {
+      "Name": "visionInput",
+      "State": "Unknown",
+      "Number": null,
+      "Text": null,
+      "Unit": "description",
+      "Source": "HostConfiguration",
+      "VersionScope": "provider/model scope belongs to enclosing policy; version unknown",
+      "Reference": "not configured or exposed; not a zero/unlimited value"
+    }
+  ]
+}

@@ -6,7 +6,7 @@ namespace Rug.UI.Core.Native;
 
 /// <summary>Opt-in geometry marker target; sample-assets mode is the independent visual business receiver.
 /// No hooks, registrations or synthetic human input. Each instance owns its counters and GDI resources.</summary>
-internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
+internal sealed partial class CaptureGeometryDiagnosticWindow : IDisposable
 {
     private readonly Thread _thread;
     private readonly WindowProc _callback;
@@ -16,6 +16,8 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
     private readonly int _markerX,_markerY;
     private readonly bool _completeOnClick;
     private readonly bool _recovery;
+    private readonly bool _repairAfterBefore;
+    private volatile bool _showJointCounts;
     private int _stage;
     private bool _repaired;
     private nint _buttonBitmap,_completeBitmap,_blockedBitmap;
@@ -28,18 +30,36 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
     public void ChangeMarker() => SendMessageW(_hwnd,0x8004,0,0);
     // Controlled scene repair only. No input is sent and no recovery approval is granted.
     public void Repair() => SendMessageW(_hwnd,0x8005,0,0);
+    public void BlockRecovery() => SendMessageW(_hwnd,0x8006,0,0);
     private nint _marker;
     private Exception? _failure;
     public Task<nint> Ready => _ready.Task;
-    public CaptureGeometryDiagnosticWindow(string? sampleAssets=null,int markerX=80,int markerY=70,bool completeOnClick=true,bool recovery=false)
+    public CaptureGeometryDiagnosticWindow(string? sampleAssets=null,int markerX=80,int markerY=70,bool completeOnClick=true,bool recovery=false, bool repairAfterBefore=false,
+        SemanticScene? semantic = null)
     {
-        _sampleAssets=sampleAssets;_markerX=markerX;_markerY=markerY;_completeOnClick=completeOnClick;_recovery=recovery;
+        _sampleAssets=sampleAssets;_markerX=markerX;_markerY=markerY;_completeOnClick=completeOnClick;_recovery=recovery;_repairAfterBefore=repairAfterBefore;
+        _semantic = semantic;
         _callback = Message;
         _thread = new Thread(Run) { IsBackground = true, Name = "Rug controlled geometry target" };
         _thread.Start();
     }
     // Test host only: not a simulated human acceptance or a plugin command.
     public void Resize(int width, int height) => SendMessageW(_hwnd, 0x8002, (nuint)width, height);
+    internal void FitJointSample()
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763)) throw new PlatformNotSupportedException();
+        nint monitor = WindowNative.MonitorFromWindow(_hwnd, 2);
+        var info = new WindowNative.MONITORINFOEX { cbSize = Marshal.SizeOf<WindowNative.MONITORINFOEX>(), szDevice = "" };
+        if (!WindowNative.GetMonitorInfoW(monitor, ref info)) throw new Win32Exception(Marshal.GetLastPInvokeError());
+        var work = info.rcWork;
+        int width = Math.Min(1300, work.Right - work.Left);
+        int height = Math.Min(780, work.Bottom - work.Top);
+        if (width < 1100 || height < (_semantic is null ? 430 : 650))
+            throw new InvalidOperationException("Monitor work area cannot fit the large controlled target.");
+        _showJointCounts = true;
+        SendMessageW(_hwnd, 0x8003, unchecked((nuint)(nint)work.Left), work.Top);
+        Resize(width, height);
+    }
     public bool MoveToOtherMonitor()
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763)) throw new PlatformNotSupportedException("WGC geometry requires Windows 10 1809 or later.");
@@ -73,6 +93,7 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
             _marker = CreateSolidBrush(0x000000FF);
             _red = CreateSolidBrush(0x002020C0); _green = CreateSolidBrush(0x0020B020);
             if (_red == 0 || _green == 0 || _marker == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+            _semantic?.Load();
             if(_sampleAssets is not null)
             {
                 _buttonBitmap=LoadImageW(0,Path.Combine(_sampleAssets,"button.bmp"),0,0,0,0x10);
@@ -103,22 +124,37 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
             if (_green != 0) DeleteObject(_green);
             if (_marker != 0) DeleteObject(_marker);
             foreach(nint bitmap in new[]{_buttonBitmap,_completeBitmap,_blockedBitmap})if(bitmap!=0)DeleteObject(bitmap);
+            _semantic?.Release();
             if (dpiContext != 0) SetThreadDpiAwarenessContext(dpiContext);
             GC.KeepAlive(_callback);
         }
     }
     private nint Message(nint hwnd, uint id, nuint w, nint l)
     {
+        if (_semantic is { } semantic)
+        {
+            if (id is 0x201 or 0x202)
+            {
+                semantic.Receive(id == 0x201, unchecked((short)(long)l), unchecked((short)((long)l >> 16)));
+                InvalidateRect(hwnd, 0, true); UpdateWindow(hwnd);
+                return 0;
+            }
+            if (id == 0x8007) { semantic.ChangeLayout(); InvalidateRect(hwnd, 0, true); UpdateWindow(hwnd); return 0; }
+            if (id == 0x14) { semantic.Paint((nint)w, hwnd, _tick); return 1; }
+        }
         if (id == 0x201) { _downX=unchecked((short)(long)l);_downY=unchecked((short)((long)l>>16));Interlocked.Increment(ref _downs);_correctDown=Inside(_downX,_downY); return 0; }
         if (id == 0x202) { _upX=unchecked((short)(long)l);_upY=unchecked((short)((long)l>>16));Interlocked.Increment(ref _ups);
             bool correctPair=_correctDown&&Inside(_upX,_upY);_correctDown=false;
             if(_sampleAssets is not null&&_completeOnClick&&correctPair&&!_changed)
             {
                 if(!_recovery||_stage==0||(_stage==1&&_repaired))
-                { _stage++;_completed=true;SetWindowTextW(hwnd,_recovery&&_stage==1?"Rug recovery target: BEFORE confirmed; Space repairs scene":"Rug controlled visual target: COMPLETED");InvalidateRect(hwnd,0,true);UpdateWindow(hwnd); }
+                { _stage++;_completed=true; if(_recovery&&_stage==1&&_repairAfterBefore)_repaired=true;
+                    SetWindowTextW(hwnd,_recovery&&_stage==1?"Rug recovery target: BEFORE confirmed; Space repairs scene":"Rug controlled visual target: COMPLETED");InvalidateRect(hwnd,0,true);UpdateWindow(hwnd); }
             }return 0; }
         if(id==0x8005||(id==0x100&&w==32))
         { if(_recovery&&_stage==1){_repaired=true;_completed=false;SetWindowTextW(hwnd,"Rug recovery target: REPAIRED (green); verify explicitly in host");InvalidateRect(hwnd,0,true);UpdateWindow(hwnd);}return 0; }
+        if(id==0x8006)
+        { if(_recovery&&_stage==1){_repaired=false;_completed=false;InvalidateRect(hwnd,0,true);UpdateWindow(hwnd);}return 0; }
         if (id == 0x8004) { _changed=true;var old=_marker;_marker=CreateSolidBrush(0x00FF0000);DeleteObject(old);InvalidateRect(hwnd,0,true);UpdateWindow(hwnd);return 0; }
         if (id == 0x8002) { SetWindowPos(hwnd, 0, 0, 0, (int)w, (int)l, 0x16); return 0; }
         if (id == 0x8003) { SetWindowPos(hwnd, 0, unchecked((int)w), (int)l, 0, 0, 0x15); return 0; }
@@ -140,6 +176,11 @@ internal sealed class CaptureGeometryDiagnosticWindow : IDisposable
                     BitBlt((nint)w,_markerX,_markerY,32,32,dc,0,0,0x00cc0020);SelectObject(dc,old);DeleteDC(dc);}
                 string label=_changed?"TARGET CHANGED":_completed?"COMPLETED":"READY";
                 TextOutW((nint)w,300,90,label,label.Length);
+                if (_showJointCounts)
+                {
+                    string counts = $"BEFORE: {Math.Min(_stage, 1)}  AFTER: {Math.Max(_stage - 1, 0)}  down/up: {_downs}/{_ups}";
+                    TextOutW((nint)w,300,115,counts,counts.Length);
+                }
             }
             var pulse = new NativeRect { Right = 12, Bottom = 12 }; FillRect((nint)w, ref pulse, (_tick & 1) == 0 ? _red : _green); return 1; }
         if (id == 2) { _hwnd = 0; PostQuitMessage(0); }

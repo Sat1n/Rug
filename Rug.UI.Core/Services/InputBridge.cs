@@ -152,7 +152,17 @@ public sealed class InputBridge : IAsyncDisposable
 
     /// <summary>@shape action: trusted source lease and host ROI policy; native coordinates remain physical client pixels.
     /// @source action: Services/ObservedClickServices.cs#class:ObservedClickTransaction</summary>
-    internal async Task ClickObservedAsync(ObservedClickTransaction action, CancellationToken token)
+    internal Task ClickObservedAsync(ObservedClickTransaction action, CancellationToken token) =>
+        ClickObservedCoreAsync(action, token, ValidateAdmission);
+
+    internal Task ClickRecoveryObservedAsync(ObservedClickTransaction action, CancellationToken token, Action validateRecovery)
+    {
+        if (action.Mode != InputDeliveryMode.Win32PostMessage || action.Button != MouseButton.Left)
+            throw new InvalidOperationException("Recovery only admits a left PostMessage click.");
+        return ClickObservedCoreAsync(action, token, validateRecovery);
+    }
+
+    private async Task ClickObservedCoreAsync(ObservedClickTransaction action, CancellationToken token, Action validateAdmission)
     {
         _permissions.Demand(Permission.ControlInput,"rug.click_observed");
         action.Validate(token); // Before bridge and arbiter queues.
@@ -160,7 +170,7 @@ public sealed class InputBridge : IAsyncDisposable
         try
         {
             ThrowIfUnbound();
-            using var lease=await _arbiter.AcquireAsync(CurrentOwner,_target!,action.Mode,ValidateAdmission,token).ConfigureAwait(false);
+            using var lease=await _arbiter.AcquireAsync(CurrentOwner,_target!,action.Mode,validateAdmission,token).ConfigureAwait(false);
             token=lease.Token;
             using var inputScope=_beginInput();
             using var coordinates=ObservedInputCoordinates.Request();

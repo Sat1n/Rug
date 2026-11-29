@@ -43,6 +43,7 @@ public sealed class PluginAuthorization : IPluginAuthorization
             var removed = e.Requested.Except(requested).ToArray();
             foreach (var p in removed) { e.Granted.Remove(p); e.Epochs[p] = e.Epochs.GetValueOrDefault(p) + 1; }
             cancel = e.Leases.Where(l => l.Permissions.Intersect(removed).Any()).ToArray();
+            foreach (var lease in cancel) lease.MarkRevoked();
             e.Requested = requested;
             if (changed) e.Revision++;
             snapshot = Snapshot(id, e);
@@ -73,6 +74,7 @@ public sealed class PluginAuthorization : IPluginAuthorization
             var changed = names.Where(p => grant ? e.Granted.Add(p) : e.Granted.Remove(p)).ToArray();
             if (!grant) foreach (var p in changed) e.Epochs[p] = e.Epochs.GetValueOrDefault(p) + 1;
             cancel = grant ? [] : e.Leases.Where(l => l.Permissions.Intersect(changed).Any()).ToArray();
+            foreach (var lease in cancel) lease.MarkRevoked();
             if (changed.Length > 0) e.Revision++;
             snapshot = Snapshot(id, e);
         }

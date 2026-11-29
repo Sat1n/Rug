@@ -16,6 +16,37 @@ using Rug.UI.Core.Security;
 using Rug.UI.Core.Schema;
 using RugTaskScheduler = Rug.UI.Core.Services.TaskScheduler;
 
+if (args.Contains("--inspection-tests"))
+{
+    await RecoveryTests.RunSchedulerInspectionAsync();
+    return;
+}
+if (args.FirstOrDefault() == "--live-vlm-recovery")
+{
+    Environment.ExitCode = await LiveVlmRecoverySample.RunAsync(args);
+    return;
+}
+if (args.FirstOrDefault() == "--live-semantic-recovery")
+{
+    Environment.ExitCode = await LiveSemanticRecoverySample.RunAsync(args);
+    return;
+}
+if (args.Contains("--semantic-live-offline-tests"))
+{
+    SemanticLiveEvidence.RunOfflineTests();
+    return;
+}
+
+if (args.Contains("--vlm-recovery-tests")) { await RecoveryTests.RunVlmAsync(); return; }
+if (args.Contains("--semantic-preview-tests")) { await RecoveryTests.RunSemanticPreviewAsync(); return; }
+if (args.Contains("--semantic-action-tests")) { await RecoveryTests.RunSemanticActionAsync(); return; }
+if (args.Contains("--original-image-tests")) { await RecoveryTests.RunOriginalImagesAsync(); return; }
+if (args.Contains("--vlm-host-regressions"))
+{
+    await GatewayTests.RunAsync(); await AuthorizationTests.RunAsync();
+    await InputArbitrationTests.RunAsync(); await InputInterventionTests.RunAsync(); return;
+}
+
 if (args.Contains("--checkpoint-restore-child")) { await CheckpointTests.RestoreChildAsync(args[1]); return; }
 if (args.Contains("--checkpoint-restore-manual")) { await ManualCheckpointRestore.RunAsync(); return; }
 if (args.Contains("--checkpoint-restore-ui")) { await ManualCheckpointRestore.RunAsync(automated: true); return; }
@@ -109,6 +140,17 @@ if (args.Contains("--raw-input-self-test") || args.Contains("--raw-input-diagnos
 if (args.Contains("--raw-input-tests")) { await RawInputTests.RunAsync(); return; }
 if (args.Contains("--intervention-tests")) { await InputInterventionTests.RunAsync(); return; }
 if (args.Contains("--recovery-native")) { await NativeRecoveryTests.RunAsync(); return; }
+if (args.Contains("--notification-tests")) { await RecoveryTests.RunNotificationsAsync(); return; }
+if (args.Contains("--webhook-tests")) { await RecoveryTests.RunWebhookAsync(); return; }
+if (args.Contains("--webhook-retry-tests")) { await RecoveryTests.RunWebhookRetryAsync(); return; }
+if (args.Contains("--host-notification-tests")) { await RecoveryTests.RunHostNotificationsAsync(); return; }
+if (args.Contains("--host-revoke-regression-tests")) { await RecoveryTests.RunHostRevokeRegressionsAsync(); return; }
+if (args.Contains("--host-revoke-sync-tests")) { await RecoveryTests.RunHostRevokeSyncRegressionAsync(); return; }
+if (args.Contains("--host-revoke-timeout-tests")) { await RecoveryTests.RunHostRevokeTimeoutRegressionAsync(); return; }
+if (args.Contains("--host-dispose-budget-tests")) { await RecoveryTests.RunHostDisposeBudgetRegressionAsync(); return; }
+if (args.Contains("--host-sync-dispose-tests")) { await RecoveryTests.RunHostSyncDisposeRegressionAsync(); return; }
+if (args.Contains("--host-sync-dispose-close-tests")) { await RecoveryTests.RunHostSyncDisposeCloseRegressionAsync(); return; }
+if (args.Contains("--webhook-settings-ui")) { await RecoveryTests.RunWebhookSettingsUiAsync([.. args.Where(arg => !arg.StartsWith("--", StringComparison.Ordinal))]); return; }
 if (args.Contains("--recovery-tests")) { await RecoveryTests.RunAsync(); return; }
 if (args.Contains("--lifecycle-tests")) { await LifecycleTests.RunAsync(); return; }
 if (args.Contains("--observer-tests")) { await ExternalHookObserverTests.RunAsync(); return; }
@@ -1155,6 +1197,12 @@ await using (var runtime = new LuaRuntime(new FakeCapture(), new FakeOcr(), new 
 }
 await GatewayTests.RunAsync();
 await RecoveryTests.RunAsync();
+await RecoveryTests.RunNotificationsAsync();
+await RecoveryTests.RunWebhookAsync();
+await RecoveryTests.RunVlmAsync();
+await RecoveryTests.RunSemanticPreviewAsync();
+await RecoveryTests.RunSemanticActionAsync();
+await RecoveryTests.RunOriginalImagesAsync();
 await CheckpointTests.RunAsync();
 await CheckpointTests.RunPluginUpdatesAsync();
 await CheckpointTests.RunRuntimeUpdatesAsync();
@@ -1314,7 +1362,7 @@ sealed class FakeInput : IInputService
     public Task MoveMouseRelativeAsync(int dx, int dy, TrajectoryType trajectory = TrajectoryType.CubicBezier, bool smooth = true, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ClickAsync(MouseButton button = MouseButton.Left, int holdMs = 0, CancellationToken cancellationToken = default)
     { Button = button; return Task.CompletedTask; }
-    public Task MouseDownAsync(MouseButton button, CancellationToken cancellationToken = default) {MouseDownCalls++;return OnDown?.Invoke()??Task.CompletedTask;}
+    public Task MouseDownAsync(MouseButton button, CancellationToken cancellationToken = default) {Button=button;MouseDownCalls++;return OnDown?.Invoke()??Task.CompletedTask;}
     public Task MouseUpAsync(MouseButton button, CancellationToken cancellationToken = default) {MouseUpCalls++;return OnUp?.Invoke()??Task.CompletedTask;}
     public Task DragAndDropAsync(int sx, int sy, int ex, int ey, TrajectoryType trajectory = TrajectoryType.CubicBezier, bool smooth = true, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task KeyDownAsync(int virtualKey, CancellationToken cancellationToken = default)

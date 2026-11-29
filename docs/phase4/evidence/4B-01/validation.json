@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "task": "4B-01",
+  "baseCommit": "7140f993e99d6e21e3bac46fa8450f1c61183799",
+  "dotnetSdk": "10.0.402",
+  "sdkPackage": "ModelContextProtocol.Core 2.3.1",
+  "protocolVersion": "2025-11-25",
+  "platform": "x64",
+  "evidence": "Official SDK Client to independent stdio child with scoped fixture data. Separate same-process adapter test against actual Lua, scheduler and recovery lifecycle.",
+  "artifactStorage": "Ignored local logs indexed by recorded SHA-256. Paths are relative to the repository root.",
+  "builds": {
+    "count": 8,
+    "warnings": 0,
+    "errors": 0
+  },
+  "commands": [
+    {
+      "id": "build-mcp",
+      "configuration": "Debug",
+      "command": "dotnet build Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/build-mcp.log",
+      "sha256": "6933af562af64165907b040b52fdb345f43e3601f452e1bfaf4ec98f62b23697"
+    },
+    {
+      "id": "build-script",
+      "configuration": "Debug",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/build-script.log",
+      "sha256": "143fb098a1367ce8757626db2aeafd06bcc6ea89bc860bd964c45f41bd4c2a1c"
+    },
+    {
+      "id": "build-ui",
+      "configuration": "Debug",
+      "command": "dotnet build Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/build-ui.log",
+      "sha256": "fca2e6974ea9627898a08c03b58bed271480739071fa386b27a3bd07786f21c3"
+    },
+    {
+      "id": "build-winui",
+      "configuration": "Debug",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/build-winui.log",
+      "sha256": "37ac8f6faf578ee6175994adca5b799ccf3661bbdc92beee63385b8152339bf7"
+    },
+    {
+      "id": "mcp-sdk",
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/mcp-sdk.log",
+      "sha256": "fc26d61ebaadbba27fd245d4cc4b401686381bcfc3f32f2e748b91762b5ac3fc"
+    },
+    {
+      "id": "mcp-help",
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --help",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/mcp-help.log",
+      "sha256": "d7a00e33e6a1dfaaf00aff85180a7017dfc600953eb8fe3ae50f1f76191ec600"
+    },
+    {
+      "id": "inspection-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --inspection-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/inspection-tests.log",
+      "sha256": "c712c23838ed1f2b090bd36f38f807e55e0e18bc8bead5a8a02c2ce090f91ef3"
+    },
+    {
+      "id": "lifecycle-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/lifecycle-tests.log",
+      "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+    },
+    {
+      "id": "vlm-host-regressions",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --vlm-host-regressions",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/vlm-host-regressions.log",
+      "sha256": "eeb9d4c7eabcdff2c518c0b5065340ef0e1a44a3677a0c868b218719b083f4d6"
+    },
+    {
+      "id": "recovery-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/recovery-tests.log",
+      "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+    },
+    {
+      "id": "vlm-recovery-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --vlm-recovery-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/vlm-recovery-tests.log",
+      "sha256": "640aa9f62dae29f3ee9886e001602eee7335cc8a851ca80a3097f474cfc30665"
+    },
+    {
+      "id": "ui-core",
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 --no-build",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Debug/ui-core.log",
+      "sha256": "3130f90e73ecbfe211c69a93711ee7e320df75b181fb143673649d9ccb374e8c"
+    },
+    {
+      "id": "build-mcp",
+      "configuration": "Release",
+      "command": "dotnet build Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/build-mcp.log",
+      "sha256": "ee89e81f71ea26d50d0028fb86cb1206b57eec44eded54f78bf0084e890f1a79"
+    },
+    {
+      "id": "build-script",
+      "configuration": "Release",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/build-script.log",
+      "sha256": "e135ca63c673e59d8127dbee4832d82fc81a5a0baac8414085127fbbd7ce45d0"
+    },
+    {
+      "id": "build-ui",
+      "configuration": "Release",
+      "command": "dotnet build Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/build-ui.log",
+      "sha256": "00e07485a2b1105abe299f858e074caf2c221751179db4dd685423a712196adc"
+    },
+    {
+      "id": "build-winui",
+      "configuration": "Release",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/build-winui.log",
+      "sha256": "5bd559062ca8f8a4c636b7a22460cb46e0ad3fbc29f47203b93711e25086643a"
+    },
+    {
+      "id": "mcp-sdk",
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Release -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/mcp-sdk.log",
+      "sha256": "fc26d61ebaadbba27fd245d4cc4b401686381bcfc3f32f2e748b91762b5ac3fc"
+    },
+    {
+      "id": "mcp-help",
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Release -p:Platform=x64 --no-build -- --help",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/mcp-help.log",
+      "sha256": "d7a00e33e6a1dfaaf00aff85180a7017dfc600953eb8fe3ae50f1f76191ec600"
+    },
+    {
+      "id": "inspection-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --inspection-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/inspection-tests.log",
+      "sha256": "c712c23838ed1f2b090bd36f38f807e55e0e18bc8bead5a8a02c2ce090f91ef3"
+    },
+    {
+      "id": "lifecycle-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/lifecycle-tests.log",
+      "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+    },
+    {
+      "id": "vlm-host-regressions",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --vlm-host-regressions",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/vlm-host-regressions.log",
+      "sha256": "eeb9d4c7eabcdff2c518c0b5065340ef0e1a44a3677a0c868b218719b083f4d6"
+    },
+    {
+      "id": "recovery-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/recovery-tests.log",
+      "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+    },
+    {
+      "id": "vlm-recovery-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --vlm-recovery-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/vlm-recovery-tests.log",
+      "sha256": "640aa9f62dae29f3ee9886e001602eee7335cc8a851ca80a3097f474cfc30665"
+    },
+    {
+      "id": "ui-core",
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 --no-build",
+      "exitCode": 0,
+      "log": "artifacts/4b01-final/Release/ui-core.log",
+      "sha256": "3130f90e73ecbfe211c69a93711ee7e320df75b181fb143673649d9ccb374e8c"
+    }
+  ],
+  "preservedFailures": [
+    {
+      "log": "artifacts/4b01-dev-cf65398b4973437986ac6adc3b4d4263/test.log",
+      "finding": "Official Client fixture stdin and stdout arguments were reversed. The test could not initialize.",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --test",
+      "exitCode": -532462766,
+      "sha256": "7cba298154a60885ac74ed5e2c8227ce5bbb93182dfbffd7a0ba14f95d623c83"
+    },
+    {
+      "log": "artifacts/4b01-dev-stream-order/test.log",
+      "finding": "The test did not close its owned redirected stdin after disposing the Client. The child wait timed out before EOF.",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --test",
+      "exitCode": -532462766,
+      "sha256": "d2cb04c0f8ee9438f6cbe566e2b395396068f45b6f231ceac4da5f550e73c8d0"
+    }
+  ],
+  "notRun": [
+    "Formal WinUI MCP composition and connection to an existing WinUI process",
+    "Separate external MCP client product",
+    "Real model, desktop and input"
+  ]
+}

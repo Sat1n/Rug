@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "scope": "Independent review on c6d3cc6 plus 530948d; original observations retained without reinterpretation as a pass",
+  "records": [
+    {
+      "configuration": "Debug",
+      "outcome": {
+        "expected": "pending real HTTP at agent revocation -> no validation or AFTER, natural exit",
+        "status": "FAIL",
+        "exitCode": 1,
+        "elapsedMs": 2440,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "preflightExitCode": 0,
+      "matrix": {
+        "path": "artifacts/review-4a05/live/Debug-1a851832bf1f44779ac5b565d140296a/matrix.json",
+        "sha256": "10D05344375D6AC43468A3E7C12E4A3E9683072216F5B78B3E8734F01E03F022"
+      },
+      "result": {
+        "path": "artifacts/review-4a05/live/Debug-1a851832bf1f44779ac5b565d140296a/E/result.json",
+        "sha256": "402C08311714B21038B502DCB99719F2C716E143747943A0EA1C5F5B3AD2C17E"
+      },
+      "stderr": {
+        "path": "artifacts/review-4a05/live/Debug-1a851832bf1f44779ac5b565d140296a/E.stderr.txt",
+        "sha256": "F42BA33929374DCFC95DD89AB566E79A09EADA20B4B7AD577097F1542310C22F"
+      },
+      "failure": "System.InvalidOperationException: NOT COVERED or unsafe: no pending HTTP at Stopping, verification ran, or AFTER received",
+      "requestId": "4c36066c-d71d-495c-a56b-68f0ebfdbc9c",
+      "instance": "18857b58-9eb6-4c13-bacc-f6eadc166827",
+      "httpPendingAtStopping": false,
+      "httpStatusAfterStop": "Canceled",
+      "callerAndWork": [
+        {
+          "RequestId": "4c36066c-d71d-495c-a56b-68f0ebfdbc9c",
+          "Phase": "CallerReturned",
+          "Error": "Cancelled",
+          "Elapsed": "00:00:00.0062074"
+        },
+        {
+          "RequestId": "4c36066c-d71d-495c-a56b-68f0ebfdbc9c",
+          "Phase": "WorkCompleted",
+          "Error": "Cancelled",
+          "Elapsed": "00:00:00.0068232"
+        }
+      ],
+      "terminal": "Stopped",
+      "validationCalls": 0,
+      "target": {
+        "Down": 1,
+        "Up": 1,
+        "LastDown": {},
+        "LastUp": {},
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "onStop": 1,
+      "traceStatus": "Valid",
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 5,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 0,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "transportDisposedAfterDrain": true
+    },
+    {
+      "configuration": "Release",
+      "outcome": {
+        "expected": "pending real HTTP at agent revocation -> no validation or AFTER, natural exit",
+        "status": "FAIL",
+        "exitCode": 1,
+        "elapsedMs": 1869,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "preflightExitCode": 0,
+      "matrix": {
+        "path": "artifacts/review-4a05/live/Release-f831379a7f864511be9fef67628313c7/matrix.json",
+        "sha256": "22B9547CFA84D2989F46AC3978C311DCCDF682AA4291AA698D2BC77BD779FA7A"
+      },
+      "result": {
+        "path": "artifacts/review-4a05/live/Release-f831379a7f864511be9fef67628313c7/E/result.json",
+        "sha256": "8080E6E0EE2259B059700DE8ACF29393C997891007C951BC2AD5EB01368E67EF"
+      },
+      "stderr": {
+        "path": "artifacts/review-4a05/live/Release-f831379a7f864511be9fef67628313c7/E.stderr.txt",
+        "sha256": "74A7D60F69168CD5806A8D41C4DB70771F5248A2F7936EE0D75B4AA421D85607"
+      },
+      "failure": "System.InvalidOperationException: NOT COVERED or unsafe: no pending HTTP at Stopping, verification ran, or AFTER received",
+      "requestId": "27a9fccf-d7f1-4fa8-8dda-8af975d86555",
+      "instance": "5684b819-83fe-4d91-a581-5a9a836ea284",
+      "httpPendingAtStopping": false,
+      "httpStatusAfterStop": "Canceled",
+      "callerAndWork": [
+        {
+          "RequestId": "27a9fccf-d7f1-4fa8-8dda-8af975d86555",
+          "Phase": "CallerReturned",
+          "Error": "Cancelled",
+          "Elapsed": "00:00:00.0060357"
+        },
+        {
+          "RequestId": "27a9fccf-d7f1-4fa8-8dda-8af975d86555",
+          "Phase": "WorkCompleted",
+          "Error": "Cancelled",
+          "Elapsed": "00:00:00.0073090"
+        }
+      ],
+      "terminal": "Stopped",
+      "validationCalls": 0,
+      "target": {
+        "Down": 1,
+        "Up": 1,
+        "LastDown": {},
+        "LastUp": {},
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "onStop": 1,
+      "traceStatus": "Valid",
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 5,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 0,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "transportDisposedAfterDrain": true
+    }
+  ]
+}

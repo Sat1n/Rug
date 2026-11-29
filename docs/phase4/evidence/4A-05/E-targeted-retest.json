@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "codeBaseline": "94b5846",
+  "scene": "E",
+  "origin": "http://127.0.0.1:9090/",
+  "model": "Qwen3.8-27B-UD-Q4_K_XL",
+  "otherScenes": "NOT RUN in this targeted retest",
+  "humanAcceptance": "NOT RUN",
+  "remoteGpuStopped": "UNKNOWN",
+  "records": [
+    {
+      "configuration": "Debug",
+      "preflight": {
+        "exitCode": 0,
+        "passed": 11,
+        "total": 11,
+        "configStable": true
+      },
+      "outcome": {
+        "expected": "pending real HTTP just before agent revocation, grant removed and revision advanced -> no validation or AFTER, natural exit",
+        "status": "PASS",
+        "exitCode": 0,
+        "elapsedMs": 2607,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "revocation": {
+        "RequestId": "20c51bcf-cf29-4dc8-bb87-df9d308f1c88",
+        "HttpStatusBefore": "WaitingForActivation",
+        "HttpStatusAfter": "Canceled",
+        "RevisionBefore": 2,
+        "RevisionAfter": 3,
+        "AgentEffectiveBefore": true,
+        "AgentEffectiveAfter": false,
+        "Covered": true
+      },
+      "httpPendingAtStopping": false,
+      "httpStatusAfterStop": "Canceled",
+      "source": {
+        "HostSessionId": "f8a0218c-b06a-4c24-a951-b48aff88f02d",
+        "TraceId": "e2798093-a125-44af-aaa5-634c707a130d",
+        "InstanceId": "c044992c-d3d8-4ed1-9c40-d601d71b4922",
+        "RunGeneration": 1,
+        "TargetBindingId": "6433a369-0946-4a26-a844-cab3cee274df",
+        "RecoveryId": "fbd7ca98-1a04-42d0-b5c2-e9d2fc079102",
+        "RecoveryGeneration": 1,
+        "IncidentId": "2fa815ec-a5b9-4b93-8cd1-a2a6de3244d4",
+        "ObservationId": "82871bf2-e652-4fbd-9994-13d618b5deb5",
+        "FrameId": "a55898d0-476d-4ec0-a284-6637e87c70e0"
+      },
+      "callerAndWork": [
+        {
+          "RequestId": "20c51bcf-cf29-4dc8-bb87-df9d308f1c88",
+          "Phase": "CallerReturned",
+          "Error": "Cancelled",
+          "Elapsed": "00:00:00.0067386",
+          "ActualModel": null,
+          "Usage": null
+        },
+        {
+          "RequestId": "20c51bcf-cf29-4dc8-bb87-df9d308f1c88",
+          "Phase": "WorkCompleted",
+          "Error": "Cancelled",
+          "Elapsed": "00:00:00.0073118",
+          "ActualModel": null,
+          "Usage": null
+        }
+      ],
+      "validationCalls": 0,
+      "targetCounts": {
+        "Down": 1,
+        "Up": 1,
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "terminal": "Stopped",
+      "failure": null,
+      "onStop": 1,
+      "traceStatus": "Valid",
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 5,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 0,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "transportDisposedAfterDrain": true,
+      "nativeDll": {
+        "configuration": "Debug",
+        "bytes": 2678272,
+        "sha256": "643AD2467F7139B909DB3972BD41A46E0641502D26827728C605040F3CAADF64"
+      },
+      "matrix": {
+        "path": "artifacts/4a05-e-retest-f83cbfd7c35842bcac73c5e8fea2e150/Debug-5ceebc94902d4899876a9542b48fd29f/matrix.json",
+        "sha256": "7AF4CB4D3309B1B6D5D98666AA9E09205477B2BC4BC590F24E3951247EE5526A"
+      },
+      "preflightReport": {
+        "path": "artifacts/4a05-e-retest-f83cbfd7c35842bcac73c5e8fea2e150/Debug-5ceebc94902d4899876a9542b48fd29f/capability/router-b0ab0e47330a4be6a37c6c3f754ccb58/report.json",
+        "sha256": "40F513C078C110883C4C2A522C02714605C456702F1BCBE7A763D6A9150B3F67"
+      },
+      "result": {
+        "path": "artifacts/4a05-e-retest-f83cbfd7c35842bcac73c5e8fea2e150/Debug-5ceebc94902d4899876a9542b48fd29f/E/result.json",
+        "sha256": "FA42E9A4E0598F7ED03F45038F08609B767ECFBE42EC051475B3228639DA1E28"
+      },
+      "stderr": {
+        "path": "artifacts/4a05-e-retest-f83cbfd7c35842bcac73c5e8fea2e150/Debug-5ceebc94902d4899876a9542b48fd29f/E.stderr.txt",
+        "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+      }
+    },
+    {
+      "configuration": "Release",
+      "preflight": {
+        "exitCode": 0,
+        "passed": 11,
+        "total": 11,
+        "configStable": true
+      },
+      "outcome": {
+        "expected": "pending real HTTP just before agent revocation, grant removed and revision advanced -> no validation or AFTER, natural exit",
+        "status": "PASS",
+        "exitCode": 0,
+        "elapsedMs": 2064,
+        "clrAssertion": false,
+        "naturalExit": true
+      },
+      "revocation": {
+        "RequestId": "6263d078-371a-4802-9557-0b5ff707aca9",
+        "HttpStatusBefore": "WaitingForActivation",
+        "HttpStatusAfter": "Canceled",
+        "RevisionBefore": 2,
+        "RevisionAfter": 3,
+        "AgentEffectiveBefore": true,
+        "AgentEffectiveAfter": false,
+        "Covered": true
+      },
+      "httpPendingAtStopping": false,
+      "httpStatusAfterStop": "Canceled",
+      "source": {
+        "HostSessionId": "e3af1aa2-9917-431c-82af-5989cb577658",
+        "TraceId": "ed0d3412-5910-45a8-8397-497e2df781df",
+        "InstanceId": "df510ec8-9704-497a-a70d-d5e0e93f7a2e",
+        "RunGeneration": 1,
+        "TargetBindingId": "57ff625d-7db5-4bf1-8193-d5e4eedfb20a",
+        "RecoveryId": "52b3e2c8-0148-4499-973a-fa41f6e28034",
+        "RecoveryGeneration": 1,
+        "IncidentId": "a96978d9-546b-4dcb-8aeb-70813301a42b",
+        "ObservationId": "c47bf56b-9957-4e7c-acc4-a04aed6b5248",
+        "FrameId": "f76b28b8-89c1-4d63-bd8f-6c9f2c4fd8f8"
+      },
+      "callerAndWork": [
+        {
+          "RequestId": "6263d078-371a-4802-9557-0b5ff707aca9",
+          "Phase": "CallerReturned",
+          "Error": "Cancelled",
+          "Elapsed": "00:00:00.0066538",
+          "ActualModel": null,
+          "Usage": null
+        },
+        {
+          "RequestId": "6263d078-371a-4802-9557-0b5ff707aca9",
+          "Phase": "WorkCompleted",
+          "Error": "Cancelled",
+          "Elapsed": "00:00:00.0077442",
+          "ActualModel": null,
+          "Usage": null
+        }
+      ],
+      "validationCalls": 0,
+      "targetCounts": {
+        "Down": 1,
+        "Up": 1,
+        "beforePairs": 1,
+        "afterDown": 0,
+        "afterUp": 0
+      },
+      "terminal": "Stopped",
+      "failure": null,
+      "onStop": 1,
+      "traceStatus": "Valid",
+      "cleanup": {
+        "drained": true,
+        "Usage": {
+          "ResidentBytes": 0,
+          "ReservedBytes": 0,
+          "Frames": 0,
+          "Operations": 0,
+          "Sessions": 0
+        },
+        "IsCapturing": false,
+        "detector": {
+          "Revision": 5,
+          "DetectorState": "Ready",
+          "Generation": 1,
+          "Sessions": 0,
+          "Monitoring": false,
+          "Reason": null,
+          "DetectorError": null,
+          "CleanupError": null
+        },
+        "coordinator": {
+          "ActiveRecoveries": 0,
+          "AdviceInFlight": 0
+        },
+        "arbiter": {
+          "State": "AutomationAvailable",
+          "Revision": 0,
+          "Waiting": 0,
+          "Active": 0,
+          "Error": null
+        }
+      },
+      "transportDisposedAfterDrain": true,
+      "nativeDll": {
+        "configuration": "Release",
+        "bytes": 243712,
+        "sha256": "4C84E319E4D81714ADCA7D00CEF01D7E0BCF3A262E9CD64FC5E90C2F632E0E5D"
+      },
+      "matrix": {
+        "path": "artifacts/4a05-e-retest-f83cbfd7c35842bcac73c5e8fea2e150/Release-5dae4da974ab4e1e9c2c107a6ba1b6d5/matrix.json",
+        "sha256": "AF05EBE8D9E7272D91B384AF3550419276C6E13AF03E5688F22F8D7C9311505C"
+      },
+      "preflightReport": {
+        "path": "artifacts/4a05-e-retest-f83cbfd7c35842bcac73c5e8fea2e150/Release-5dae4da974ab4e1e9c2c107a6ba1b6d5/capability/router-cbd675463d5c4090a6236e63ff8af820/report.json",
+        "sha256": "C936233D9C815C88CE79F40E025F3774A6DC7C8C1B130A0FC4E09AFC0546A812"
+      },
+      "result": {
+        "path": "artifacts/4a05-e-retest-f83cbfd7c35842bcac73c5e8fea2e150/Release-5dae4da974ab4e1e9c2c107a6ba1b6d5/E/result.json",
+        "sha256": "666D7B0AFDDF97A825D8D607426711E1D160F971B111583EBF0EF46CE06FC469"
+      },
+      "stderr": {
+        "path": "artifacts/4a05-e-retest-f83cbfd7c35842bcac73c5e8fea2e150/Release-5dae4da974ab4e1e9c2c107a6ba1b6d5/E.stderr.txt",
+        "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+      }
+    }
+  ]
+}

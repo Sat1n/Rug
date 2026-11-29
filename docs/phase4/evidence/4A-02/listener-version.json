@@ -1,0 +1,7 @@
+{
+  "pid": 126304,
+  "mainModuleName": "llama.exe",
+  "fileVersion": null,
+  "productVersion": null,
+  "meaning": "PE version fields absent; CLI --version is separate process evidence; HTTP model runtime build_info is direct serving-engine evidence."
+}

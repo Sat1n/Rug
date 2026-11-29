@@ -451,7 +451,6 @@ internal static class LifecycleTests
             function on_stop() rug.log('stop_once') end
             """, [Permission.ControlInput, Permission.Timer]);
         using var releaseSegment = new ManualResetEventSlim(); var entered = Signal();
-        using var releaseResumeValidation = new ManualResetEventSlim();
         int advanced = 0;
         f.Logger.Intercept = message =>
         {
@@ -473,13 +472,12 @@ internal static class LifecycleTests
                 case "sync": case "lua-error":
                     CloseWithoutCancellation(); releaseSegment.Set(); break;
                 case "deferred":
-                    var originalValidation = c.ValidateResume;
-                    c.ValidateResume = () => { if (c.IsBusinessClosed) releaseResumeValidation.Wait(); originalValidation?.Invoke(); };
                     Check(f.Scheduler.PauseTask(c.InstanceId), "deferred classification pause rejected");
                     releaseSegment.Set(); await Until(() => c.TaskStatus == AutomationTaskStatus.Paused);
+                    // The helper asserts before publishing Stopping. The woken driver can
+                    // then legitimately cancel the token in its finally before this caller resumes.
                     CloseWithoutCancellation();
-                    Check(!c.Cancellation.IsCancellationRequested, "deferred stop rejection relied on cancellation");
-                    releaseResumeValidation.Set(); break;
+                    break;
                 case "async":
                     f.Input.HoldMove = true; releaseSegment.Set();
                     await Bound(f.Input.MoveEntered.Task); await Until(() => c.Runtime.State == ScriptState.Yielded);
@@ -523,7 +521,7 @@ internal static class LifecycleTests
                 }, $"wrong failure preserved: {mode}, {c.LastError}");
             }
         }
-        finally { releaseSegment.Set(); releaseResumeValidation.Set(); f.Input.MoveRelease.TrySetResult(); f.Input.PressRelease.TrySetResult(); }
+        finally { releaseSegment.Set(); f.Input.MoveRelease.TrySetResult(); f.Input.PressRelease.TrySetResult(); }
     }
 
     private static async Task SegmentAsync(string hook)

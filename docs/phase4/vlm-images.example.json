@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "providerId": "llama.cpp",
+      "modelId": "Qwen3.8-27B-UD-Q4_K_XL",
+      "policyId": "local-original-images",
+      "revision": 1,
+      "mode": "original",
+      "host": {
+        "maxEncodedBytes": 16777216,
+        "maxRequestBodyBytes": 33554432,
+        "maxRawFrameBytes": 67108864,
+        "maxWidth": null,
+        "maxHeight": null,
+        "maxPixels": null
+      },
+      "providerLimits": [
+        {
+          "name": "encodedBytes", "state": "Unknown", "number": null, "text": null,
+          "unit": "bytes", "source": "HostConfiguration",
+          "versionScope": "llama.cpp configured model; upload hard limit not confirmed",
+          "reference": "No official input limit entered; finite host limits still apply"
+        }
+      ],
+      "visualProcessing": [
+        {
+          "name": "serverResize", "state": "Unknown", "number": null, "text": null,
+          "unit": "description", "source": "HostConfiguration",
+          "versionScope": "Qwen3.8-27B-UD-Q4_K_XL; exact preprocessing not verified",
+          "reference": "Original bytes uploaded; server-side transform unknown"
+        }
+      ]
+    }
+  ]
+}

@@ -35,6 +35,7 @@ public sealed class AnomalyLogger : IAnomalyLogger
         ArgumentNullException.ThrowIfNull(detail);
 
         // Boundary snapshot precedes capture/encoding/IO. It is not an exact fault timestamp.
+        // The identity becomes visible on the context only after both files are committed.
         Guid incidentId=Guid.NewGuid();
         IncidentTraceLink link=context.Trace is {} trace?trace.Owner.IncidentBoundary(trace,ExecutionTraceScope.Current.Value):new("Unavailable");
         var recovery=context.Snapshot.Recovery;
@@ -77,6 +78,7 @@ public sealed class AnomalyLogger : IAnomalyLogger
             File.Delete(jsonPath);
             throw;
         }
+        context.CommitIncidentArchive(incidentId);
         _logger.LogWarning("[Anomaly Detected] Plugin {PluginId}, instance {InstanceId}: {Reason}. Record: {Path}",
             context.PluginId, context.InstanceId, reason, jsonPath);
         return jsonPath;
@@ -105,7 +107,7 @@ public sealed class AnomalyLogger : IAnomalyLogger
         finally { File.Delete(temporary); }
     }
 
-    private static byte[] EncodePng(CapturedFrame frame)
+    internal static byte[] EncodePng(CapturedFrame frame, VlmImagePolicy? policy = null, Action? check = null)
     {
         if (frame.Width <= 0 || frame.Height <= 0 || frame.Stride < checked(frame.Width * 4) ||
             frame.Pixels.Length < checked(frame.Stride * frame.Height))
@@ -114,6 +116,7 @@ public sealed class AnomalyLogger : IAnomalyLogger
         using var raw = new MemoryStream();
         for (int y = 0; y < frame.Height; y++)
         {
+            check?.Invoke();
             raw.WriteByte(0); // PNG filter: none
             int offset = y * frame.Stride;
             for (int x = 0; x < frame.Width; x++)
@@ -126,7 +129,7 @@ public sealed class AnomalyLogger : IAnomalyLogger
             }
         }
 
-        using var compressed = new MemoryStream();
+        using var compressed = new PngBudgetStream(policy, frame.Width, frame.Height);
         raw.Position = 0;
         using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
             raw.WriteTo(zlib);

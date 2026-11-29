@@ -20,6 +20,9 @@
                 <NavigationViewItem Content="开发工具" Tag="__devtools">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Edit"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="设置" Tag="__settings" AutomationProperties.AutomationId="HostSettings">
+                    <NavigationViewItem.Icon><SymbolIcon Symbol="Setting"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
             </NavigationView.FooterMenuItems>
             <NavigationView.Content>
                 <Grid>
@@ -45,6 +48,7 @@
                     <TextBlock Text="当前实例" VerticalAlignment="Center"/>
                     <ComboBox x:Name="InstancePicker" MinWidth="150" MaxWidth="250"
                               AutomationProperties.Name="当前实例"
+                              AutomationProperties.AutomationId="HostInstancePicker"
                               SelectionChanged="InstancePicker_SelectionChanged"/>
                     <Button x:Name="NextInstanceButton" Content="下一个实例"
                             AutomationProperties.Name="Next instance"

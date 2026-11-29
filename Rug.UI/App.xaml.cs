@@ -23,6 +23,7 @@ public partial class App : Application
 {
     internal ViewModels.DevToolsViewModel? CreatedDevTools { get; private set; }
     internal IAppNotificationService? CreatedNotifications { get; private set; }
+    internal McpConnections? CreatedMcpConnections { get; private set; }
     // The .NET Generic Host provides dependency injection, configuration, logging, and other services.
     // https://docs.microsoft.com/dotnet/core/extensions/generic-host
     // https://docs.microsoft.com/dotnet/core/extensions/dependency-injection
@@ -99,6 +100,25 @@ public partial class App : Application
                 return registry;
             });
             services.AddSingleton<IRecoveryValidatorRegistry>(p => p.GetRequiredService<RecoveryValidatorRegistry>());
+            // The shared notification entry. The production build contains no fixture trust code:
+            // the isolated acceptance build defines WEBHOOK_FIXTURE_TRUST and reads its own
+            // environment variables. Nothing here consults a test certificate pin otherwise.
+            services.AddSingleton(p =>
+            {
+                ILogger<HostNotificationEntry> logger = p.GetRequiredService<ILogger<HostNotificationEntry>>();
+                // The host also gives the webhook sink its real logger. Production logging admits
+                // Information by default, which is where the per-attempt delivery entries are
+                // written; the delivery ID correlates every attempt with the final result.
+                ILogger<WebhookNotificationSink> webhookLogger =
+                    p.GetRequiredService<ILogger<WebhookNotificationSink>>();
+#if WEBHOOK_FIXTURE_TRUST
+                return new HostNotificationEntry(logger, webhookLogger) { Hooks = WebhookFixtureHooks.FromEnvironment(logger) };
+#else
+                return new HostNotificationEntry(logger, webhookLogger);
+#endif
+            });
+            services.AddSingleton<WebhookNotifications>();
+            services.AddSingleton<INotificationPublisher>(p => p.GetRequiredService<HostNotificationEntry>());
             services.AddSingleton<IRecoveryCoordinator, RecoveryCoordinator>();
             services.AddSingleton<ICheckpointStore>(_ => new FileCheckpointStore(Environment.GetEnvironmentVariable("RUG_CHECKPOINT_ROOT")));
             services.AddSingleton<ICheckpointNodeRegistry>(_ =>
@@ -157,8 +177,14 @@ public partial class App : Application
                 checkpointStore: provider.GetRequiredService<ICheckpointStore>(),
                 checkpointRestores: provider.GetRequiredService<ICheckpointRestoreRegistry>(),
                 updateCompatibility: provider.GetRequiredService<IRuntimeUpdateCompatibilityRegistry>(),
-                traces:provider.GetRequiredService<ExecutionTraceRecorder>()));
+                traces:provider.GetRequiredService<ExecutionTraceRecorder>(),
+                notifications:provider.GetRequiredService<INotificationPublisher>()));
             services.AddSingleton<IAutomationGateway>(provider => provider.GetRequiredService<ITaskScheduler>().Gateway);
+            services.AddSingleton(provider => CreatedMcpConnections = new McpConnections(
+                provider.GetRequiredService<ITaskScheduler>(),
+                Environment.GetEnvironmentVariable("RUG_MCP_DESCRIPTOR_ROOT") ??
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rug", "mcp-connections"),
+                Path.Combine(AppContext.BaseDirectory, "mcp-relay", "Rug.Mcp.Relay.exe")));
             services.AddSingleton<IHotReloadService>(provider => new HotReloadService(
                 PluginsRoot, provider.GetRequiredService<ITaskScheduler>(),
                 provider.GetRequiredService<ILogger<HotReloadService>>()));

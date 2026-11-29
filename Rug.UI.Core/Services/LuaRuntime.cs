@@ -134,6 +134,7 @@ public sealed class LuaRuntime : IScriptRuntime
     private IInputArbiter _inputArbiter = InputArbiter.Shared;
     private VisualEngineBridge? _visual;
     private readonly ObservationFramePool _observationFrames;
+    internal ObservationFramePool ObservationFrames => _observationFrames;
     private Lua? _lua;
     private LuaFunction? _drive;
     private LuaFunction? _prepareInit;
@@ -979,6 +980,10 @@ public sealed class LuaRuntime : IScriptRuntime
         try { await _inputBridge!.ClickObservedAsync(action,ct).ConfigureAwait(false); return action.Result("completed","RoiConsistent"); }
         catch(ObservedClickException e) { throw new ObservedClickException(e.Reason,action.Result("rejected",e.Reason.ToString())); }
     }
+
+    internal Task ClickRecoveryObservedAsync(ObservedClickTransaction action, CancellationToken token, Action validateRecovery)
+        => (_inputBridge ?? throw new InvalidOperationException("Recovery run has no input bridge."))
+            .ClickRecoveryObservedAsync(action, token, validateRecovery);
 
     private async Task<object?> ClickAsync(int x, int y, MouseButton button, InputDeliveryMode? mode, CancellationToken ct)
     {

@@ -157,9 +157,18 @@ public sealed class ObservationFramePool
                     throw new ObservedClickException(ObservedClickReason.InvalidReference);
             }
         }
-        internal void Consume()
+        // The final QPC check runs only after the pool lock is acquired. It must not
+        // query geometry or emit diagnostics.
+        internal void Consume(Action checkSourceTime)
         {
-            lock(pool._gate) { Validate(); pool.InvalidateActionsLocked(); revision=pool._inputRevision; consumed=true; }
+            lock (pool._gate)
+            {
+                Validate();
+                checkSourceTime();
+                pool.InvalidateActionsLocked();
+                revision = pool._inputRevision;
+                consumed = true;
+            }
         }
         public void Dispose() { lock(pool._gate) { if(disposed)return; disposed=true; hold.Dispose(); } }
     }

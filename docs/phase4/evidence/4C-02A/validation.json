@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "task": "4C-02A",
+  "title": "Webhook adapter and local interoperability acceptance",
+  "baseCommit": "e33f436",
+  "dotnetSdk": "10.0.402",
+  "platform": "x64",
+  "configurations": [
+    "Debug",
+    "Release"
+  ],
+  "implementation": {
+    "contract": "Rug.UI.Core/Notifications.md",
+    "contractSha256": "d9b6c4e09cce29289f020d2ef8c384660b958e88fe83c77ba51b14500cb9cc5c",
+    "taskDoc": "docs/phase4/4C-02A.md",
+    "taskDocSha256": "0187ccb17a0bc5667bd2963d160cdb48e5a69244bd94d6d043c3792e3fedbb1c",
+    "files": [
+      {
+        "path": "Rug.UI.Core/Models/WebhookModels.cs",
+        "sha256": "a4653afc081acc7fef70697ee160b645368e0ca6a1597e2f769eebc687e210bf"
+      },
+      {
+        "path": "Rug.UI.Core/Services/WebhookNotificationSink.cs",
+        "sha256": "174481b48c2b6f4ec9887d8b75887bdd53c24f69414cf8e3de2c8f66402f154b"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Webhook.cs",
+        "sha256": "703c728a5b15777594d54383a8329b4ff4231c6c0d52e2e00a2720044172bfe0"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/Program.cs",
+        "sha256": "4f48f643588fda0d40042c2a8d75ea48aac194f72b89260c87435a181720f7ae"
+      }
+    ]
+  },
+  "webhook": {
+    "endpointPolicy": "public constructor HTTPS only; loopback HTTP reachable only through the internal test constructor; non-loopback HTTP and URL user-info rejected; no redirects, cookies or proxy",
+    "method": "POST",
+    "contentType": "application/json",
+    "fields": [
+      "version",
+      "type",
+      "incidentId",
+      "reasonCode",
+      "summary",
+      "occurredAt"
+    ],
+    "types": [
+      "anomaly.awaiting_human",
+      "run.faulted"
+    ],
+    "requestTimeoutDefaultSeconds": 5,
+    "requestTimeoutMaximumSeconds": 30,
+    "acceptanceTimeoutMilliseconds": 200,
+    "attemptsPerEvent": 1,
+    "success": "HTTP 2xx only",
+    "outcomes": [
+      "success",
+      "http_rejected",
+      "transport_failed",
+      "timeout",
+      "host_cancelled",
+      "invalid"
+    ],
+    "logs": "fixed result code, optional HTTP status and incident ID only; no URL, headers, request body or response body",
+    "appSinkRegistered": false
+  },
+  "builds": [
+    {
+      "configuration": "Debug",
+      "project": "Rug.UI.Core/Rug.UI.Core.csproj",
+      "command": "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Debug -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c02a-evidence/build-core-Debug.log",
+      "sha256": "45bd7d4446b5ffe68b8eaf5eb6672d4ab20ed7f63e7ba1b7dfa44bf1751ad5c3"
+    },
+    {
+      "configuration": "Release",
+      "project": "Rug.UI.Core/Rug.UI.Core.csproj",
+      "command": "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Release -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c02a-evidence/build-core-Release.log",
+      "sha256": "812a5302246bda29f2ede9db28cb822e0d0d51afa96cf4438d924958977d5b2f"
+    },
+    {
+      "configuration": "Debug",
+      "project": "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c02a-evidence/build-tests-Debug.log",
+      "sha256": "ab6f7f3bd805fd7ddc10221e4c114d2c8027429592bb15383a1572799444f393"
+    },
+    {
+      "configuration": "Release",
+      "project": "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c02a-evidence/build-tests-Release.log",
+      "sha256": "35810b01cbf3a961329fbe58d9fdefc4cfd5fae99a79018a0546ddab7f558a00"
+    }
+  ],
+  "tests": {
+    "webhook": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --webhook-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "scenarios": 10,
+        "assertions": 50,
+        "log": "artifacts/4c02a-evidence/webhook-Debug.log",
+        "sha256": "a36cccc90d71f1dfbcdcb95a926b6b7ee953cca62cbcaf6a4d52b661e3fb3c35"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --webhook-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "scenarios": 10,
+        "assertions": 50,
+        "log": "artifacts/4c02a-evidence/webhook-Release.log",
+        "sha256": "a36cccc90d71f1dfbcdcb95a926b6b7ee953cca62cbcaf6a4d52b661e3fb3c35"
+      }
+    ],
+    "notification": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "scenarios": 15,
+        "assertions": 58,
+        "log": "artifacts/4c02a-evidence/notification-Debug.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "scenarios": 15,
+        "assertions": 58,
+        "log": "artifacts/4c02a-evidence/notification-Release.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f"
+      }
+    ],
+    "recovery": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02a-evidence/recovery-Debug.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02a-evidence/recovery-Release.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      }
+    ],
+    "lifecycle": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02a-evidence/lifecycle-Debug.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c02a-evidence/lifecycle-Release.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      }
+    ]
+  },
+  "scenarioResults": [
+    {
+      "name": "endpoint policy: HTTPS, loopback-only internal HTTP, userinfo, scheme and timeout validation",
+      "result": "PASS"
+    },
+    {
+      "name": "transport failure: receiver aborts; transport_failed, one request, no retry",
+      "result": "PASS"
+    },
+    {
+      "name": "success: real scheduler AwaitingHuman, archive incidentId, six-field POST",
+      "result": "PASS"
+    },
+    {
+      "name": "duplicate: same incident is sent once",
+      "result": "PASS"
+    },
+    {
+      "name": "non-2xx: HTTP 500 is rejected without retry or body logging",
+      "result": "PASS"
+    },
+    {
+      "name": "redirect: HTTP 302 is not followed; target receives zero requests",
+      "result": "PASS"
+    },
+    {
+      "name": "timeout: 200 ms budget; timeout outcome without HTTP status",
+      "result": "PASS"
+    },
+    {
+      "name": "summary injection: arbitrary path text is rejected before any request",
+      "result": "PASS"
+    },
+    {
+      "name": "Faulted identity: run.faulted with null incidentId and exact fields",
+      "result": "PASS"
+    },
+    {
+      "name": "task Stop and host close: Stop completes while the response is held; in-flight request cancels; queued item is not sent",
+      "result": "PASS"
+    }
+  ],
+  "evidenceStorage": "Raw logs and exit files remain in the gitignored artifacts/4c02a-evidence directory. The committed index contains no endpoint URL, request header/body or response body.",
+  "sanitization": "Logs and the snapshot contain only fixed result codes, optional HTTP status and incident IDs. The loopback receiver and payload assertions are test-only; no production endpoint or user path is recorded.",
+  "notRun": [
+    "The application registers no webhook sink; no WinUI configuration, secret storage or delivery-history surface was added.",
+    "No retry, persistence, acknowledgment, backoff, dead-letter queue or cross-process delivery was exercised.",
+    "No proxy, authentication, request signing, mutual TLS or custom headers were exercised.",
+    "The WinUI host-exit matrix was not rerun for this unit; application composition is unchanged.",
+    "Only loopback HTTP was used for real receiver tests; production HTTPS is enforced by construction but no external HTTPS endpoint was contacted."
+  ],
+  "productionCodeChanged": true,
+  "summaryReview": {
+    "before": "Only non-empty and maximum-length checks; arbitrary event text, including a fabricated path, was forwarded in the summary field.",
+    "after": "The outbound summary must exactly equal the fixed host summary for the event type. Any other text is invalid and makes no HTTP request; the path never enters the body or logs.",
+    "regression": "WebhookSummaryInjectionAsync: a dispatcher event with C://secret//incident.png in summary is rejected; receiver count 0 and Invalid=1.",
+    "negativeControl": "artifacts/4c02a-fix/summary-old.log",
+    "negativeControlSha256": "2400d3a07091ce665f75477d3a72ee253bba23598583edeedd1ef794661a9da3"
+  }
+}

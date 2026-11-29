@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "implementation": "24e97d0",
+  "scope": "Real Win32 bitmap and brush resource loading without opening a window or using the network. Bottom-up serialized rows preserve the intended image and matching template.",
+  "buildWarnings": 0,
+  "buildErrors": 0,
+  "liveRetest": "See live-matrix.json and debug-e-retest.json for the independent coordinated results.",
+  "commands": [
+    {
+      "configuration": "Debug",
+      "check": "build",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4a06c-bitmap-fix-7ea80406fcf04398afae9086570cbc10/Debug-build.log",
+      "sha256": "19A14FCB3C0C7B63C8B105D27AA207F6623CC3D831EFEA525D97FEAD80907DCB"
+    },
+    {
+      "configuration": "Debug",
+      "check": "fixture",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --semantic-live-offline-tests",
+      "exitCode": 0,
+      "log": "artifacts/4a06c-bitmap-fix-7ea80406fcf04398afae9086570cbc10/Debug-fixture.log",
+      "sha256": "DD8C866A6E224DA0C52A5374B601C239A2D757406DF6268D193E7B6478AB91F5"
+    },
+    {
+      "configuration": "Debug",
+      "check": "semantic-action-tests",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --semantic-action-tests",
+      "exitCode": 0,
+      "log": "artifacts/4a06c-bitmap-fix-7ea80406fcf04398afae9086570cbc10/Debug-semantic-action-tests.log",
+      "sha256": "0014AA0DFF5BDA7B44EB7EC8763394BDD6AC8B85968ACFC17C38BB6504DD19D1"
+    },
+    {
+      "configuration": "Debug",
+      "check": "observed-click-tests",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --observed-click-tests",
+      "exitCode": 0,
+      "log": "artifacts/4a06c-bitmap-fix-7ea80406fcf04398afae9086570cbc10/Debug-observed-click-tests.log",
+      "sha256": "0BDC78D810950D5E03D339B17F5140A01EE9029DAE7E78BF7BEE86102DD23AA4"
+    },
+    {
+      "configuration": "Release",
+      "check": "build",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4a06c-bitmap-fix-7ea80406fcf04398afae9086570cbc10/Release-build.log",
+      "sha256": "12C2C0F6F52FDE506B43CF4416A13411F777D80A1F06919577951BE29053C449"
+    },
+    {
+      "configuration": "Release",
+      "check": "fixture",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --semantic-live-offline-tests",
+      "exitCode": 0,
+      "log": "artifacts/4a06c-bitmap-fix-7ea80406fcf04398afae9086570cbc10/Release-fixture.log",
+      "sha256": "DD8C866A6E224DA0C52A5374B601C239A2D757406DF6268D193E7B6478AB91F5"
+    },
+    {
+      "configuration": "Release",
+      "check": "semantic-action-tests",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --semantic-action-tests",
+      "exitCode": 0,
+      "log": "artifacts/4a06c-bitmap-fix-7ea80406fcf04398afae9086570cbc10/Release-semantic-action-tests.log",
+      "sha256": "0014AA0DFF5BDA7B44EB7EC8763394BDD6AC8B85968ACFC17C38BB6504DD19D1"
+    },
+    {
+      "configuration": "Release",
+      "check": "observed-click-tests",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --observed-click-tests",
+      "exitCode": 0,
+      "log": "artifacts/4a06c-bitmap-fix-7ea80406fcf04398afae9086570cbc10/Release-observed-click-tests.log",
+      "sha256": "0BDC78D810950D5E03D339B17F5140A01EE9029DAE7E78BF7BEE86102DD23AA4"
+    }
+  ]
+}

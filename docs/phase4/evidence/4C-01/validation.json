@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "task": "4C-01",
+  "title": "Anomaly notification events and offline delivery",
+  "baseCommit": "49f490fe2681b869356b14ed02e8b66962f3d613",
+  "dotnetSdk": "10.0.402",
+  "platform": "x64",
+  "configurations": [
+    "Debug",
+    "Release"
+  ],
+  "implementation": {
+    "contract": "Rug.UI.Core/Notifications.md",
+    "files": [
+      {
+        "path": "Rug.UI.Core/Models/Notifications.cs",
+        "sha256": "0fa0c87fc6c8eabe377d245dd345295698e76420bd86927d18a3b5eb2746456c"
+      },
+      {
+        "path": "Rug.UI.Core/Abstractions/INotificationSink.cs",
+        "sha256": "4cb6af25fa007a66973a836f2fd46c114f84ecd8efea44954ec7604dd5d936eb"
+      },
+      {
+        "path": "Rug.UI.Core/Abstractions/INotificationPublisher.cs",
+        "sha256": "edc15feeb59f0e7b11086a516c3ddabce88f1b53df2e073faa448c97e00b5b67"
+      },
+      {
+        "path": "Rug.UI.Core/Services/NotificationDispatcher.cs",
+        "sha256": "8a35b1a61785e894249efc5a6a0a3758c5aaa07db468a943c2df6e77c43c0a68"
+      },
+      {
+        "path": "Rug.UI.Core/Services/RecoveryCoordinator.cs",
+        "sha256": "e59b1b2780e08e3eab39077bc86aa2bb1cc520030b13e5f89a07e2f608686581"
+      },
+      {
+        "path": "Rug.UI.Core/Services/TaskScheduler.cs",
+        "sha256": "a29f645f981a3f72b75773fcd4a54e23762f0c5c541214568eae9e3d31b0abff"
+      },
+      {
+        "path": "Rug.UI.Core/Models/TaskExecutionContext.cs",
+        "sha256": "08574bece22450da7d60e823e2051e30c1168caa54e9a4f8744498c8c1e1c8ab"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Notifications.cs",
+        "sha256": "a79f929261ed34a626f6ba45f32995a2e43dbbb7adc08ca3c3feea0dcd1729ec"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.cs",
+        "sha256": "844b1a9b544a3d83c2924813155f3f11cb12ad27b81e7ac80b31399622822419"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/Program.cs",
+        "sha256": "0a09012116f1c31026e5c69eab499d406c39cd797dce01fac6972a58df1b6eea"
+      }
+    ],
+    "contractSha256": "db310a554a3e7e7e8376b896bd544acb1f7d1a583d3cb83ff4d5c1e06773663e"
+  },
+  "queue": {
+    "enabledByDefault": false,
+    "capacity": 64,
+    "consumerCount": 1,
+    "dedupeKey": "incidentId + channel; Faulted fallback kind + instanceId + runGeneration + channel",
+    "dedupeWindowSeconds": 300,
+    "dedupeCapacity": 1024,
+    "fullQueue": "QueueFull; event dropped without blocking or reserving a dedupe key",
+    "attemptsPerEvent": 1,
+    "shutdownTimeoutSeconds": 2,
+    "latePublish": "ClosingRejected",
+    "queuedCancel": "ClosingCancelled",
+    "nonCooperativeSink": "ShutdownTimedOut; host shutdown continues",
+    "shutdownBudget": "armed before cancellation is initiated; cancellation runs off the closing thread and outside the dispatcher gate",
+    "faultedSuppression": "only a committed archive (RecoveryIncidentArchived); an allocated ID before a failed write is not an archive",
+    "deliveryAdmission": "synchronous Closed boundary; the cancellation token is only a wake-up",
+    "teardownBudget": "one budget covers the consumer and cancellation task; token source disposed only after both end"
+  },
+  "builds": [
+    {
+      "configuration": "Debug",
+      "project": "Rug.UI.Core/Rug.UI.Core.csproj",
+      "command": "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Debug -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-fix2/final/build-core-Debug.log",
+      "sha256": "fb484932d8c1a080ee1f710b3b52ae9d0b9d89001eab812160aa6051f788d00a"
+    },
+    {
+      "configuration": "Release",
+      "project": "Rug.UI.Core/Rug.UI.Core.csproj",
+      "command": "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Release -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-fix2/final/build-core-Release.log",
+      "sha256": "a4708c78e0ca34579d18129f108cc027410c2410556e96542a13c8e2b745347a"
+    },
+    {
+      "configuration": "Debug",
+      "project": "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-fix2/final/build-tests-Debug.log",
+      "sha256": "9c45ace63a55df1529a8402ed211ba92a9b2bdb618dc25f2980fdbd335cd23f0"
+    },
+    {
+      "configuration": "Release",
+      "project": "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+      "command": "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-fix2/final/build-tests-Release.log",
+      "sha256": "fcf2b985f2c7c0745369cad7aa90416f2d3e272cf60fe316297a1ea658508686"
+    },
+    {
+      "configuration": "Debug",
+      "project": "Rug.UI/Rug.UI.csproj",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-fix2/final/build-ui-Debug.log",
+      "sha256": "5d643573097633fda46568ed26ad3f86fa91c9e6269559269c695e8dc431b410"
+    },
+    {
+      "configuration": "Release",
+      "project": "Rug.UI/Rug.UI.csproj",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 -warnaserror",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "log": "artifacts/4c01-fix2/final/build-ui-Release.log",
+      "sha256": "24a8d5c50e5abe68996768d8f7a1e18519d0d6b23c7e80d2073c78d823dca3c7"
+    }
+  ],
+  "tests": {
+    "notification": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c01-fix2/final/notification-Debug.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f",
+        "checks": 58,
+        "scenarios": 15
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --notification-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c01-fix2/final/notification-Release.log",
+        "sha256": "9666bb89b31bff5cd47f30970f6a31cbd21673374c3f0d59481123de524bda3f",
+        "checks": 58,
+        "scenarios": 15
+      }
+    ],
+    "recovery": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c01-fix2/final/recovery-Debug.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "log": "artifacts/4c01-fix2/final/recovery-Release.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      }
+    ],
+    "lifecycle": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "hostClose": "Host close admission passed: blocked cancellation callback, two real Lua runs, normal shared cleanup",
+        "log": "artifacts/4c01-fix2/final/lifecycle-Debug.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+        "exitCode": 0,
+        "result": "PASS",
+        "hostClose": "Host close admission passed: blocked cancellation callback, two real Lua runs, normal shared cleanup",
+        "log": "artifacts/4c01-fix2/final/lifecycle-Release.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      }
+    ],
+    "hostExit": [
+      {
+        "configuration": "Debug",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --host-exit-ui",
+        "exitCode": 0,
+        "phases": 3,
+        "target": [
+          "0/0",
+          "1/1",
+          "1/1"
+        ],
+        "result": "PASS",
+        "log": "artifacts/4c01-fix2/final/host-exit-Debug-retry1.log",
+        "sha256": "93f256ce60a23a06c209a736f277e7be7691cb25598b1e82ff8a63c6b3a36a6b",
+        "retryOf": "artifacts/4c01-fix2/final/host-exit-Debug.log"
+      },
+      {
+        "configuration": "Release",
+        "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --host-exit-ui",
+        "exitCode": 0,
+        "phases": 3,
+        "target": [
+          "0/0",
+          "1/1",
+          "1/1"
+        ],
+        "result": "PASS",
+        "log": "artifacts/4c01-fix2/final/host-exit-Release.log",
+        "sha256": "822ec50587820124715dd74f74a7d22c66aa1ff30f12822b7b43890e40c6413c"
+      }
+    ]
+  },
+  "scenarios": [
+    "real AnomalyLogger archive: event incident ID matches host state and the on-disk record",
+    "real AnomalyLogger write failure: Faulted fallback with no incident identity",
+    "committed AwaitingHuman event with host incident ID and exact payload fields",
+    "duplicate AwaitingHuman suppressed by incident+channel dedupe",
+    "different incidents and different channels isolated",
+    "default off: null sink is Disabled and enqueues nothing",
+    "archive failure: no AwaitingHuman; independent Faulted without incident",
+    "missing archived record and missing incident ID skip reasons",
+    "Stop before commit produces no event",
+    "revocation before commit produces no event",
+    "bounded queue full drops with QueueFull",
+    "sink exception recorded once and task still stops",
+    "sink ignores cancellation and task still stops",
+    "host close rejects late publishes and drains queued items",
+    "host close with a stuck sink records ShutdownTimedOut without hanging",
+    "suppressed AwaitingHuman duplicate after a blocked archive",
+    "blocking cancellation callback cannot extend the 100 ms close budget",
+    "dedupe window expiry allows the same incident after the documented window",
+    "close admission stops a queued notification before the asynchronous cancellation signal",
+    "consumer exit cannot dispose the token source while a cancellation callback is blocked"
+  ],
+  "artifactStorage": "Raw logs and exit files remain in the gitignored artifacts/4c01-fix2/final directory (with preserved failures under artifacts/4c01-fix/final and artifacts/4c01-fix2/final). The committed index contains no user path, incident record or sink payload.",
+  "notRun": [
+    "No application sink is registered; production notification delivery remains off by default.",
+    "No real external sink product (email, chat, webhook, network) was exercised.",
+    "No persistence, retry, delivery acknowledgment or cross-process queue.",
+    "No user-facing notification UI or model-generated summary.",
+    "One attempt per event is intentional; no retry path exists.",
+    "No real external notification product was exercised; only the controlled Fake sink is used.",
+    "Early host-exit Awaiting runs with a trace summary .tmp are preserved as timing failures; no trace code changed in this unit."
+  ],
+  "productionCodeChanged": true,
+  "reviewBaseCommit": "ae33e35",
+  "reviewFix": {
+    "baseCommit": "ae33e35",
+    "findings": [
+      {
+        "id": "P1",
+        "title": "Cancellation callback bypassed the shutdown budget",
+        "before": "CloseAsync cancelled under the dispatcher lock before starting the timeout; a 450 ms cancellation callback exceeded a 100 ms budget while ShutdownTimedOut stayed 0.",
+        "after": "Close admission and one shared close task are established first; the budget is armed before cancellation; Cancel runs on a worker outside the gate. The budget covers callbacks, consumer drain and cancellation propagation.",
+        "regression": "ShutdownCancellationBudgetAsync: 100 ms budget, sink callback blocked on a gate, close must finish while the callback is blocked and record ShutdownTimedOut=1.",
+        "negativeControl": "artifacts/4c01-fix/p1-old-order.log",
+        "negativeControlSha256": "59eb4431a95bef76395a067b520c90c8549655a474b04c16acd4c6556d29ee73"
+      },
+      {
+        "id": "P2",
+        "title": "Allocated incident ID masked a failed archive",
+        "before": "AnomalyLogger published RecoveryIncidentId before capture and IO; the scheduler treated any ID as an archived incident, so a real write failure suppressed the Faulted fallback and enqueued nothing.",
+        "after": "RecoveryIncidentArchived is set only after both archive files are written; the scheduler suppresses Faulted only on that committed flag. A reset clears both fields before each archive.",
+        "regression": "RealArchiveWriteFailureAsync: a file blocks the real archive directory, the run faults with no incident identity and exactly one Faulted event is enqueued.",
+        "negativeControl": "artifacts/4c01-fix/p2-old-timing.log",
+        "negativeControlSha256": "51edc9305d7d7b34bfd629861ab287dccf3770f9edbeb0475aeff149aac85324"
+      }
+    ],
+    "notificationChecks": 48,
+    "notificationScenarios": 13,
+    "negativeControlsFailedAsExpected": true
+  },
+  "reviewFix2BaseCommit": "149205f",
+  "reviewFix2": {
+    "baseCommit": "149205f",
+    "findings": [
+      {
+        "id": "P2",
+        "title": "Queued delivery could start after close admission",
+        "before": "The consumer checked _closing.IsCancellationRequested, which is signalled by the background cancellation task. A held first delivery plus a queued second could deliver both after CloseAsync returned, with ClosingCancelled=0.",
+        "after": "The consumer checks the synchronous Closed field before each delivery. A post-close item is counted as ClosingCancelled and is never delivered; the token is only a wake-up.",
+        "regression": "CloseAdmissionStopsQueuedDeliveryAsync: cancellation is gated before the token signal while the first delivery is held; the second must remain undelivered and ClosingCancelled must be 1.",
+        "negativeControl": "artifacts/4c01-fix2/p2a-old-admission.log",
+        "negativeControlSha256": "0f90e16f04c69c796948090efe31fcf175e7f3fbdff4232e5a6e56aa1c3f588a"
+      },
+      {
+        "id": "P2",
+        "title": "Close returned early and disposed the token source under a running callback",
+        "before": "CloseCoreAsync waited only for the consumer. If the consumer exited while a cancellation callback was blocked, close returned with ShutdownTimedOut=0 and disposed the CancellationTokenSource; the callback then observed ObjectDisposedException.",
+        "after": "CloseCoreAsync waits for Task.WhenAll(consumer, cancellation) under the same budget. A still-running task records ShutdownTimedOut; the token source is disposed only after both actually end, or by the deferred continuation after a timeout.",
+        "regression": "ConsumerExitDoesNotDisposeCancellationAsync: the consumer exits while the callback is blocked; close must record ShutdownTimedOut=1 and release the callback without ObjectDisposedException.",
+        "negativeControl": "artifacts/4c01-fix2/p2b-old-teardown.log",
+        "negativeControlSha256": "929d18825797f0599656b319130e811ae335dcff93d1ce6d20f907dc15972436"
+      }
+    ],
+    "notificationChecks": 58,
+    "notificationScenarios": 15,
+    "negativeControlsFailedAsExpected": true
+  },
+  "preservedFailures": [
+    {
+      "run": "artifacts/4c01-fix/final/host-exit-Release-retry1.log",
+      "sha256": "ad6d4c1360bfcda7d79ec2149e51be296ba685ccd713754df4c47be24c1fe39a",
+      "phase": "Awaiting",
+      "symptom": "The trace summary was left as .tmp during host shutdown and the page read as Incomplete; Preview and Active passed.",
+      "classification": "Trace finalization timing; the WinUI application registers no notification sink.",
+      "disposition": "Preserved. A clean rebuild of the same fix passed the Release matrix 3/3.",
+      "exitCode": 127
+    },
+    {
+      "run": "artifacts/4c01-fix/final/host-exit-Release-retry2.log",
+      "sha256": "04c12ee0c0286c48640b4c57734f17b941d904dca524a322faaf5587cebad6f1",
+      "phase": "Awaiting",
+      "symptom": "Same trace summary .tmp/Incomplete observation; Preview and Active passed.",
+      "classification": "Trace finalization timing; no notification sink in the application.",
+      "disposition": "Preserved. The subsequent clean Release runs passed 3/3.",
+      "exitCode": 127
+    },
+    {
+      "run": "artifacts/4c01-fix2/final/host-exit-Debug.log",
+      "sha256": "d3ffe0b1c847c21e5555ee7154a844d6bcd01d5fbe9ceda80670cc513a7adde0",
+      "phase": "Awaiting",
+      "symptom": "Trace summary .tmp/Incomplete on the first Debug run of the second fix; Preview and Active passed.",
+      "classification": "Trace finalization timing; no notification sink in the application.",
+      "disposition": "Preserved. The immediate Debug retry passed 3/3; the retry is the final host-exit evidence.",
+      "exitCode": 127
+    }
+  ]
+}

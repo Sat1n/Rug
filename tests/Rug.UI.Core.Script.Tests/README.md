@@ -8,6 +8,20 @@ tags: [lua, tests, input]
 
 # Lua coroutine bridge tests
 
+4A-05 [real VLM/window sample](../../docs/phase4/4A-05.md) has an explicit
+PowerShell entry. Its offline rule-scope check runs via `--vlm-recovery-tests`.
+
+4A-04 `--original-image-tests` runs actual Lua + coordinator + shared service +
+router adapter/Fake HTTP with original full-size capture fixtures, encoded/raw/
+body/provider budget rejections, reload barriers and native-work Stop ownership.
+The pure PNG fixture/decoder is linked from Agent.Tests. [Contract and results](../../docs/phase4/4A-04.md).
+
+4A-03 `--vlm-recovery-tests` connects actual Lua/RecoveryCoordinator to Rug.Agent's
+shared VLM service and detached executor with controlled Fake provider/capture.
+It covers strict advice, fresh independent verification, Stop/late-work/budget
+barriers, real PNG/JSON archive and trace correlation. This is offline evidence;
+see [contract/commands/results](../../docs/phase4/4A-03.md).
+
 For the current stage matrix, retained first failures and evidence gaps, see
 [Phase 3.5 acceptance](../../docs/phase3.5/ACCEPTANCE.md). Commands below are
 test entries, not proof that every mode ran at the latest baseline.
@@ -154,6 +168,9 @@ Real Lua Stop-classification barriers cover synchronous and awaited admission
 refusals and pause-deferred waits without token propagation. Lua/permission errors,
 unrelated service cancellation and KeyUp cleanup failure retain Faulted semantics;
 host Stop refusals cleanly stop without another action.
+The deferred case checks the uncancelled token before publishing Stopping.
+After publication the woken driver may cancel during cleanup, so the test
+checks the final state, input counts and cleanup after completion.
 The anomaly admission barrier blocks Stop notification before token propagation
 and then lets actual Lua reach resolve_anomaly: zero frame calls, one on_stop and
 normal Stopped. Permission denial remains Faulted with no capture; a real

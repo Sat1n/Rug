@@ -1,0 +1,1085 @@
+{
+  "schemaVersion": 1,
+  "baseline": "b0f3f0ffee051255063beecd50b2bed963775319",
+  "sdk": "10.0.402",
+  "priorEvidence": "validation.json",
+  "build": [
+    {
+      "configuration": "Debug",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-build-Debug.log",
+        "sha256": "794ef20a7746b3d312a90c3c0e3a1abf60ab61427361c42a134eb3c22e562075"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-build-Release.log",
+        "sha256": "ad228f02d6f69fac0d122942a4b800264b37ad9405a58605ac8f66d0eef6aea1"
+      }
+    }
+  ],
+  "offline": [
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.Mcp.Bridge.Tests/Rug.Mcp.Bridge.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/bridge.log",
+        "sha256": "5a7e04c4c3a5bdd6c8414280b14b0f6ff5e4871062efd2d4d0e322f38ae6ef45"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/mcp.log",
+        "sha256": "fc26d61ebaadbba27fd245d4cc4b401686381bcfc3f32f2e748b91762b5ac3fc"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --inspection-tests",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/inspection-tests.log",
+        "sha256": "c712c23838ed1f2b090bd36f38f807e55e0e18bc8bead5a8a02c2ce090f91ef3"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/lifecycle-tests.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --vlm-host-regressions",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/vlm-host-regressions.log",
+        "sha256": "eeb9d4c7eabcdff2c518c0b5065340ef0e1a44a3677a0c868b218719b083f4d6"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/recovery-tests.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 --no-build",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/ui.log",
+        "sha256": "3130f90e73ecbfe211c69a93711ee7e320df75b181fb143673649d9ccb374e8c"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.Polling.Tests.ps1",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/polling.log",
+        "sha256": "0eebecfc1f280c4b0f06156a26e4e1b7cf5344316a6724c17dd4ddf789375247"
+      }
+    },
+    {
+      "configuration": "Debug",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.ps1",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Debug/help.log",
+        "sha256": "431c2a1841ecfd327146698059ba3a25edff9173c4fe1c957c6227385c314435"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.Mcp.Bridge.Tests/Rug.Mcp.Bridge.Tests.csproj -c Release -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/bridge.log",
+        "sha256": "5a7e04c4c3a5bdd6c8414280b14b0f6ff5e4871062efd2d4d0e322f38ae6ef45"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Release -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/mcp.log",
+        "sha256": "fc26d61ebaadbba27fd245d4cc4b401686381bcfc3f32f2e748b91762b5ac3fc"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --inspection-tests",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/inspection-tests.log",
+        "sha256": "c712c23838ed1f2b090bd36f38f807e55e0e18bc8bead5a8a02c2ce090f91ef3"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/lifecycle-tests.log",
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --vlm-host-regressions",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/vlm-host-regressions.log",
+        "sha256": "eeb9d4c7eabcdff2c518c0b5065340ef0e1a44a3677a0c868b218719b083f4d6"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/recovery-tests.log",
+        "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 --no-build",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/ui.log",
+        "sha256": "3130f90e73ecbfe211c69a93711ee7e320df75b181fb143673649d9ccb374e8c"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.Polling.Tests.ps1",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/polling.log",
+        "sha256": "0eebecfc1f280c4b0f06156a26e4e1b7cf5344316a6724c17dd4ddf789375247"
+      }
+    },
+    {
+      "configuration": "Release",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.ps1",
+      "exitCode": 0,
+      "file": {
+        "path": "artifacts/4b02b-close-offline-Release/help.log",
+        "sha256": "431c2a1841ecfd327146698059ba3a25edff9173c4fe1c957c6227385c314435"
+      }
+    }
+  ],
+  "pollingBeforeAndAfter": {
+    "path": "artifacts/4b02b-close-polling-ab.log",
+    "sha256": "4d0f6f4b1e7952ea1fd700e4dd7d652dae83f6669597e2c4ce1acfeecf7505c1"
+  },
+  "failedAttempts": [
+    {
+      "configuration": "Debug",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.ps1 -Live -Configuration Debug -OutputDirectory artifacts/4b02b-close-manual-Debug -ManualStopAndRevoke",
+      "exitCode": 1,
+      "scenarios": {
+        "default": "PASS",
+        "install": {
+          "identities": [
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "146f5c08-f027-4d7a-99d9-cab687398eaa",
+              "runGeneration": 1,
+              "targetBindingId": null
+            },
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "2b6b89f2-ff86-4859-a9e6-84a6598afd15",
+              "runGeneration": 2,
+              "targetBindingId": null
+            }
+          ],
+          "host": "8fdf9472-4e0c-433b-a460-dd02d4c6a300",
+          "effectivePlugin": {
+            "pluginId": "mcp_ui_probe",
+            "name": "MCP isolated probe",
+            "version": "1.0.0"
+          }
+        },
+        "exact": "PASS"
+      },
+      "error": "Timed out: target run removed",
+      "processes": {
+        "winui": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        },
+        "expired-client": {
+          "exitCode": 2,
+          "forcedCleanup": false
+        },
+        "install-client": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        },
+        "exact-client": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        }
+      },
+      "actionDiagnostics": [
+        {
+          "operationId": "17e3e4f4-9d0d-46cb-aaa5-bdf55473f3d2",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "146f5c08-f027-4d7a-99d9-cab687398eaa",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": "721d255a-804d-4d8e-9042-3e31a0cf660d",
+          "installation": "0367CA133C60653675EDD42D5F1E061D5491D86AB23AB42AB9C03E3D21DD21BB",
+          "result": "Created"
+        },
+        {
+          "operationId": "6db0b51e-89fe-4eb9-a924-367f9050f500",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "ca2c63a9-a346-4b84-a329-13ff1fdd7898",
+          "installation": "0367CA133C60653675EDD42D5F1E061D5491D86AB23AB42AB9C03E3D21DD21BB",
+          "result": "Created"
+        },
+        {
+          "operationId": "76d91c9a-896d-4881-a160-f00125066599",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "ec2dbdb8-6b6d-4364-b834-546df485a0e0",
+          "installation": "0367CA133C60653675EDD42D5F1E061D5491D86AB23AB42AB9C03E3D21DD21BB",
+          "result": "Created"
+        }
+      ],
+      "logs": [
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/exact-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/exact-client.stdout.log",
+          "sha256": "7de3b38694837fd35bb1764c133984f8a66e38daeb39fb926abc8e72cb7b5ae3"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/expired-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/expired-client.stdout.log",
+          "sha256": "6afb685941d240557857603667cf29d3dd54a20df495fd2deb34985663bf6b5b"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/install-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/install-client.stdout.log",
+          "sha256": "c04783bdbaf6626a8fbbefe36807dc5548786e1bb8fd415ea78a84cd6998b02d"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/manual-action.txt",
+          "sha256": "661929b2d6fb12e7cb61ef77dc4b1671d079d6e606f0bda69e6ee3267dd8100d"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/report.json",
+          "sha256": "011d71d0ccb68cacd6b60066c910d9dcc5fed5fcfe71acf3089ba76fc9072c3e"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/winui.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug/winui.stdout.log",
+          "sha256": "c32d5a8831a2dcee55dd951b66dccc879a6e08dc2ba94408162a318fdb231475"
+        },
+        {
+          "path": "artifacts/4b02b-close-manual-Debug.console.log",
+          "sha256": "d8ab1b2cff384ea4d994c1462feb586d57664ef7d8d73f4749c1199791c67f87"
+        }
+      ]
+    },
+    {
+      "configuration": "Debug",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.ps1 -Live -Configuration Debug -OutputDirectory artifacts/4b02b-close-physical-Debug -ManualStopAndRevoke",
+      "exitCode": 1,
+      "scenarios": {
+        "default": "PASS",
+        "install": {
+          "identities": [
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "1c8722b8-894d-428b-b4c8-349fa36fb34e",
+              "runGeneration": 1,
+              "targetBindingId": null
+            },
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "477d5c57-9e69-47bd-aa84-d89423e0040e",
+              "runGeneration": 2,
+              "targetBindingId": null
+            }
+          ],
+          "effectivePlugin": {
+            "pluginId": "mcp_ui_probe",
+            "name": "MCP isolated probe",
+            "version": "1.0.0"
+          },
+          "host": "33bc9470-8d46-4655-9f64-f2ccfeecd825"
+        },
+        "exact": "PASS"
+      },
+      "error": "Timed out: target run removed",
+      "processes": {
+        "winui": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        },
+        "expired-client": {
+          "exitCode": 2,
+          "forcedCleanup": false
+        },
+        "install-client": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        },
+        "exact-client": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        }
+      },
+      "actionDiagnostics": [
+        {
+          "operationId": "966b0053-1e2c-4dca-a2fe-ca95e7de4191",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "4e1327ac-8080-448f-97d8-40a03006c725",
+          "installation": "DFD4DEE865D90A70C9A9CB486A855888F5F1DF24E416BF3F16601A441B0F37D0",
+          "result": "Created"
+        },
+        {
+          "operationId": "a4e532b5-7a03-45aa-8c73-e874b51d8676",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "f1507774-f64f-433f-b638-3cf22590ff48",
+          "installation": "DFD4DEE865D90A70C9A9CB486A855888F5F1DF24E416BF3F16601A441B0F37D0",
+          "result": "Created"
+        },
+        {
+          "operationId": "c7599b2a-5197-49e5-aec6-15cb5418e527",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "1c8722b8-894d-428b-b4c8-349fa36fb34e",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": "5adcc90c-4623-4b52-9a60-8c93f2b49f9c",
+          "installation": "DFD4DEE865D90A70C9A9CB486A855888F5F1DF24E416BF3F16601A441B0F37D0",
+          "result": "Created"
+        }
+      ],
+      "logs": [
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/exact-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/exact-client.stdout.log",
+          "sha256": "3540a15a5ba0f223b3d7638809d155ded33a10cf4ad74385cc38cdca4789fd51"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/expired-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/expired-client.stdout.log",
+          "sha256": "6afb685941d240557857603667cf29d3dd54a20df495fd2deb34985663bf6b5b"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/install-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/install-client.stdout.log",
+          "sha256": "e39b7093ff08b95df3e721a5123f2bca4b32290266a5d485df21aa9886c79795"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/manual-action.txt",
+          "sha256": "80ab676c6619305cea8db2151f3ce9b4d25d5a7a1fd77e45bc5625cea9d352da"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/report.json",
+          "sha256": "0a317c9a7601a0d0055f63b4cc15e4638601f6a970c4d4b112052f04430a33a7"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/winui.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug/winui.stdout.log",
+          "sha256": "c4108bdefabd9c51e3f5e01e41b9bdff697f9685a113bbfeed6473f97883eaf7"
+        },
+        {
+          "path": "artifacts/4b02b-close-physical-Debug.console.log",
+          "sha256": "d8ab1b2cff384ea4d994c1462feb586d57664ef7d8d73f4749c1199791c67f87"
+        }
+      ]
+    },
+    {
+      "configuration": "Debug",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.ps1 -Live -Configuration Debug -OutputDirectory artifacts/4b02b-close-audit-Debug",
+      "exitCode": 1,
+      "scenarios": {
+        "default": "PASS",
+        "install": {
+          "identities": [
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "07fe8dd1-4e3e-49ff-b545-fa17aff5da22",
+              "runGeneration": 1,
+              "targetBindingId": null
+            },
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "2d3e5b9c-4d13-4159-b978-e64f35a72254",
+              "runGeneration": 2,
+              "targetBindingId": null
+            }
+          ],
+          "host": "562bbe4e-a35d-4004-8f1a-873e52853b44",
+          "effectivePlugin": {
+            "pluginId": "mcp_ui_probe",
+            "name": "MCP isolated probe",
+            "version": "1.0.0"
+          }
+        },
+        "exact": "PASS",
+        "runChanged": "PASS",
+        "revoke": "PASS"
+      },
+      "error": "Timed out: option in McpGrants",
+      "processes": {
+        "winui": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        },
+        "expired-client": {
+          "forcedCleanup": false,
+          "exitCode": 2
+        },
+        "install-client": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        },
+        "exact-client": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        }
+      },
+      "actionDiagnostics": [
+        {
+          "operationId": "08e8bb30-1016-4d62-ae31-1d24686d6df5",
+          "action": "revoke",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "026e53f7-1aa4-46df-a248-63b09bfeead7",
+          "installation": null,
+          "result": "Drained"
+        },
+        {
+          "operationId": "44d9e883-eff5-4896-91d9-046b86d0870c",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "bf7b9ad9-a5fb-415a-a57e-5f61b615c94e",
+          "installation": "75540818477943D7764F45E8170FA6F2632E680E46429053514605856B631769",
+          "result": "Created"
+        },
+        {
+          "operationId": "763af609-176e-4837-b759-52429408be4d",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "07fe8dd1-4e3e-49ff-b545-fa17aff5da22",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": "026e53f7-1aa4-46df-a248-63b09bfeead7",
+          "installation": "75540818477943D7764F45E8170FA6F2632E680E46429053514605856B631769",
+          "result": "Created"
+        },
+        {
+          "operationId": "9b02ab40-0fe7-457b-91fe-e40d18aa1177",
+          "action": "stop",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "07fe8dd1-4e3e-49ff-b545-fa17aff5da22",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": null,
+          "installation": null,
+          "result": "Completed"
+        },
+        {
+          "operationId": "ac4d3af9-e89d-4e4c-92f0-9580267e800a",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "8b55b555-70d3-4d21-8e72-e3f7cf356dd8",
+          "installation": "75540818477943D7764F45E8170FA6F2632E680E46429053514605856B631769",
+          "result": "Created"
+        }
+      ],
+      "logs": [
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/exact-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/exact-client.stdout.log",
+          "sha256": "c082ea209267bec498c232de6d6f0c18dfd089c117173854e9be0e3306bf6e3d"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/expired-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/expired-client.stdout.log",
+          "sha256": "6afb685941d240557857603667cf29d3dd54a20df495fd2deb34985663bf6b5b"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/install-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/install-client.stdout.log",
+          "sha256": "5f21701d5c469501f7b824ef225ab369a5b8ad315a2618fef2b88bbf8ed9137e"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/report.json",
+          "sha256": "5c6aa6a979cb4941d3cfad72a8ac423fb8cd43fa16bc19395255c4c0309beae8"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/winui.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug/winui.stdout.log",
+          "sha256": "9982b241901a92d022245b5ad3190e3cc8679efbd3ee660c4e96ebec682d40a9"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Debug.console.log",
+          "sha256": "89437f06f48bdfa6e6c98e7ede14cf683e5bc4e8a640f0c3a47ee50d43361dee"
+        }
+      ]
+    },
+    {
+      "configuration": "Release",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.ps1 -Live -Configuration Release -OutputDirectory artifacts/4b02b-close-audit-Release",
+      "exitCode": 1,
+      "scenarios": {
+        "default": "PASS",
+        "install": {
+          "effectivePlugin": {
+            "pluginId": "mcp_ui_probe",
+            "name": "MCP isolated probe",
+            "version": "1.0.0"
+          },
+          "identities": [
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "ffed589f-9d78-4ff1-ad1b-984cb9211323",
+              "runGeneration": 1,
+              "targetBindingId": null
+            },
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "6d5e34b4-0ff2-457f-b739-b71ec6b91300",
+              "runGeneration": 2,
+              "targetBindingId": null
+            }
+          ],
+          "host": "90d8b814-065a-4607-8429-3fa801ecb9c1"
+        },
+        "exact": "PASS",
+        "runChanged": "PASS",
+        "revoke": "PASS"
+      },
+      "error": "Timed out: option in McpGrants",
+      "processes": {
+        "winui": {
+          "forcedCleanup": false,
+          "exitCode": -1073741189
+        },
+        "expired-client": {
+          "forcedCleanup": false,
+          "exitCode": 2
+        },
+        "install-client": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        },
+        "exact-client": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        }
+      },
+      "actionDiagnostics": [
+        {
+          "operationId": "3efaebf0-94c9-4147-b965-9c3a97e9185d",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "ffed589f-9d78-4ff1-ad1b-984cb9211323",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": "fd4692a0-969d-4054-8f42-ef183e207605",
+          "installation": "0DD528E4972D3CBBB3B7602FB4C79C73E1E917F3156CA7634DA9A042663C51B2",
+          "result": "Created"
+        },
+        {
+          "operationId": "54be0ccd-4a3a-4324-b4ab-16e6028bd004",
+          "action": "revoke",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "fd4692a0-969d-4054-8f42-ef183e207605",
+          "installation": null,
+          "result": "Drained"
+        },
+        {
+          "operationId": "615b72b3-85ff-4b40-ae3a-b1396fe472e1",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "ab66d8eb-5fcb-45b2-9969-922e30f2aaa9",
+          "installation": "0DD528E4972D3CBBB3B7602FB4C79C73E1E917F3156CA7634DA9A042663C51B2",
+          "result": "Created"
+        },
+        {
+          "operationId": "c1d0f1de-4655-4913-9444-d89c16898591",
+          "action": "stop",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "ffed589f-9d78-4ff1-ad1b-984cb9211323",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": null,
+          "installation": null,
+          "result": "Completed"
+        },
+        {
+          "operationId": "d327c051-87c1-4f4d-89df-c7a3bfc4ade7",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "b83670f7-05bf-4ced-8525-cb9d56e8a109",
+          "installation": "0DD528E4972D3CBBB3B7602FB4C79C73E1E917F3156CA7634DA9A042663C51B2",
+          "result": "Created"
+        }
+      ],
+      "logs": [
+        {
+          "path": "artifacts/4b02b-close-audit-Release/exact-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release/exact-client.stdout.log",
+          "sha256": "615052822c100b9f8a0b1841110be15bb496232ca2d67fe47d114a0527c9c575"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release/expired-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release/expired-client.stdout.log",
+          "sha256": "6afb685941d240557857603667cf29d3dd54a20df495fd2deb34985663bf6b5b"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release/install-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release/install-client.stdout.log",
+          "sha256": "96acd71f744fa25582b5ff93947213c6b4bd00b282acc209fa772cebafbaa4a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release/report.json",
+          "sha256": "72a35535db2c5d0530eac803e4546ea9c1e2b94e461c58745f0a6e04dc9a83d7"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release/winui.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release/winui.stdout.log",
+          "sha256": "c4f5e513ec42db4f6f3efd60278624a4e3ea3d07615a6f6f3d54f965ab15bcca"
+        },
+        {
+          "path": "artifacts/4b02b-close-audit-Release.console.log",
+          "sha256": "89437f06f48bdfa6e6c98e7ede14cf683e5bc4e8a640f0c3a47ee50d43361dee"
+        }
+      ]
+    }
+  ],
+  "coordinateControlDiagnostic": "Foreground window did not report a process id. No coordinate click was delivered.",
+  "final": [
+    {
+      "configuration": "Debug",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.ps1 -Live -Configuration Debug -OutputDirectory artifacts/4b02b-close-final-Debug",
+      "exitCode": 0,
+      "scenarios": {
+        "default": "PASS",
+        "install": {
+          "host": "63fa31f1-353b-4f5f-a3d6-f74fdb98ae56",
+          "effectivePlugin": {
+            "pluginId": "mcp_ui_probe",
+            "name": "MCP isolated probe",
+            "version": "1.0.0"
+          },
+          "identities": [
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "bc25d6e6-f47b-47df-9c61-049de8e402e4",
+              "runGeneration": 1,
+              "targetBindingId": null
+            },
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "2fd372fe-fb71-4705-aad1-32d9f85d274f",
+              "runGeneration": 2,
+              "targetBindingId": null
+            }
+          ]
+        },
+        "exact": "PASS",
+        "runChanged": "PASS",
+        "revoke": "PASS",
+        "expiry": "PASS",
+        "shutdown": "PASS"
+      },
+      "error": null,
+      "processes": {
+        "winui": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        },
+        "expired-client": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        },
+        "install-client": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        },
+        "exact-client": {
+          "exitCode": 0,
+          "forcedCleanup": false
+        }
+      },
+      "actionDiagnostics": [
+        {
+          "operationId": "6ca93a38-3fca-4726-86df-425d78453b98",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "bc25d6e6-f47b-47df-9c61-049de8e402e4",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": "c9bd2d03-93e0-4912-ac38-553248abff8e",
+          "installation": "00BA863C66A74712231331B51430B7E86088D422ABBA00435E1B5CA99BCE92AF",
+          "result": "Created"
+        },
+        {
+          "operationId": "8d15dbbc-a7e0-40f6-a808-5ed49a61be3f",
+          "action": "stop",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "bc25d6e6-f47b-47df-9c61-049de8e402e4",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": null,
+          "installation": null,
+          "result": "Completed"
+        },
+        {
+          "operationId": "9fb077b1-eae1-40c2-b10d-b86be81cfd9c",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "3a5c2072-957d-4fd1-8b7a-69c3a8582398",
+          "installation": "00BA863C66A74712231331B51430B7E86088D422ABBA00435E1B5CA99BCE92AF",
+          "result": "Created"
+        },
+        {
+          "operationId": "a09e6b7e-25ec-40e7-a5bc-f8e1da610e2d",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "c31f7ae9-e9c4-402e-905f-9aa88198191d",
+          "installation": "00BA863C66A74712231331B51430B7E86088D422ABBA00435E1B5CA99BCE92AF",
+          "result": "Created"
+        },
+        {
+          "operationId": "a13f26e1-e7d5-49f0-aab5-f8eb5555175c",
+          "action": "revoke",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "c9bd2d03-93e0-4912-ac38-553248abff8e",
+          "installation": null,
+          "result": "Drained"
+        },
+        {
+          "operationId": "a30ab92e-4e1f-4be7-8927-48b956f93dd7",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "3713a5c9-bed1-4737-acc7-fe40df81d502",
+          "installation": "00BA863C66A74712231331B51430B7E86088D422ABBA00435E1B5CA99BCE92AF",
+          "result": "Created"
+        }
+      ],
+      "logs": [
+        {
+          "path": "artifacts/4b02b-close-final-Debug/exact-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug/exact-client.stdout.log",
+          "sha256": "9de4ad0b958db6056767b74a0a2b3167c8bd4207e0d9f7d63399777045df20f1"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug/expired-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug/expired-client.stdout.log",
+          "sha256": "26d4060fa6672af08c16c89c7dc20b4390b4d70b1cf0807f92f01bcf0b9acf74"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug/install-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug/install-client.stdout.log",
+          "sha256": "27f3f1c1164cdd509f1a37f142ae9a02f3bfb6b18180cf5dbe3237c0f594e4c5"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug/report.json",
+          "sha256": "3f520cf08208d550e69a459e61c7d755cc29fece617caa7d1d4bfffe4b0f1032"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug/winui.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug/winui.stdout.log",
+          "sha256": "db36afe5536f6286eb7fc4541dedc63a3251f071fac917328fc4f97d492dec1e"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Debug.console.log",
+          "sha256": "d7c0185cf175cbade42d00a8fbc6751a9cccdf7be38320cb95ddc7d6c1fed9d8"
+        }
+      ]
+    },
+    {
+      "configuration": "Release",
+      "command": "pwsh -NoProfile -File Rug.UI.Tests/McpWinUi.ps1 -Live -Configuration Release -OutputDirectory artifacts/4b02b-close-final-Release",
+      "exitCode": 0,
+      "scenarios": {
+        "default": "PASS",
+        "install": {
+          "identities": [
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "aaa0008b-db02-4a45-8957-0fcf6e6bcd3b",
+              "runGeneration": 1,
+              "targetBindingId": null
+            },
+            {
+              "pluginId": "mcp_ui_probe",
+              "instanceId": "18bf6c19-691d-4e99-a450-0cc84b258d1e",
+              "runGeneration": 2,
+              "targetBindingId": null
+            }
+          ],
+          "effectivePlugin": {
+            "pluginId": "mcp_ui_probe",
+            "name": "MCP isolated probe",
+            "version": "1.0.0"
+          },
+          "host": "e9815880-3957-4e7f-98b5-de07f09a25c5"
+        },
+        "exact": "PASS",
+        "runChanged": "PASS",
+        "revoke": "PASS",
+        "expiry": "PASS",
+        "shutdown": "PASS"
+      },
+      "error": null,
+      "processes": {
+        "winui": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        },
+        "expired-client": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        },
+        "install-client": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        },
+        "exact-client": {
+          "forcedCleanup": false,
+          "exitCode": 0
+        }
+      },
+      "actionDiagnostics": [
+        {
+          "operationId": "00ac5e2c-0aa8-4488-bd8e-8a683b714592",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "aaa0008b-db02-4a45-8957-0fcf6e6bcd3b",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": "2c6f8445-0963-4e76-a6c2-f19a36b7c0a6",
+          "installation": "80C8F2386E3F5D00E6C389284180409CD0D9725512740E129942BB8F6D56E142",
+          "result": "Created"
+        },
+        {
+          "operationId": "1dbad2ab-f0de-4a69-b372-895cff6ebe03",
+          "action": "revoke",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "2c6f8445-0963-4e76-a6c2-f19a36b7c0a6",
+          "installation": null,
+          "result": "Drained"
+        },
+        {
+          "operationId": "21ec31fa-544d-4554-8dcd-bb1d2404e104",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "c8875ec5-d686-416e-9796-e2430af93ec9",
+          "installation": "80C8F2386E3F5D00E6C389284180409CD0D9725512740E129942BB8F6D56E142",
+          "result": "Created"
+        },
+        {
+          "operationId": "2c67532c-232b-4653-a6f4-22d79ad0e9bc",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "47262e49-2a56-4cc1-8216-68ada903aa40",
+          "installation": "80C8F2386E3F5D00E6C389284180409CD0D9725512740E129942BB8F6D56E142",
+          "result": "Created"
+        },
+        {
+          "operationId": "7c5e5eb8-e9f6-4882-838a-571d2cb3d057",
+          "action": "stop",
+          "phases": "entry,manager,completed",
+          "run": {
+            "PluginId": "mcp_ui_probe",
+            "InstanceId": "aaa0008b-db02-4a45-8957-0fcf6e6bcd3b",
+            "RunGeneration": 1,
+            "TargetBindingId": null
+          },
+          "connectionId": null,
+          "installation": null,
+          "result": "Completed"
+        },
+        {
+          "operationId": "b6e09ba2-38e2-417a-af13-1cbb165d5436",
+          "action": "create",
+          "phases": "entry,manager,completed",
+          "run": null,
+          "connectionId": "cdab6a2e-2af7-4e37-87b1-d870fce49802",
+          "installation": "80C8F2386E3F5D00E6C389284180409CD0D9725512740E129942BB8F6D56E142",
+          "result": "Created"
+        }
+      ],
+      "logs": [
+        {
+          "path": "artifacts/4b02b-close-final-Release/exact-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release/exact-client.stdout.log",
+          "sha256": "bb33a53e917ce9cbbdd58c4055e3495f3b92a3b70bba5c3239cbc4c3f357871f"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release/expired-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release/expired-client.stdout.log",
+          "sha256": "26d4060fa6672af08c16c89c7dc20b4390b4d70b1cf0807f92f01bcf0b9acf74"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release/install-client.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release/install-client.stdout.log",
+          "sha256": "3ea4f99cb7affc2a158038ed5f2a5b73c351252743bb8966fdf73825392ec5f4"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release/report.json",
+          "sha256": "4e17f12f6fa20fa835d731cedda98120c6679a799fc7dfd9382ff948866e072c"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release/winui.stderr.log",
+          "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release/winui.stdout.log",
+          "sha256": "129f71653d01de12449989cdb517d2a34d92d9132939934b2009e39c603b3573"
+        },
+        {
+          "path": "artifacts/4b02b-close-final-Release.console.log",
+          "sha256": "94877bc3537d6a33034e4e2cfe9e58e5dd905cb64f0ea12970ea3817ee6c22d2"
+        }
+      ]
+    }
+  ]
+}

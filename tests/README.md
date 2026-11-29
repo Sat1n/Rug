@@ -8,6 +8,118 @@ tags: [tests, native, cabi]
 
 # Rug.Core Native Tests
 
+4B-01 [MCP acceptance](../docs/phase4/4B-01.md) separates the official
+Client/stdio child in `Rug.Mcp.Tests --test` from the actual Lua/scheduler
+projection in `Rug.UI.Core.Script.Tests --inspection-tests`. Both run offline.
+
+4B-02A [offline bridge acceptance](../docs/phase4/4B-02A.md) uses a real MCP
+Client, independent stdio relay and independent host with actual windowless
+Lua. Deterministic transport and query barriers have separate evidence.
+
+4B-02B [WinUI MCP acceptance](../docs/phase4/4B-02B.md) adds an opt-in
+`Rug.UI.Tests/McpWinUi.ps1 -Live` matrix against an isolated production
+WinUI process. The bridge suite separately tests the real manager with a
+controlled catalog read.
+
+4B-02C [external client acceptance](../docs/phase4/4B-02C.md) uses
+`Rug.UI.Tests/McpExternalClient.ps1 -Live -Configuration Release` with the
+pinned Inspector 2.13.0 `mcpdo` client against an isolated Release WinUI host.
+It covers installation/exact scope, revocation, reconnect and shutdown; raw
+logs remain in gitignored `artifacts/`. Its desktop-free predicate regression is
+`Rug.UI.Tests/McpExternalClient.Logic.Tests.ps1`: complete close objects versus
+truncated/substring/non-string variants, boolean `running` and status exit
+checks, daemon/final acceptance and forced cleanup. Pass `-ReplayLog` to replay
+the round-05 raw client log through the same predicates.
+
+4C-01 [anomaly notification acceptance](../docs/phase4/4C-01.md) runs
+`--notification-tests` against the real scheduler/recovery flow with a
+controlled Fake sink: committed AwaitingHuman, dedupe/isolation, archive
+failure (including a real `AnomalyLogger` write failure), missing identity,
+Stop/revoke precedence, bounded queue, sink fault/hang and host shutdown with a
+blocking cancellation callback, close-admission queue cutoff and cancellation
+teardown without premature token-source disposal. Repeat with Debug and Release
+x64.
+
+4C-02A [webhook acceptance](../docs/phase4/4C-02A.md) runs `--webhook-tests`
+with the real scheduler and an isolated loopback `TcpListener` receiver:
+incident-bound POST/field whitelist, summary allowlist, duplicate suppression, transport failure,
+non-2xx, redirect non-follow, timeout, null Faulted identity, task Stop and
+host cancellation (extended with TLS valid/untrusted cases in 4C-02B).
+
+4C-02B [host notification acceptance](../docs/phase4/4C-02B.md) runs
+`--host-notification-tests` with the real scheduler and an isolated loopback
+HTTPS receiver: default off, explicit HTTPS enable, incident-bound delivery,
+revoke/switch timing gates, untrusted TLS, shared shutdown budget, deferred
+resource release, 600 synchronous enable/revoke cycles, a revoke-timeout
+admission gate, a held sink `DisposeAsync` bounded by the shutdown budget and
+a `DisposeAsync` that blocks synchronously before returning, scheduled off the
+revoke and direct-close paths. The review-fix scenarios also have directed
+entries `--host-revoke-sync-tests`, `--host-revoke-timeout-tests`,
+`--host-revoke-regression-tests`, `--host-dispose-budget-tests`,
+`--host-sync-dispose-tests` and `--host-sync-dispose-close-tests`. Repeat with
+Debug and Release x64.
+
+4C-02C [real WinUI settings acceptance](../docs/phase4/4C-02C.md) runs
+`--webhook-settings-ui` from the script harness: it launches `Rug.UI.exe` five
+times per configuration against one isolated loopback HTTPS receiver and
+`Rug.UI.Tests/WebhookSettingsUi.ps1` operates the real Settings controls.
+Phases `Trusted`, `Restart`, `Inherited`, `Formal` and `Drain` record, per
+mark, the receiver count and the `ui-action` audit, then the WinUI exit code.
+`Formal` and `Inherited` use the production build; the others use the fixture
+build (`-p:WebhookFixtureTrust=true`, separate output). `Inherited` sets the
+fixture variables on the production build and must still deliver nothing. The
+host suite gained `HostFixtureHooksAsync` (14 scenarios / 733 assertions). UI
+Automation is not human acceptance; see the unit for what each layer covers.
+
+4C-03A [bounded webhook retry](../docs/phase4/4C-03A.md) runs
+`--webhook-retry-tests` with a controllable backoff clock and an isolated loopback
+receiver: request order and count, Retry-After delta/date, budget exhaustion,
+dedupe during backoff, revoke/close/destination switching, plus two admission
+gates that hold the dispatcher cancellation callback while releasing the backoff
+— the receiver must stay at one request on both the revoke and host-close paths.
+The same entry verifies the production sink logger: per-attempt and final
+delivery entries share one delivery ID and stay sanitized. Repeat with Debug and
+Release x64.
+
+4C-03B [Webhook retry settings acceptance](../docs/phase4/4C-03B.md) extends
+`--webhook-settings-ui` with `RetryOff`, `RetryOn`, `RetryRevoke`,
+`RetryLimit` and `RetryBudget`. The matrix also runs `Restart` with the
+same settings directory and `Inherited` with the production build. Each phase
+has an isolated HTTPS receiver and records counts, payload hashes, real control
+values and the owned WinUI process exit. The standalone `Restart` phase
+launches WinUI twice and keeps its receiver, pinned certificate, endpoint and
+settings directory alive between launches.
+
+Phase 4A-01 has a separate [offline VLM suite](../Rug.Agent.Tests/README.md), with
+Fake Provider/HTTP and no Native/model/desktop requirement. See its
+[validation record](../docs/phase4/4A-01.md); Native acceptance is not inferred
+from that suite.
+
+4A-02 explicit local-router entry: [run_vlm_live_probe.ps1](run_vlm_live_probe.ps1)
+and [fixed matrix/evidence](../docs/phase4/4A-02.md). Default Agent tests remain
+offline; this opt-in entry uses synthetic PNGs, not desktop screenshots or input.
+
+4A-03 [offline recovery integration](../docs/phase4/4A-03.md) runs via
+`--vlm-recovery-tests`: actual Lua/coordinator/shared VLM service, Fake evidence,
+provider/validator/input, real incident files; no desktop or model network.
+
+4A-04 [original image/configuration acceptance](../docs/phase4/4A-04.md) adds
+`--original-image-tests` and offline `--show-image-policy --image-config` CLI;
+these do not send real inference or operate a desktop.
+
+4A-06A [semantic preview acceptance](../docs/phase4/4A-06A.md) runs via
+`--semantic-preview-tests` with real Lua/coordinator and controlled fake
+capture, matching, model and input.
+
+4A-06B [semantic recovery action matrix](../docs/phase4/4A-06B.md) runs via
+`--semantic-action-tests`. The fixture exercises actual recovery, input
+arbitration and observed-click processing with controlled offline doubles.
+
+4A-06C [semantic recovery live matrix](../docs/phase4/4A-06C.md) uses
+`run_live_vlm_recovery.ps1 -Semantic -Live`.
+`--semantic-live-offline-tests` checks fixture assets and counters without
+WGC, a real model or a window.
+
 Stage-wide evidence/configuration audit: [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md)
 and [evidence index](../docs/phase3.5/EVIDENCE.md). Historical and current Native
 configuration claims are kept separate.

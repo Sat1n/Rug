@@ -1,0 +1,12 @@
+Wire PASS: text/image, host model/parameters, immutable bytes, scoped source, structured and unknown usage
+Admission PASS: explicit capabilities, unknown registry and all request size/identity bounds
+HTTP errors PASS: authentication/rate/server/connect/redirect; no automatic retry or remote error text
+Parsing PASS: malformed/empty/truncated/oversize/usage; suggestions have no execution path
+Lifecycle PASS: raw cancellation, monotonic shared deadline, bounded close, actual work held and late result/exception isolation
+Publication PASS: original cancellation/closing wins; no stale result reuse
+Callbacks PASS: noncooperative cancellation cannot block close; repeated close bounded
+Callback ownership PASS: completed provider cannot abandon live callbacks or leak capacity/tasks
+Diagnostics PASS: bounded records/queue, missing usage, failed or stuck sink cannot alter execution/close
+PASS 4A-01: 121 assertions; Fake Provider/HTTP only; real model/network/UI/input NOT RUN
+PASS 4A-02 offline discovery/probe: 54 assertions; ordinary gates/lifecycle unchanged
+PASS 4A-03 Agent contract: 21 assertions; strict JSON advice and monotonic budget; offline only

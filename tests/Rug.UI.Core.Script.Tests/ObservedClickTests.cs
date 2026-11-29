@@ -4,7 +4,7 @@ using Rug.UI.Core.Services;
 
 internal static partial class CheckpointTests
 {
-    private sealed class ClickEnvironment : IObservedInputEnvironment
+    internal sealed class ClickEnvironment : IObservedInputEnvironment
     {
         public long Now=100_000_000;
         public ObservedClickReason? Invalid;

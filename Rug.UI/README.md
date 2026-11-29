@@ -1,12 +1,74 @@
 ---
 id: rug_ui
 type: logic_node
-inputs: [rug_core, rug_ui_core]
+inputs: [rug_core, rug_ui_core, rug_agent, rug_mcp]
 outputs: []
 tags: [host, winui, ui]
 ---
 
 # Rug.UI Index (L2)
+
+[4B-02B](../docs/phase4/4B-02B.md) adds an explicit read-only MCP area in
+[Settings](Views/SettingsPage.xaml.cs#class:SettingsPage). The host-owned
+[connection manager](Services/McpConnections.cs#class:McpConnections) uses
+the published catalog and existing scheduler and drains before scheduler
+disposal. Launching WinUI creates no grants.
+The [follow-up acceptance](../docs/phase4/4B-02B.md#follow-up-acceptance)
+records both complete WinUI matrices and the opt-in action diagnostics.
+[4B-02C](../docs/phase4/4B-02C.md) runs the deployed Release settings flow with
+an external Inspector `mcpdo` client and records installation/exact scope,
+revocation, reconnect and shutdown evidence. No production code changed.
+
+[4C-01](../docs/phase4/4C-01.md) adds optional anomaly notification delivery.
+A host or acceptance fixture may inject one shared `INotificationPublisher`;
+the scheduler closes it during ordered shutdown.
+[4C-02A](../docs/phase4/4C-02A.md) adds an optional fixed-target
+`WebhookNotificationSink` over the same contract.
+[4C-02B](../docs/phase4/4C-02B.md) registers one shared `HostNotificationEntry`
+as `INotificationPublisher` in the composition root and passes the same
+instance to the scheduler and the recovery coordinator. It starts disabled and
+creates no sink or HTTP client; a trusted host must explicitly enable a single
+HTTPS destination. Revoke closes admission synchronously and reuses the
+existing shutdown budget. No configuration UI or secret storage is added.
+
+[4C-02C](../docs/phase4/4C-02C.md) adds the **Webhook 通知** area in
+[Settings](Views/SettingsPage.xaml.cs#class:SettingsPage): a masked HTTPS
+address box, **启用**, **撤销**, a status line and a delivery line. The
+host-owned [WebhookNotifications](Services/WebhookNotifications.cs#class:WebhookNotifications)
+reads a sanitized row from the shared entry and makes the two host calls. Both
+buttons follow the host admission (`CanEnable`), so a revoked generation that
+is still releasing shows `已撤销，正在清理` and keeps enabling closed. The address
+is used for one host call and dropped; it is never persisted, shown in a status
+text or logged. Completions are fenced by page visit. `RUG_UI_ACTION_DIAGNOSTICS=1`
+records `webhook-enable` / `webhook-revoke` entry, manager and completion with
+fixed results only.
+[WebhookFixtureHooks](Helpers/WebhookFixtureHooks.cs) is compiled only into
+the isolated acceptance build (`-p:WebhookFixtureTrust=true`, with output under
+`bin/fixture/`, intermediate/NuGet assets under `obj/fixture/`, and profile
+publish under `bin/fixture/...`); it reads the two fixture variables there. The
+production build contains no code that reads a test certificate pin and keeps
+its own `bin/`, `obj/`, and publish artifacts isolated from fixture builds, so
+neither inherited variables nor `dotnet publish --no-build` can pick up fixture
+trust.
+
+[4C-03A](../docs/phase4/4C-03A.md) wires the real sink logger in the composition
+root: `App.xaml.cs` resolves `ILogger<WebhookNotificationSink>` and passes it to
+the shared entry, so production logging records one Information entry per
+application attempt and the final outcome under the same delivery ID, still
+sanitized. Revoke and host close also stop the next retry synchronously through
+the dispatcher's admission boundary, while cancellation of an in-flight request
+stays asynchronous and inside the existing shutdown budget.
+
+[4C-03B](../docs/phase4/4C-03B.md) adds an unchecked retry option to Settings.
+Enable captures the address and option together for one host generation.
+The active policy is shown separately from the draft controls. Drafts clear
+on navigation and the controls stay closed until the previous generation
+has drained. The delivery summary shows events, HTTP attempts and the last
+result separately, including retry-count and total-budget exhaustion.
+
+4A-01 references [Rug.Agent](../Rug.Agent/README.md) for the dependency boundary
+only. No VLM provider/service is registered or enabled in App's composition root;
+existing recovery, observation and input behavior is unchanged.
 
 Stage scope, historical UI evidence and remaining limits:
 [Phase 3.5 acceptance](../docs/phase3.5/ACCEPTANCE.md).

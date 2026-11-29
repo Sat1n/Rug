@@ -2,7 +2,7 @@
 id: rug_root
 type: logic_node
 inputs: []
-outputs: [rug_core, rug_ui_core, rug_ui, rug_poc]
+outputs: [rug_core, rug_ui_core, rug_agent, rug_mcp, rug_ui, rug_poc]
 tags: [root, panorama]
 ---
 
@@ -38,6 +38,9 @@ Rug/
 ├── Rug.slnx         # Solution (x64 / x86 / arm64)
 ├── Rug.Core/        # C++20 DLL — WGC, OCR, input, C-ABI    (L2: Rug.Core/README.md)
 ├── Rug.UI.Core/     # C# host logic — scheduler, plugins, Lua (L2: Rug.UI.Core/README.md)
+├── Rug.Agent/       # Bounded VLM service and providers       (L2: Rug.Agent/README.md)
+├── Rug.Mcp/         # Host-scoped read-only inspection       (L2: Rug.Mcp/README.md)
+├── Rug.Mcp.Relay/   # Standalone Windows stdio relay         (L2: Rug.Mcp/README.md)
 ├── Rug.UI/          # C# WinUI 3 app — views, VMs, P/Invoke   (L2: Rug.UI/README.md)
 ├── Rug.Poc/         # C++ sandbox — pipeline validator        (L2: Rug.Poc/README.md)
 └── tests/           # Rug.Core C-ABI test harness             (see tests/README.md)
@@ -57,7 +60,8 @@ Rug/
 
 ## 5. Architectural Rules & Constraints (global)
 
-1. **Layering / dependency direction:** `Rug.UI` → `Rug.UI.Core` → `Rug.Core`.
+1. **Layering / dependency direction:** `Rug.UI` → `Rug.Agent` → `Rug.UI.Core` → `Rug.Core`
+   (the UI also consumes existing Core services directly).
    Native code never depends on managed code; all cross-boundary traffic goes
    through the C-ABI.
 2. **Compliance:** no kernel anti-cheat bypass, no memory hacking, no automated
@@ -73,6 +77,8 @@ Rug/
 
 * **Rug.Core** — native pipeline + C-ABI: [Rug.Core/README.md](Rug.Core/README.md)
 * **Rug.UI.Core** — host logic, Lua, plugins: [Rug.UI.Core/README.md](Rug.UI.Core/README.md)
+* **Rug.Agent** — VLM request service and provider adapters: [Rug.Agent/README.md](Rug.Agent/README.md)
+* **Rug.Mcp** — host-scoped inspection over stdio: [Rug.Mcp/README.md](Rug.Mcp/README.md)
 * **Rug.UI** — WinUI 3 shell + P/Invoke: [Rug.UI/README.md](Rug.UI/README.md)
 * **Rug.Poc** — validator sandbox: [Rug.Poc/README.md](Rug.Poc/README.md)
 
@@ -81,8 +87,15 @@ Rug/
 * **Phase 3.5 acceptance:** [stage matrix, evidence and PR draft](docs/phase3.5/ACCEPTANCE.md)
   records the current baseline and retained limits; historical task evidence remains unchanged.
 
-* **Phase 1 (current):** `Rug.Core` decoupling — `WgcCapturer`, `WinRtOcr`, `InputController`, C-ABI.
+* **Phase 1 foundation:** `Rug.Core` decoupling — `WgcCapturer`, `WinRtOcr`, `InputController`, C-ABI.
 * **Phase 2:** `Rug.UI.Core` host logic — Lua runtime, `TaskScheduler`, permission interceptor.
 * **Phase 3:** JSON-Schema dynamic UI, `CommandBus`, hot reload.
-* **Phase 4:** async VLM engine, MCP server, webhooks.
+* **Phase 4:** [VLM and controlled recovery](Rug.Agent/README.md),
+  [read-only MCP inspection](Rug.Mcp/README.md) and optional
+  [anomaly notifications](Rug.UI.Core/Notifications.md), including a
+  fixed-target webhook adapter and [host enable/revoke wiring](docs/phase4/4C-02B.md).
+  The application registers one shared host notification entry, disabled by
+  default; no sink is created until a trusted host enables one HTTPS destination.
+  [4C-02C](docs/phase4/4C-02C.md) adds the Settings area that drives that
+  entry through a host-owned service; the address lasts for the run only.
 * **Phase 5:** DevTools frame tracing/annotation, WebView2 container, demo plugin.

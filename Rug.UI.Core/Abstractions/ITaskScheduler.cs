@@ -9,6 +9,8 @@ public interface ITaskScheduler : IAsyncDisposable
     IRuntimeUpdateCoordinator? RuntimeUpdates => null;
     Task<AutomationCallContext> CreateRuntimeUpdateContextAsync(string pluginId, CancellationToken token = default) => throw new NotSupportedException();
     Task<IReadOnlyList<PluginSnapshot>> GetPluginSnapshotsAsync(CancellationToken token = default) => throw new NotSupportedException();
+    Task<IReadOnlyList<PluginSnapshot>> GetPublishedPluginSnapshotsAsync(CancellationToken token = default) => throw new NotSupportedException();
+    void CloseHostAdmission() { }
     Task<PluginUpdateStatus> ClassifyPluginUpdateAsync(PluginSnapshot snapshot, CancellationToken token = default) => throw new NotSupportedException();
     Task PublishPluginSnapshotAsync(PluginSnapshot snapshot, CancellationToken token = default) => throw new NotSupportedException();
     Task<IReadOnlyList<CheckpointChoice>> QueryCheckpointsAsync(string pluginId, CancellationToken token = default) =>

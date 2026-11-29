@@ -1,0 +1,15 @@
+Original recovery PASS: 1920x1080, noise=False, PNG bytes=87457, HTTP sends=1
+Original recovery PASS: 2560x1440, noise=False, PNG bytes=154254, HTTP sends=1
+Original recovery PASS: 1920x1080, noise=True, PNG bytes=8890792, HTTP sends=1
+Original recovery rejection PASS: raw
+Original recovery rejection PASS: encoded
+Original recovery rejection PASS: body
+Original recovery rejection PASS: provider
+Original recovery rejection PASS: width
+Original recovery rejection PASS: pixels
+Original recovery immutable snapshot PASS
+Original recovery Stop/actual-work PASS
+Original encoding boundary PASS: fault
+Original encoding boundary PASS: stop
+Original encoding boundary PASS: deadline
+4A-04 recovery PASS: real Lua + shared service + actual router adapter/Fake HTTP; original PNG/pixels, >4MiB, all budget layers, snapshots, Stop/native ownership and faults; network/desktop NOT RUN

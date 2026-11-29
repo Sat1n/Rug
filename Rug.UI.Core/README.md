@@ -2,11 +2,78 @@
 id: rug_ui_core
 type: logic_node
 inputs: [rug_core]
-outputs: [rug_ui]
+outputs: [rug_agent, rug_ui, rug_mcp]
 tags: [host, logic, interop, vision, lua, plugins]
 ---
 
 # Rug.UI.Core Index (L2)
+
+4B-01 adds detached [inspection contracts](Models/InspectionQueries.cs#class:InspectionAccess)
+and an adapter over the host's existing
+[scheduler and catalog](Services/SchedulerInspectionSource.cs#class:SchedulerInspectionSource).
+[Rug.Mcp](../Rug.Mcp/README.md) consumes this projection in an explicitly scoped
+connection. The projection exposes lifecycle and bounded recovery enums without
+input or control capabilities.
+
+4C-01 adds optional [anomaly notification events](Notifications.md): immutable
+AwaitingHuman/Faulted summaries, a bounded in-process queue with one consumer,
+incident+channel dedupe and explicit skip/full/failure/closing counters. Tests
+inject a controlled Fake sink.
+4C-02A adds an optional fixed-target `WebhookNotificationSink` over the same
+contract. 4C-02B registers one shared `HostNotificationEntry` as the
+`INotificationPublisher` in the WinUI composition root; it starts disabled and
+creates no sink until a trusted host enables one HTTPS destination. Revoke
+closes admission synchronously and reuses the existing shutdown budget.
+[4C-02C](../docs/phase4/4C-02C.md) lets the WinUI Settings page drive that
+entry; the snapshot reports the host admission (`CanEnable`) and whether a
+revoke is still releasing (`Draining`).
+[4C-03B](../docs/phase4/4C-03B.md) adds the active retry policy and presents
+delivery events and HTTP attempts separately.
+
+The [4B-02B](../docs/phase4/4B-02B.md) WinUI source reads
+`GetPublishedPluginSnapshotsAsync`. This accessor supplies only the
+effective catalog and never initializes it from disk. WinUI closes business
+admission before draining MCP and disposes the scheduler after that drain.
+
+4A-01 adds detached [VLM contracts](Vlm.md), implemented by
+[Rug.Agent](../Rug.Agent/README.md). Core has no Agent reference; the new API is
+host-only, not a Lua API, recovery executor or input capability.
+
+4A-02 adds host-only bounded discovery/runtime facts and an explicit live harness;
+see [VLM contract extension](Vlm.md) and [real evidence](../docs/phase4/4A-02.md).
+Ordinary feature gates and recovery/input state contracts remain unchanged.
+
+4A-03 adds opt-in host private recovery evidence and detached executor contracts;
+[integration and evidence](../docs/phase4/4A-03.md) reuse independent validation
+and the existing final commit. Defaults stay disabled and 5s/5s; explicit VLM
+composition uses 20s/5s, with no new Lua API or input tool.
+Shared shapes: [evidence and budget](Models/RecoveryDiagnostics.cs#class:RecoveryAttemptBudget),
+[executor interface](Abstractions/IRecoveryCoordinator.cs#class:IRecoveryEvidenceExecutor),
+[host coordinator](Services/RecoveryCoordinator.cs#class:RecoveryCoordinator).
+
+4A-04 [original image budgets](../docs/phase4/4A-04.md) use shared
+[immutable policy/facts/catalog](Models/VlmImagePolicy.cs#class:VlmImagePolicy).
+Private recovery PNG encoding is lossless at captured dimensions with bounded
+[encoding output](Services/PngBudgetStream.cs#class:PngBudgetStream); no1024 gate,
+client scaling or action-policy change.
+
+4A-05 [joint recovery sample](../docs/phase4/4A-05.md) uses the internal
+`CaptureGeometryDiagnosticWindow` for an opt-in, isolated, large WGC target.
+It adds host-controlled red/green scene transitions and visible receipt counters.
+
+4A-06A [semantic target preview](../docs/phase4/4A-06A.md) adds a trusted
+[registry](Services/SemanticTargetRegistry.cs#class:SemanticTargetRegistry) and
+[same-frame composition](Services/SemanticTargetPreviewComposition.cs#class:SemanticTargetPreviewComposition).
+Preview publication remains separate from recovery verification and input admission.
+
+4A-06B [controlled semantic recovery](../docs/phase4/4A-06B.md) adds an opt-in
+[one-shot action transaction](Services/SemanticRecoveryAction.cs#class:SemanticTargetPreviewComposition).
+Fresh template localization, recovery input admission and an independent
+post-click validator precede resuming the original Lua coroutine.
+
+4A-06C [live semantic matrix](../docs/phase4/4A-06C.md) uses an opt-in
+isolated diagnostic receiver and records real selection, relocation time,
+input receipts and post-click validation evidence separately.
 
 Current stage scope and evidence: [Phase 3.5 acceptance matrix](../docs/phase3.5/ACCEPTANCE.md).
 Historical diagnostic restrictions are dated; use the matrix to distinguish later
@@ -67,6 +134,9 @@ loading and the sandboxed Lua runtime. It contains no XAML.
 | `Models/StateScope.cs` · `Models/StateChangedEventArgs.cs` · `Services/StateStore.cs` | Structural AppState/PluginConfig/InstanceState partitions, bounded JSON values, scoped revisions and detached events |
 | `Abstractions/ICommandBus.cs` · `Services/CommandBus.cs` | Scoped state subscriptions with stale UI callback rejection and async named-command routing |
 | `Abstractions/IAnomalyLogger.cs` · `Models/AnomalyLogModel.cs` · `Services/AnomalyLogger.cs` | Per-instance PNG/JSON archive, v1 incident identity and bounded pre-capture trace link |
+| `Models/Notifications.cs` · `Abstractions/INotificationSink.cs` · `Abstractions/INotificationPublisher.cs` · `Services/NotificationDispatcher.cs` | Optional immutable AwaitingHuman/Faulted summaries, bounded in-process queue, incident+channel dedupe, close/failure diagnostics and a synchronous close-admission boundary (`INotificationAdmission`) shared with sinks so a delivery cannot start after close; [contract](Notifications.md) |
+| `Models/WebhookModels.cs` · `Services/WebhookNotificationSink.cs` | Optional fixed-target HTTPS webhook sink with six-field JSON, no redirects, per-request timeout, an admission check before every application attempt, per-attempt delivery logs correlated by one delivery ID and sanitized outcome diagnostics; [contract](Notifications.md#webhook-adapter-4c-02a) |
+| `Models/HostNotificationModels.cs` · `Services/HostNotificationEntry.cs` | Host-owned publisher shared by the scheduler and recovery coordinator; disabled by default, one explicit HTTPS destination, synchronous revoke, shutdown-budget reuse, a drain gate that refuses a new enable until a timed-out old generation releases its resources, a budgeted completion that a held or synchronously blocking sink `DisposeAsync` cannot delay, the sanitized enable admission (`CanEnable`, `Draining`) and opt-in fixture hooks limited to loopback HTTPS destinations and wired only into the acceptance build; [contract](Notifications.md#host-enable-revoke-and-switch-4c-02b) |
 | `Services/FileService.cs` · `Helpers/Json.cs` | File IO / JSON helpers |
 
 08C-01 provides a [persistent controlled visual sample](../samples/controlled-visual/README.md):
@@ -105,6 +175,43 @@ It composes existing recovery contracts without adding a recovery or input polic
   callback or create an unhooked coroutine. A tight loop is interrupted once
   `Stop()` cancels its token; the stop hook has its own deadline. The capture and
   input factories must provide distinct service instances for each task.
+
+## Anomaly notifications (4C-01)
+
+* `RecoveryCoordinator` publishes only after the archive returns a record and
+  `UpdateRecovery` commits `AwaitingHuman`. The host incident ID is required;
+  missing record/ID calls `Skip` with `MissingArchivedRecord`/`MissingIncidentId`.
+  Stop, cancellation or revocation that wins before the commit produces no event.
+* `TaskScheduler` publishes an independent `Faulted` event only when the run
+  commits `Faulted` with no committed incident archive. `RecoveryIncidentArchived`
+  is set only after both files are written; an ID allocated before a failed
+  write does not suppress the fallback.
+* `NotificationDispatcher` is optional and off by default. One bounded queue
+  (64), one consumer, 5-minute/1,024-key dedupe, drop-on-full, one attempt per
+  event. Publish never awaits the sink. A delivery is admitted only while the
+  synchronous `Closed` boundary is open, not on the asynchronous cancellation
+  signal. The scheduler closes the publisher during `DisposeAsync`; close arms
+  its budget before cancelling off-thread, waits for both the consumer and the
+  cancellation task, and releases the token source only after both end. A
+  blocking callback or non-cooperative sink is bounded by `ShutdownTimedOut`.
+* Full payload, limits, counters and composition: [Notifications](Notifications.md).
+
+## Webhook adapter (4C-02A)
+
+* `WebhookNotificationSink` is an optional `INotificationSink` over one
+  `HttpClient`. The endpoint is fixed at construction; the public constructor is
+  HTTPS-only, loopback HTTP exists only behind an internal test constructor,
+  embedded credentials are rejected and redirects are never followed.
+* One POST carries exactly `version`, `type`, `incidentId`, `reasonCode`,
+  `summary` and `occurredAt`. `summary` is allowlisted to the fixed host value
+  for the event type; arbitrary text is invalid and sends nothing. Only 2xx
+  succeeds; HTTP rejection, transport failure, the per-request timeout and host
+  cancellation are distinct snapshot outcomes. Logs contain only the result
+  code, HTTP status and incident ID.
+* Delivery remains opt-in host composition; Task Stop never awaits the request,
+  and host close cancels it in flight. The application registers one shared
+  `HostNotificationEntry`, disabled by default; see [4C-02B](../docs/phase4/4C-02B.md)
+  for enable, revoke and switch behavior.
 
 ## Anomaly black box and recovery (3.5-06B-01)
 

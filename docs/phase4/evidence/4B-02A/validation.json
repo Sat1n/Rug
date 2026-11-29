@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "task": "4B-02A",
+  "baseCommit": "2df4bbe7b17757ac96299a110bce9d63596d5559",
+  "dotnetSdk": "10.0.402",
+  "protocolVersion": "2025-11-25",
+  "platform": "x64",
+  "evidence": {
+    "real": "Official SDK Client, independent relay processes, two separate real Lua/scheduler host processes and restart. Named-pipe credential and close checks ran locally.",
+    "controlled": "Real pipe with a gated query source, plus a separately controlled outbound stream for the send decision and in-flight drain.",
+    "ownedNormalChildExits": 0,
+    "intentionalRelayRejectionExit": 1,
+    "remainingBridgeProcesses": 0
+  },
+  "artifactStorage": "Raw logs stay in ignored local artifacts. Paths are relative to the repository root.",
+  "builds": {
+    "count": 8,
+    "warnings": 0,
+    "errors": 0
+  },
+  "commands": [
+    {
+      "id": "build-bridge",
+      "configuration": "Debug",
+      "command": "dotnet build Rug.Mcp.Bridge.Tests/Rug.Mcp.Bridge.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/build-bridge.log",
+      "sha256": "00deb53cf5b0c656a5da818ac16a15a0f181c1c7b1b844811aa3410c2a113c90"
+    },
+    {
+      "id": "build-mcp",
+      "configuration": "Debug",
+      "command": "dotnet build Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/build-mcp.log",
+      "sha256": "22c77ed188e40a1ac8ee80c9b4c646037e3e5e41ae8ad520bdd880519fcd9179"
+    },
+    {
+      "id": "build-ui",
+      "configuration": "Debug",
+      "command": "dotnet build Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/build-ui.log",
+      "sha256": "c5c153ae2e649f903061c1831788b090c36db8246ab811d57d1503320c589c1f"
+    },
+    {
+      "id": "build-winui",
+      "configuration": "Debug",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/build-winui.log",
+      "sha256": "f710a8bc228ec827516869336fcd6ebb8442a604d2e170cfbcbb85a87bcb16f8"
+    },
+    {
+      "id": "bridge-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.Mcp.Bridge.Tests/Rug.Mcp.Bridge.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/bridge-tests.log",
+      "sha256": "95af12c3f42999bcadb156455b4eaced893a3e7d1d4d50017b579634f1980ffe"
+    },
+    {
+      "id": "relay-help",
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.Mcp.Relay/Rug.Mcp.Relay.csproj -c Debug -p:Platform=x64 --no-build -- --help",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/relay-help.log",
+      "sha256": "f14e99f0c8bf996b16e726b141816d2fde43ffce177073ec8f986facfd998b7b"
+    },
+    {
+      "id": "bridge-help",
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.Mcp.Bridge.Tests/Rug.Mcp.Bridge.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --help",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/bridge-help.log",
+      "sha256": "55bede10609372a71001aa27ae04cef4ac0d11247237a1472eb062a6b37f2334"
+    },
+    {
+      "id": "mcp-sdk",
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/mcp-sdk.log",
+      "sha256": "fc26d61ebaadbba27fd245d4cc4b401686381bcfc3f32f2e748b91762b5ac3fc"
+    },
+    {
+      "id": "inspection-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --inspection-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/inspection-tests.log",
+      "sha256": "c712c23838ed1f2b090bd36f38f807e55e0e18bc8bead5a8a02c2ce090f91ef3"
+    },
+    {
+      "id": "lifecycle-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --lifecycle-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/lifecycle-tests.log",
+      "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+    },
+    {
+      "id": "vlm-host-regressions",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --vlm-host-regressions",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/vlm-host-regressions.log",
+      "sha256": "eeb9d4c7eabcdff2c518c0b5065340ef0e1a44a3677a0c868b218719b083f4d6"
+    },
+    {
+      "id": "recovery-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --recovery-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/recovery-tests.log",
+      "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+    },
+    {
+      "id": "vlm-recovery-tests",
+      "configuration": "Debug",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --vlm-recovery-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/vlm-recovery-tests.log",
+      "sha256": "640aa9f62dae29f3ee9886e001602eee7335cc8a851ca80a3097f474cfc30665"
+    },
+    {
+      "id": "ui-core",
+      "configuration": "Debug",
+      "command": "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 --no-build",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Debug/ui-core.log",
+      "sha256": "3130f90e73ecbfe211c69a93711ee7e320df75b181fb143673649d9ccb374e8c"
+    },
+    {
+      "id": "build-bridge",
+      "configuration": "Release",
+      "command": "dotnet build Rug.Mcp.Bridge.Tests/Rug.Mcp.Bridge.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/build-bridge.log",
+      "sha256": "9aba798e2959019a5156245da957d9cea0ab8464212e342592898555dbdbb6b1"
+    },
+    {
+      "id": "build-mcp",
+      "configuration": "Release",
+      "command": "dotnet build Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/build-mcp.log",
+      "sha256": "539341f3ff7b3ab021351f2070c6ef6d06e7f7df09c7ffc02db2b436a0dac740"
+    },
+    {
+      "id": "build-ui",
+      "configuration": "Release",
+      "command": "dotnet build Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/build-ui.log",
+      "sha256": "08b8f0a3e627578efdd11f0f2408944eaea4b6ca2080bdd02803bc9643e71fb5"
+    },
+    {
+      "id": "build-winui",
+      "configuration": "Release",
+      "command": "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 --no-restore -warnaserror",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/build-winui.log",
+      "sha256": "33fad180cc1d66f61a8b224b64f4222f301e3452797cb52e6340fcf47885ee01"
+    },
+    {
+      "id": "bridge-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.Mcp.Bridge.Tests/Rug.Mcp.Bridge.Tests.csproj -c Release -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/bridge-tests.log",
+      "sha256": "95af12c3f42999bcadb156455b4eaced893a3e7d1d4d50017b579634f1980ffe"
+    },
+    {
+      "id": "relay-help",
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.Mcp.Relay/Rug.Mcp.Relay.csproj -c Release -p:Platform=x64 --no-build -- --help",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/relay-help.log",
+      "sha256": "f14e99f0c8bf996b16e726b141816d2fde43ffce177073ec8f986facfd998b7b"
+    },
+    {
+      "id": "bridge-help",
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.Mcp.Bridge.Tests/Rug.Mcp.Bridge.Tests.csproj -c Release -p:Platform=x64 --no-build -- --help",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/bridge-help.log",
+      "sha256": "55bede10609372a71001aa27ae04cef4ac0d11247237a1472eb062a6b37f2334"
+    },
+    {
+      "id": "mcp-sdk",
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.Mcp.Tests/Rug.Mcp.Tests.csproj -c Release -p:Platform=x64 --no-build -- --test",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/mcp-sdk.log",
+      "sha256": "fc26d61ebaadbba27fd245d4cc4b401686381bcfc3f32f2e748b91762b5ac3fc"
+    },
+    {
+      "id": "inspection-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --inspection-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/inspection-tests.log",
+      "sha256": "c712c23838ed1f2b090bd36f38f807e55e0e18bc8bead5a8a02c2ce090f91ef3"
+    },
+    {
+      "id": "lifecycle-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --lifecycle-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/lifecycle-tests.log",
+      "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+    },
+    {
+      "id": "vlm-host-regressions",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --vlm-host-regressions",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/vlm-host-regressions.log",
+      "sha256": "eeb9d4c7eabcdff2c518c0b5065340ef0e1a44a3677a0c868b218719b083f4d6"
+    },
+    {
+      "id": "recovery-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --recovery-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/recovery-tests.log",
+      "sha256": "b9e4cf4ed6c314746163f214c6cee5c5ee8ba5b510ac321acbbe62f4de0c2071"
+    },
+    {
+      "id": "vlm-recovery-tests",
+      "configuration": "Release",
+      "command": "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --vlm-recovery-tests",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/vlm-recovery-tests.log",
+      "sha256": "640aa9f62dae29f3ee9886e001602eee7335cc8a851ca80a3097f474cfc30665"
+    },
+    {
+      "id": "ui-core",
+      "configuration": "Release",
+      "command": "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 --no-build",
+      "exitCode": 0,
+      "log": "artifacts/4b02a-final/Release/ui-core.log",
+      "sha256": "3130f90e73ecbfe211c69a93711ee7e320df75b181fb143673649d9ccb374e8c"
+    }
+  ],
+  "preservedFailures": [
+    {
+      "log": "artifacts/4b02a-dev-01/build.log",
+      "exitCode": 1,
+      "finding": "Build rejected a named Stream method argument. Used positional API arguments.",
+      "sha256": "27859a62ff1d807109da3fcbf58e8bd52d17b31fc88f1ca171e44be0d553a506"
+    },
+    {
+      "log": "artifacts/4b02a-dev-02/test.log",
+      "exitCode": -532462766,
+      "finding": "Post-creation pipe ACL change was denied. The pipe now receives its user and network rules at creation.",
+      "sha256": "126d53e79e784561c9ce2af82e133545bb4322d3009070756c4f5008f01e7705"
+    },
+    {
+      "log": "artifacts/4b02a-dev-03/build.log",
+      "exitCode": 1,
+      "finding": "Build rejected a potentially null Windows SID comparison.",
+      "sha256": "6ba8ca81def302817967a7d1057f6212c1317b2ab450c7001d7cb545f686f55b"
+    },
+    {
+      "log": "artifacts/4b02a-dev-04/test.log",
+      "exitCode": -532462766,
+      "finding": "Cross-process queries passed, but an oversized descriptor escaped the CLI exception filter. The relay now returns its documented rejection code.",
+      "sha256": "c34f6288fd5690b60ca8ca812d4aead6da37f114ed0e40e38230679c799fb127"
+    }
+  ],
+  "notRun": [
+    "Formal WinUI composition",
+    "Separate external MCP client product",
+    "Other Windows users, different elevations and remote-origin access",
+    "Real model and desktop input"
+  ]
+}

@@ -62,7 +62,8 @@ runs fixed stages outside its gate, on the UI owner context. Sibling unsubscribe
 and cleanup actions are all attempted; failed stages are reported and later stages
 still run. Failure sets Environment.ExitCode=1, without forcing process exit.
 
-1. Close scheduler and already-created DevTools admission synchronously. Do not
+1. Close scheduler business admission, existing MCP grant/query admission and
+   already-created DevTools admission synchronously. Do not
    resolve services merely to dispose them.
 2. Disable new UI work; detach theme, command, scheduler, input, demo and hot-reload
    subscriptions; cancel owned checkpoint preparation.
@@ -73,7 +74,9 @@ still run. Failure sets Environment.ExitCode=1, without forcing process exit.
    hide and await the owned active notification dialog. No finalizer owns this work.
    At most one notification UI callback is queued/active.
 5. Close an existing viewer; its existing broker closes UI queries without waiting
-   indefinitely for disk. Dispose hot reload and intervention sessions.
+   indefinitely for disk. Drain the existing MCP manager and connections
+   before disposing the scheduler or its dependencies. Dispose hot reload
+   and intervention sessions.
 6. Await DevTools preview start/capture/OCR and active commands, then stop capture.
    Do not release the capture service while native work still uses it. Detached
    pages reject late FrameReady/log deliveries.

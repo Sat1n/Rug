@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "baseCommit": "acd1f66",
+  "commands": [
+    {
+      "name": "Debug-build-Rug.Agent.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-build-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-offline",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-ui-core",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-build-Rug.Agent.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-build-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-offline",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-ui-core",
+      "exitCode": 0
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-regression-build-Rug.UI.Tests"
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-regression-build-Rug.UI.Core.Script.Tests"
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-final-ui-core"
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-recovery"
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-lifecycle"
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-checkpoint"
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-execution-trace"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-regression-build-Rug.UI.Tests"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-regression-build-Rug.UI.Core.Script.Tests"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-final-ui-core"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-recovery"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-lifecycle"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-checkpoint"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-execution-trace"
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-binding-build"
+    },
+    {
+      "exitCode": 0,
+      "name": "Debug-binding-offline"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-binding-build"
+    },
+    {
+      "exitCode": 0,
+      "name": "Release-binding-offline"
+    },
+    {
+      "name": "Debug-current-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-current-Rug.UI.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Debug-current-ui-core",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-current-Rug.UI",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-current-Rug.UI.Tests",
+      "exitCode": 0
+    },
+    {
+      "name": "Release-current-ui-core",
+      "exitCode": 0
+    }
+  ],
+  "builds": [
+    {
+      "name": "Debug-build-Rug.Agent.Tests",
+      "zeroWarnings": true,
+      "zeroErrors": true
+    },
+    {
+      "name": "Debug-build-Rug.UI",
+      "zeroWarnings": true,
+      "zeroErrors": true
+    },
+    {
+      "name": "Release-build-Rug.Agent.Tests",
+      "zeroWarnings": true,
+      "zeroErrors": true
+    },
+    {
+      "name": "Release-build-Rug.UI",
+      "zeroWarnings": true,
+      "zeroErrors": true
+    },
+    {
+      "name": "Debug-regression-build-Rug.UI.Tests",
+      "zeroWarnings": true,
+      "zeroErrors": true
+    },
+    {
+      "name": "Debug-regression-build-Rug.UI.Core.Script.Tests",
+      "zeroWarnings": true,
+      "zeroErrors": true
+    },
+    {
+      "name": "Release-regression-build-Rug.UI.Tests",
+      "zeroWarnings": true,
+      "zeroErrors": true
+    },
+    {
+      "name": "Release-regression-build-Rug.UI.Core.Script.Tests",
+      "zeroWarnings": true,
+      "zeroErrors": true
+    },
+    {
+      "name": "Debug-binding-build",
+      "zeroErrors": true,
+      "zeroWarnings": true
+    },
+    {
+      "name": "Debug-current-Rug.UI",
+      "zeroErrors": true,
+      "zeroWarnings": true
+    },
+    {
+      "name": "Debug-current-Rug.UI.Tests",
+      "zeroErrors": true,
+      "zeroWarnings": true
+    },
+    {
+      "name": "Release-binding-build",
+      "zeroErrors": true,
+      "zeroWarnings": true
+    },
+    {
+      "name": "Release-current-Rug.UI",
+      "zeroErrors": true,
+      "zeroWarnings": true
+    },
+    {
+      "name": "Release-current-Rug.UI.Tests",
+      "zeroErrors": true,
+      "zeroWarnings": true
+    }
+  ],
+  "offlineAssertions": {
+    "discoveryProbe": 54,
+    "original4A01": 121
+  },
+  "realRequests": "Initial, revision2 and revision3 (one run per configuration per revision), all retained, no automatic retry",
+  "nugetAudit": "NOT RUN; cached pinned dependencies, command-only NuGetAudit=false",
+  "realDesktop": "NOT RUN",
+  "nativeBuilds": "NOT RUN"
+}
