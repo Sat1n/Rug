@@ -1,0 +1,310 @@
+{
+    "schemaVersion":  1,
+    "task":  "5A-01",
+    "title":  "CLI plugin validation (rug plugin validate)",
+    "baseCommit":  "70f3b4edd350fb35b3e599da4f7cb12ca7b28b8b",
+    "baseShortSha":  "70f3b4e",
+    "branch":  "codex/phase4-vlm-base",
+    "dotnetSdk":  "10.0.402",
+    "platform":  "x64",
+    "configurations":  [
+                           "Debug",
+                           "Release"
+                       ],
+    "contract":  {
+                     "command":  "rug plugin validate \u003cdirectory\u003e [--json]",
+                     "help":  [
+                                  "rug --help",
+                                  "rug plugin --help",
+                                  "rug plugin validate --help"
+                              ],
+                     "jsonSchemaVersion":  1,
+                     "exitCodes":  {
+                                       "0":  "Valid (or --help displayed)",
+                                       "1":  "Plugin content, schema, entry, Lua syntax or limits invalid",
+                                       "2":  "Command usage error",
+                                       "3":  "Read or runtime environment failure"
+                                   },
+                     "reusedPipeline":  "Rug.UI.Core.Services.PluginUpdatePipeline (PrepareAsync + ValidateAsync)",
+                     "compileOnly":  true,
+                     "stopsOnFirstError":  true
+                 },
+    "implementation":  {
+                           "taskDoc":  "docs/phase5/5A-01.md",
+                           "taskDocSha256":  "07b4356a674a8fe01bc1264bdf8a98efa624729b969a69194e44d69dd5097c09",
+                           "files":  [
+                                         {
+                                             "path":  "Rug.UI.Core/Schema/UISchemaNode.cs",
+                                             "sha256":  "3f67a1ffc7cf67df613ab96ea53eddb12bb246450a1ff1cb407cdc355ab36f1f"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Core/Schema/SchemaParser.cs",
+                                             "sha256":  "139a0caf28166ee63337bcf62f29c5bbd6be4eb6e0158c158051c763894ba5eb"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Core/Services/PluginUpdatePipeline.cs",
+                                             "sha256":  "ff57de03ddcafa4db542b0d37906d3eb44fbd1207d8995f4fb16e53e9fee390f"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/Rug.Cli.csproj",
+                                             "sha256":  "b0fd2af0ba5dd67d5fd0b3ee56234c76594758230187b921ced88d08786a3c87"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/CliModels.cs",
+                                             "sha256":  "2af97c23af2e9fe3e9d5c43dc04df2e7f61fec36a7e7342abdf0b27696c65b66"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/PluginValidator.cs",
+                                             "sha256":  "267c78f93672dea88be2ccf6b749056f8b2a4a71273cf04d96502703ae76df3d"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/CliApp.cs",
+                                             "sha256":  "cc57a587c65bc0f5f7d77b3652e329385361fc266b2fb0b932a3e06e8b327b2a"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/Program.cs",
+                                             "sha256":  "c01d0561f2973a3aa40cc7b5541be42ddf16cf376c4c207cf296a5a3eeb60ac5"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli.Tests/Rug.Cli.Tests.csproj",
+                                             "sha256":  "9f681291860b3faa8982bf54103d8d2bca26599ea7c1c5832f723a9572aee899"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli.Tests/Program.cs",
+                                             "sha256":  "0c3e970fd534ea85b3057dd8d2edfa0718001cfb8652fd75041e4145beb28220"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli.Tests/VerifyCli.ps1",
+                                             "sha256":  "6e34785709c7ead8cf1017104409df1a44d8b4e46cad0cfd8cbfb562990d9b43"
+                                         },
+                                         {
+                                             "path":  "Rug.slnx",
+                                             "sha256":  "ea795ef138927a767f8bba0387ffd7b4b515315c8075b2624f6ff11a4a90da2f"
+                                         }
+                                     ],
+                           "documentation":  [
+                                                 {
+                                                     "path":  "AGENTS.md",
+                                                     "sha256":  "ca7643b4b68be44b6013a613f16fbcc8fb3011a301ef85ab26e878da144af0af"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI.Core/README.md",
+                                                     "sha256":  "06c494d44c585dd2aba629820105679e0a4ed28188c69be5f59194f566f5a83f"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.Cli/README.md",
+                                                     "sha256":  "bf65e0c4821ecdc898679048017f7d1e755216da14e9cdd71073de07dccff8bf"
+                                                 },
+                                                 {
+                                                     "path":  "docs/phase5/5A-01.md",
+                                                     "sha256":  "07b4356a674a8fe01bc1264bdf8a98efa624729b969a69194e44d69dd5097c09"
+                                                 }
+                                             ]
+                       },
+    "builds":  [
+                   {
+                       "configuration":  "Debug",
+                       "project":  "Rug.UI.Core/Rug.UI.Core.csproj",
+                       "command":  "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Debug -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-core-Debug.log",
+                       "sha256":  "a5e39eb1a78422920d1d7a12d14c244990bff1bdb392253542106a84e0089200"
+                   },
+                   {
+                       "configuration":  "Debug",
+                       "project":  "Rug.Cli/Rug.Cli.csproj",
+                       "command":  "dotnet build Rug.Cli/Rug.Cli.csproj -c Debug -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-cli-Debug.log",
+                       "sha256":  "36ee1c8057eb185bfc66ade8f5acbe74a0fbebd748640eb2149dd0d82b8d525f",
+                       "output":  "Rug.Cli/bin/x64/Debug/net10.0/rug.exe",
+                       "outputSha256":  "f61fd2ad75810aafd1c72c35e37ccace1e1cfebd89b9d9c424c8c4080b1b1375"
+                   },
+                   {
+                       "configuration":  "Debug",
+                       "project":  "Rug.Cli.Tests/Rug.Cli.Tests.csproj",
+                       "command":  "dotnet build Rug.Cli.Tests/Rug.Cli.Tests.csproj -c Debug -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-cli-tests-Debug.log",
+                       "sha256":  "ae410564129abff3880f76400113dfcf902b52f1b6085644fdbe98d5820e37ae"
+                   },
+                   {
+                       "configuration":  "Debug",
+                       "project":  "Rug.UI.Tests/Rug.UI.Tests.csproj",
+                       "command":  "dotnet build Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-ui-tests-Debug.log",
+                       "sha256":  "86ff8076a4e1bd3ef116dad5733f10e31813a0c38cacc67448d7447c7a4d1e75"
+                   },
+                   {
+                       "configuration":  "Debug",
+                       "project":  "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+                       "command":  "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-script-tests-Debug.log",
+                       "sha256":  "8a6b34446f19cb54871f324d7a8b3f00ec7a577d46aba7ad37988261c5b5c0ad"
+                   },
+                   {
+                       "configuration":  "Debug",
+                       "project":  "Rug.UI/Rug.UI.csproj",
+                       "command":  "dotnet build Rug.UI/Rug.UI.csproj -c Debug -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-ui-Debug.log",
+                       "sha256":  "eae320a8ee35245b4908f1ad8fde4dac7f4fe17c5d945a836ae1dedd11f21fa3"
+                   },
+                   {
+                       "configuration":  "Release",
+                       "project":  "Rug.UI.Core/Rug.UI.Core.csproj",
+                       "command":  "dotnet build Rug.UI.Core/Rug.UI.Core.csproj -c Release -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-core-Release.log",
+                       "sha256":  "72b05b08aa9005080581f6eba25697988f7698bbfb010863a583cdec58382985"
+                   },
+                   {
+                       "configuration":  "Release",
+                       "project":  "Rug.Cli/Rug.Cli.csproj",
+                       "command":  "dotnet build Rug.Cli/Rug.Cli.csproj -c Release -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-cli-Release.log",
+                       "sha256":  "d7b4edfa01dcd892c8f52cecf99adae5dad2d43a41d1d7d9c1de1f7ffcec1361",
+                       "output":  "Rug.Cli/bin/x64/Release/net10.0/rug.exe",
+                       "outputSha256":  "f61fd2ad75810aafd1c72c35e37ccace1e1cfebd89b9d9c424c8c4080b1b1375"
+                   },
+                   {
+                       "configuration":  "Release",
+                       "project":  "Rug.Cli.Tests/Rug.Cli.Tests.csproj",
+                       "command":  "dotnet build Rug.Cli.Tests/Rug.Cli.Tests.csproj -c Release -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-cli-tests-Release.log",
+                       "sha256":  "8ed513a3edc2219a0de8fdedd9c10c3952d067f8edc2f8a2a24a3774e4062218"
+                   },
+                   {
+                       "configuration":  "Release",
+                       "project":  "Rug.UI.Tests/Rug.UI.Tests.csproj",
+                       "command":  "dotnet build Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-ui-tests-Release.log",
+                       "sha256":  "2c987d143489c0f874d59120185f08b8134a485b6c953adc6af806c6bc1a371f"
+                   },
+                   {
+                       "configuration":  "Release",
+                       "project":  "tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj",
+                       "command":  "dotnet build tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-script-tests-Release.log",
+                       "sha256":  "9ba4010f8cc7da5067e7377e5eae239aa4856129d1ee9d591e3ab8b48c4a6ace"
+                   },
+                   {
+                       "configuration":  "Release",
+                       "project":  "Rug.UI/Rug.UI.csproj",
+                       "command":  "dotnet build Rug.UI/Rug.UI.csproj -c Release -p:Platform=x64 -warnaserror",
+                       "exitCode":  0,
+                       "warnings":  0,
+                       "errors":  0,
+                       "log":  "artifacts/5a01-evidence/build-ui-Release.log",
+                       "sha256":  "6f450ac2a1904aa4b8bbc368e1a65033206a52a7afab0cbad1fe6204495c9efd"
+                   }
+               ],
+    "tests":  [
+                  {
+                      "configuration":  "Debug",
+                      "suite":  "Rug.Cli.Tests",
+                      "command":  "dotnet run --project Rug.Cli.Tests/Rug.Cli.Tests.csproj -c Debug -p:Platform=x64 --no-build",
+                      "exitCode":  0,
+                      "result":  "PASS",
+                      "checks":  64,
+                      "log":  "artifacts/5a01-evidence/cli-unit-tests-Debug.log",
+                      "sha256":  "6db5a8aa88d155b84b0799fbd9b3ef349ea4d6b50616a06275c5194da1322e74"
+                  },
+                  {
+                      "configuration":  "Debug",
+                      "suite":  "VerifyCli.ps1",
+                      "command":  "powershell -NoProfile -ExecutionPolicy Bypass -File Rug.Cli.Tests/VerifyCli.ps1 -Configuration Debug -Platform x64",
+                      "exitCode":  0,
+                      "result":  "PASS",
+                      "log":  "artifacts/5a01-evidence/cli-ps-acceptance-Debug.log",
+                      "sha256":  "56428bb640b66423978898d873b188e90b52deacb776ba367d31a0b793d43214"
+                  },
+                  {
+                      "configuration":  "Debug",
+                      "suite":  "Rug.UI.Tests (Schema + HotReload + Shutdown)",
+                      "command":  "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Debug -p:Platform=x64 --no-build",
+                      "exitCode":  0,
+                      "result":  "PASS",
+                      "log":  "artifacts/5a01-evidence/ui-schema-hotreload-tests-Debug.log",
+                      "sha256":  "88a814293d8d33d23a0f1e6ad01782bb79edbd66ffaf2424ac06dbeb1f4b6061"
+                  },
+                  {
+                      "configuration":  "Debug",
+                      "suite":  "Rug.UI.Core.Script.Tests --plugin-update-tests",
+                      "command":  "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Debug -p:Platform=x64 --no-build -- --plugin-update-tests",
+                      "exitCode":  0,
+                      "result":  "PASS",
+                      "log":  "artifacts/5a01-evidence/plugin-update-tests-Debug.log",
+                      "sha256":  "7edf511dec115fbb8ebbcc00d688c67d0e72d9e96c7271081c2981a4c696b3fc"
+                  },
+                  {
+                      "configuration":  "Release",
+                      "suite":  "Rug.Cli.Tests",
+                      "command":  "dotnet run --project Rug.Cli.Tests/Rug.Cli.Tests.csproj -c Release -p:Platform=x64 --no-build",
+                      "exitCode":  0,
+                      "result":  "PASS",
+                      "checks":  64,
+                      "log":  "artifacts/5a01-evidence/cli-unit-tests-Release.log",
+                      "sha256":  "6db5a8aa88d155b84b0799fbd9b3ef349ea4d6b50616a06275c5194da1322e74"
+                  },
+                  {
+                      "configuration":  "Release",
+                      "suite":  "VerifyCli.ps1",
+                      "command":  "powershell -NoProfile -ExecutionPolicy Bypass -File Rug.Cli.Tests/VerifyCli.ps1 -Configuration Release -Platform x64",
+                      "exitCode":  0,
+                      "result":  "PASS",
+                      "log":  "artifacts/5a01-evidence/cli-ps-acceptance-Release.log",
+                      "sha256":  "f5f5158d54bae3fdd42e62dd56a99deab85425d7cf0e108c7202ba0b37d79b34"
+                  },
+                  {
+                      "configuration":  "Release",
+                      "suite":  "Rug.UI.Tests (Schema + HotReload + Shutdown)",
+                      "command":  "dotnet run --project Rug.UI.Tests/Rug.UI.Tests.csproj -c Release -p:Platform=x64 --no-build",
+                      "exitCode":  0,
+                      "result":  "PASS",
+                      "log":  "artifacts/5a01-evidence/ui-schema-hotreload-tests-Release.log",
+                      "sha256":  "88a814293d8d33d23a0f1e6ad01782bb79edbd66ffaf2424ac06dbeb1f4b6061"
+                  },
+                  {
+                      "configuration":  "Release",
+                      "suite":  "Rug.UI.Core.Script.Tests --plugin-update-tests",
+                      "command":  "dotnet run --project tests/Rug.UI.Core.Script.Tests/Rug.UI.Core.Script.Tests.csproj -c Release -p:Platform=x64 --no-build -- --plugin-update-tests",
+                      "exitCode":  0,
+                      "result":  "PASS",
+                      "log":  "artifacts/5a01-evidence/plugin-update-tests-Release.log",
+                      "sha256":  "7edf511dec115fbb8ebbcc00d688c67d0e72d9e96c7271081c2981a4c696b3fc"
+                  }
+              ],
+    "notRun":  [
+                   "Desktop WinUI automation (not in scope for offline CLI validation 5A-01)",
+                   "Trajectory query and visual diagnostics (deferred to later Phase 5 units)"
+               ]
+}

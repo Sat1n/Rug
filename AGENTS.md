@@ -2,7 +2,7 @@
 id: rug_root
 type: logic_node
 inputs: []
-outputs: [rug_core, rug_ui_core, rug_agent, rug_mcp, rug_ui, rug_poc]
+outputs: [rug_core, rug_ui_core, rug_agent, rug_mcp, rug_cli, rug_ui, rug_poc]
 tags: [root, panorama]
 ---
 
@@ -41,6 +41,7 @@ Rug/
 ├── Rug.Agent/       # Bounded VLM service and providers       (L2: Rug.Agent/README.md)
 ├── Rug.Mcp/         # Host-scoped read-only inspection       (L2: Rug.Mcp/README.md)
 ├── Rug.Mcp.Relay/   # Standalone Windows stdio relay         (L2: Rug.Mcp/README.md)
+├── Rug.Cli/         # .NET 10 offline CLI (`rug`)            (L2: Rug.Cli/README.md)
 ├── Rug.UI/          # C# WinUI 3 app — views, VMs, P/Invoke   (L2: Rug.UI/README.md)
 ├── Rug.Poc/         # C++ sandbox — pipeline validator        (L2: Rug.Poc/README.md)
 └── tests/           # Rug.Core C-ABI test harness             (see tests/README.md)
@@ -79,6 +80,7 @@ Rug/
 * **Rug.UI.Core** — host logic, Lua, plugins: [Rug.UI.Core/README.md](Rug.UI.Core/README.md)
 * **Rug.Agent** — VLM request service and provider adapters: [Rug.Agent/README.md](Rug.Agent/README.md)
 * **Rug.Mcp** — host-scoped inspection over stdio: [Rug.Mcp/README.md](Rug.Mcp/README.md)
+* **Rug.Cli** — offline developer CLI (`rug`): [Rug.Cli/README.md](Rug.Cli/README.md)
 * **Rug.UI** — WinUI 3 shell + P/Invoke: [Rug.UI/README.md](Rug.UI/README.md)
 * **Rug.Poc** — validator sandbox: [Rug.Poc/README.md](Rug.Poc/README.md)
 
@@ -98,4 +100,4 @@ Rug/
   default; no sink is created until a trusted host enables one HTTPS destination.
   [4C-02C](docs/phase4/4C-02C.md) adds the Settings area that drives that
   entry through a host-owned service; the address lasts for the run only.
-* **Phase 5:** DevTools frame tracing/annotation, WebView2 container, demo plugin.
+* **Phase 5:** [5A-01 CLI plugin validation](docs/phase5/5A-01.md) (`Rug.Cli`, `rug plugin validate <dir> [--json]`) reuses `PluginUpdatePipeline` offline without executing Lua; trajectory query, visual diagnostics, WebView2 container and demo polish follow in later units.

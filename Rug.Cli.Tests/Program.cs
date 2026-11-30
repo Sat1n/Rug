@@ -1,0 +1,400 @@
+#nullable enable
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
+using Rug.Cli;
+using Rug.UI.Core.Abstractions;
+using Rug.UI.Core.Models;
+using Rug.UI.Core.Services;
+
+string repoRoot = FindRepoRoot();
+string tempRoot = Path.Combine(AppContext.BaseDirectory, "cli-tests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(tempRoot);
+
+int checks = 0;
+void Check(bool condition, string message)
+{
+    checks++;
+    if (!condition) throw new InvalidOperationException("CLI test failed: " + message);
+}
+
+static async Task<(int ExitCode, string StdOut, string StdErr)> RunCliAsync(params string[] cliArgs)
+{
+    var stdout = new StringWriter();
+    var stderr = new StringWriter();
+    int code = await CliApp.RunAsync(cliArgs, stdout, stderr);
+    return (code, stdout.ToString(), stderr.ToString());
+}
+
+static JsonDocument ParseSingleJson(string stdout, string stderr, string context)
+{
+    if (!string.IsNullOrEmpty(stderr))
+        throw new InvalidOperationException($"{context}: expected empty stderr under --json, got: {stderr}");
+    string trimmed = stdout.Trim();
+    if (string.IsNullOrEmpty(trimmed))
+        throw new InvalidOperationException($"{context}: empty stdout under --json");
+    return JsonDocument.Parse(trimmed);
+}
+
+static void CopyDirectory(string source, string destination)
+{
+    Directory.CreateDirectory(destination);
+    foreach (string file in Directory.GetFiles(source))
+        File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
+    foreach (string sub in Directory.GetDirectories(source))
+        CopyDirectory(sub, Path.Combine(destination, Path.GetFileName(sub)));
+}
+
+static async Task<bool> HostAcceptsAsync(string pluginsRoot, string pluginId)
+{
+    await using var scheduler = new Rug.UI.Core.Services.TaskScheduler(
+        new PluginManager(NullLogger<PluginManager>.Instance),
+        pluginsRoot,
+        () => throw new InvalidOperationException("No Lua runtime expected during catalog load."),
+        () => throw new InvalidOperationException("No command bus expected."),
+        (_, _) => throw new InvalidOperationException("No capture expected."),
+        NullLogger<Rug.UI.Core.Services.TaskScheduler>.Instance,
+        new NoAnomaly());
+    var snapshots = await scheduler.GetPluginSnapshotsAsync();
+    return snapshots.Any(s => string.Equals(s.PluginId, pluginId, StringComparison.OrdinalIgnoreCase));
+}
+
+try
+{
+    // 1. Help and usage errors (exit 0 and exit 2)
+    {
+        var r1 = await RunCliAsync("--help");
+        Check(r1.ExitCode == 0 && r1.StdOut.Contains("rug plugin validate"), "--help failed");
+
+        var r2 = await RunCliAsync("plugin", "--help");
+        Check(r2.ExitCode == 0 && r2.StdOut.Contains("validate <directory>"), "plugin --help failed");
+
+        var r3 = await RunCliAsync("plugin", "validate", "--help");
+        Check(r3.ExitCode == 0 && r3.StdOut.Contains("PluginUpdatePipeline"), "plugin validate --help failed");
+
+        foreach (string[] badArgs in new[]
+        {
+            Array.Empty<string>(),
+            new[] { "unknown" },
+            new[] { "plugin" },
+            new[] { "plugin", "unknown" },
+            new[] { "plugin", "validate" },
+            new[] { "plugin", "validate", "a", "b" },
+            new[] { "plugin", "validate", "a", "--bad-flag" }
+        })
+        {
+            var res = await RunCliAsync(badArgs);
+            Check(res.ExitCode == CliExitCodes.UsageError && res.StdErr.Contains(CliErrorCodes.UsageError),
+                $"expected usage error for [{string.Join(' ', badArgs)}]");
+        }
+
+        var badJson = await RunCliAsync("plugin", "validate", "--json");
+        Check(badJson.ExitCode == CliExitCodes.UsageError, "missing dir with --json must exit 2");
+        using JsonDocument doc = ParseSingleJson(badJson.StdOut, badJson.StdErr, "usage --json");
+        Check(doc.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+              !doc.RootElement.GetProperty("ok").GetBoolean() &&
+              doc.RootElement.GetProperty("exitCode").GetInt32() == 2 &&
+              doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.UsageError,
+            "usage --json payload mismatch");
+    }
+
+    // 2. Environment errors: non-existent directory and file-instead-of-directory (exit 3)
+    {
+        string missingDir = Path.Combine(tempRoot, "does-not-exist-目录");
+        var missing = await RunCliAsync("plugin", "validate", missingDir, "--json");
+        Check(missing.ExitCode == CliExitCodes.EnvironmentError, "missing directory must exit 3");
+        using (JsonDocument doc = ParseSingleJson(missing.StdOut, missing.StdErr, "missing dir"))
+        {
+            var d = doc.RootElement.GetProperty("diagnostics")[0];
+            Check(d.GetProperty("code").GetString() == CliErrorCodes.PluginDirNotFound &&
+                  d.GetProperty("file").ValueKind == JsonValueKind.Null,
+                "missing dir diagnostic mismatch");
+        }
+
+        string filePath = Path.Combine(tempRoot, "not-a-dir.txt");
+        await File.WriteAllTextAsync(filePath, "hello");
+        var notDir = await RunCliAsync("plugin", "validate", filePath, "--json");
+        Check(notDir.ExitCode == CliExitCodes.EnvironmentError, "file path must exit 3");
+        using (JsonDocument doc = ParseSingleJson(notDir.StdOut, notDir.StdErr, "file path"))
+        {
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.PluginPathNotDirectory,
+                "file path diagnostic mismatch");
+        }
+    }
+
+    // 3. Real repo controlled plugins pass (including spaces + Chinese directory copy)
+    foreach (string pluginName in new[] { "recovery_probe", "demo_arknights", "update_probe", "checkpoint_probe" })
+    {
+        string src = Path.Combine(repoRoot, "plugins", pluginName);
+        var res = await RunCliAsync("plugin", "validate", src, "--json");
+        Check(res.ExitCode == CliExitCodes.Valid, $"repo plugin {pluginName} failed validation: {res.StdOut}");
+        using JsonDocument doc = ParseSingleJson(res.StdOut, res.StdErr, pluginName);
+        Check(doc.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+              doc.RootElement.GetProperty("ok").GetBoolean() &&
+              doc.RootElement.GetProperty("plugin").GetProperty("id").GetString() == pluginName,
+            $"repo plugin {pluginName} summary mismatch");
+    }
+
+    // 4. Temp copy of controlled plugin with spaces & Chinese characters:
+    //    pass -> Lua syntax error -> fix & pass -> config JSON error -> config semantic error -> fix & pass
+    {
+        string cnDir = Path.Combine(tempRoot, "中文 目录 5A01", "recovery probe 副本");
+        CopyDirectory(Path.Combine(repoRoot, "plugins", "recovery_probe"), cnDir);
+
+        var okHuman = await RunCliAsync("plugin", "validate", cnDir);
+        Check(okHuman.ExitCode == 0 && okHuman.StdOut.Contains("OK: plugin 'recovery_probe'") && string.IsNullOrEmpty(okHuman.StdErr),
+            "Chinese+space human pass output mismatch");
+
+        var okJson = await RunCliAsync("plugin", "validate", cnDir, "--json");
+        Check(okJson.ExitCode == 0, "Chinese+space json pass failed");
+        using (JsonDocument doc = ParseSingleJson(okJson.StdOut, okJson.StdErr, "cn pass"))
+            Check(doc.RootElement.GetProperty("targetDirectory").GetString() == cnDir, "Chinese+space targetDirectory mismatch");
+
+        // Lua syntax error on line 4
+        string luaPath = Path.Combine(cnDir, "main.lua");
+        string originalLua = await File.ReadAllTextAsync(luaPath);
+        await File.WriteAllTextAsync(luaPath, "local a = 1\nlocal b = 2\nfunction broken(\n  return a + b\nend\n");
+        var luaFail = await RunCliAsync("plugin", "validate", cnDir, "--json");
+        Check(luaFail.ExitCode == CliExitCodes.PluginInvalid, "Lua syntax error must exit 1");
+        using (JsonDocument doc = ParseSingleJson(luaFail.StdOut, luaFail.StdErr, "lua syntax"))
+        {
+            var d = doc.RootElement.GetProperty("diagnostics")[0];
+            Check(d.GetProperty("code").GetString() == CliErrorCodes.LuaSyntaxError &&
+                  d.GetProperty("file").GetString() == "main.lua" &&
+                  d.GetProperty("line").GetInt32() >= 3,
+                $"Lua syntax diagnostic mismatch: {luaFail.StdOut}");
+        }
+        await File.WriteAllTextAsync(luaPath, originalLua);
+        Check((await RunCliAsync("plugin", "validate", cnDir)).ExitCode == 0, "Lua fix did not recover");
+
+        // Config JSON syntax error with Chinese chars before broken token to test UTF-8 column resolution
+        string configPath = Path.Combine(cnDir, "config.json");
+        await File.WriteAllTextAsync(configPath, "{\n  \"fields\": [\n    { \"key\": \"中文\", \"type\": \"TextBox\", \"default\": }\n  ]\n}\n");
+        var cfgJsonFail = await RunCliAsync("plugin", "validate", cnDir, "--json");
+        Check(cfgJsonFail.ExitCode == CliExitCodes.PluginInvalid, "config JSON syntax error must exit 1");
+        using (JsonDocument doc = ParseSingleJson(cfgJsonFail.StdOut, cfgJsonFail.StdErr, "config json"))
+        {
+            var d = doc.RootElement.GetProperty("diagnostics")[0];
+            Check(d.GetProperty("code").GetString() == CliErrorCodes.ConfigJsonInvalid &&
+                  d.GetProperty("file").GetString() == "config.json" &&
+                  d.GetProperty("line").GetInt32() == 3 &&
+                  d.GetProperty("column").GetInt32() > 1,
+                $"config JSON diagnostic mismatch: {cfgJsonFail.StdOut}");
+        }
+
+        // Config semantic error (slider default out of range)
+        await File.WriteAllTextAsync(configPath, """{"fields":[{"key":"delay","type":"Slider","min":1,"max":10,"default":99}]}""");
+        var cfgSemFail = await RunCliAsync("plugin", "validate", cnDir, "--json");
+        Check(cfgSemFail.ExitCode == CliExitCodes.PluginInvalid, "config semantic error must exit 1");
+        using (JsonDocument doc = ParseSingleJson(cfgSemFail.StdOut, cfgSemFail.StdErr, "config semantic"))
+        {
+            var d = doc.RootElement.GetProperty("diagnostics")[0];
+            Check(d.GetProperty("code").GetString() == CliErrorCodes.ConfigInvalid &&
+                  d.GetProperty("file").GetString() == "config.json",
+                $"config semantic diagnostic mismatch: {cfgSemFail.StdOut}");
+        }
+
+        // Valid config restores pass
+        await File.WriteAllTextAsync(configPath, """{"fields":[{"key":"delay","type":"Slider","min":1,"max":10,"default":5}]}""");
+        var cfgFixed = await RunCliAsync("plugin", "validate", cnDir, "--json");
+        Check(cfgFixed.ExitCode == 0, "config fix did not recover");
+        using (JsonDocument doc = ParseSingleJson(cfgFixed.StdOut, cfgFixed.StdErr, "config fixed"))
+            Check(doc.RootElement.GetProperty("plugin").GetProperty("files").GetProperty("hasConfig").GetBoolean(),
+                "hasConfig should be true after adding valid config.json");
+    }
+
+    // 5. Invalid Manifest, Invalid UI Schema, Missing Entry, Limits
+    {
+        // Missing manifest.json
+        string emptyDir = Path.Combine(tempRoot, "missing-manifest");
+        Directory.CreateDirectory(emptyDir);
+        var noManifest = await RunCliAsync("plugin", "validate", emptyDir, "--json");
+        Check(noManifest.ExitCode == 1, "missing manifest must exit 1");
+        using (JsonDocument doc = ParseSingleJson(noManifest.StdOut, noManifest.StdErr, "missing manifest"))
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ManifestMissing &&
+                  doc.RootElement.GetProperty("diagnostics")[0].GetProperty("file").GetString() == "manifest.json",
+                "missing manifest diagnostic mismatch");
+
+        // Malformed manifest.json
+        string badManifestJson = Path.Combine(tempRoot, "bad-manifest-json");
+        Directory.CreateDirectory(badManifestJson);
+        await File.WriteAllTextAsync(Path.Combine(badManifestJson, "manifest.json"), "{\n  \"id\": \"bad\",\n  \"name\": \n}");
+        var mfJsonRes = await RunCliAsync("plugin", "validate", badManifestJson, "--json");
+        Check(mfJsonRes.ExitCode == 1, "malformed manifest JSON must exit 1");
+        using (JsonDocument doc = ParseSingleJson(mfJsonRes.StdOut, mfJsonRes.StdErr, "bad manifest json"))
+        {
+            var d = doc.RootElement.GetProperty("diagnostics")[0];
+            Check(d.GetProperty("code").GetString() == CliErrorCodes.ManifestJsonInvalid &&
+                  d.GetProperty("file").GetString() == "manifest.json" &&
+                  d.GetProperty("line").GetInt32() == 4 &&
+                  d.GetProperty("column").GetInt32() >= 1,
+                $"malformed manifest JSON mismatch: {mfJsonRes.StdOut}");
+        }
+
+        // Unknown permission in manifest
+        string badPerm = Path.Combine(tempRoot, "bad-perm");
+        CopyDirectory(Path.Combine(repoRoot, "plugins", "recovery_probe"), badPerm);
+        await File.WriteAllTextAsync(Path.Combine(badPerm, "manifest.json"),
+            """{"id":"bad_perm","name":"Bad","version":"1.0","entry":"main.lua","targetProcess":"t","permissions":["unknown.perm"]}""");
+        var permRes = await RunCliAsync("plugin", "validate", badPerm, "--json");
+        Check(permRes.ExitCode == 1, "unknown permission must exit 1");
+        using (JsonDocument doc = ParseSingleJson(permRes.StdOut, permRes.StdErr, "bad perm"))
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ManifestPermissionUnknown,
+                "unknown permission code mismatch");
+
+        // Escaping entry path in manifest
+        string escapeEntry = Path.Combine(tempRoot, "escape-entry");
+        CopyDirectory(Path.Combine(repoRoot, "plugins", "recovery_probe"), escapeEntry);
+        await File.WriteAllTextAsync(Path.Combine(escapeEntry, "manifest.json"),
+            """{"id":"esc","name":"Esc","version":"1.0","entry":"../outside.lua","targetProcess":"t","permissions":[]}""");
+        var escRes = await RunCliAsync("plugin", "validate", escapeEntry, "--json");
+        Check(escRes.ExitCode == 1, "escaping entry must exit 1");
+        using (JsonDocument doc = ParseSingleJson(escRes.StdOut, escRes.StdErr, "escape entry"))
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.EntryPathInvalid,
+                "escaping entry code mismatch");
+
+        // Missing entry (top-level & nested)
+        string missingEntry = Path.Combine(tempRoot, "missing-entry");
+        CopyDirectory(Path.Combine(repoRoot, "plugins", "recovery_probe"), missingEntry);
+        File.Delete(Path.Combine(missingEntry, "main.lua"));
+        var meRes = await RunCliAsync("plugin", "validate", missingEntry, "--json");
+        Check(meRes.ExitCode == 1, "missing top-level entry must exit 1");
+        using (JsonDocument doc = ParseSingleJson(meRes.StdOut, meRes.StdErr, "missing entry"))
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.EntryMissing &&
+                  doc.RootElement.GetProperty("diagnostics")[0].GetProperty("file").GetString() == "main.lua",
+                "missing top-level entry diagnostic mismatch");
+
+        await File.WriteAllTextAsync(Path.Combine(missingEntry, "manifest.json"),
+            """{"id":"missing_nested","name":"Missing","version":"1.0","entry":"sub/missing.lua","targetProcess":"t","permissions":[]}""");
+        var meNested = await RunCliAsync("plugin", "validate", missingEntry, "--json");
+        Check(meNested.ExitCode == 1, "missing nested entry must exit 1");
+        using (JsonDocument doc = ParseSingleJson(meNested.StdOut, meNested.StdErr, "missing nested entry"))
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.EntryMissing &&
+                  doc.RootElement.GetProperty("diagnostics")[0].GetProperty("file").GetString() == "sub/missing.lua",
+                $"missing nested entry diagnostic mismatch: {meNested.StdOut}");
+
+        // Invalid UI Schema JSON & semantic
+        string badUi = Path.Combine(tempRoot, "bad-ui");
+        CopyDirectory(Path.Combine(repoRoot, "plugins", "recovery_probe"), badUi);
+        await File.WriteAllTextAsync(Path.Combine(badUi, "ui.json"), "{\n  \"type\": \"Page\",\n  \"id\": \n}");
+        var uiJsonRes = await RunCliAsync("plugin", "validate", badUi, "--json");
+        Check(uiJsonRes.ExitCode == 1, "invalid UI JSON must exit 1");
+        using (JsonDocument doc = ParseSingleJson(uiJsonRes.StdOut, uiJsonRes.StdErr, "bad ui json"))
+        {
+            var d = doc.RootElement.GetProperty("diagnostics")[0];
+            Check(d.GetProperty("code").GetString() == CliErrorCodes.UiSchemaJsonInvalid &&
+                  d.GetProperty("file").GetString() == "ui.json" &&
+                  d.GetProperty("line").GetInt32() == 4 &&
+                  d.GetProperty("column").GetInt32() >= 1,
+                $"bad UI JSON mismatch: {uiJsonRes.StdOut}");
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(badUi, "ui.json"), """{"type":"UnsupportedWidget","id":"root"}""");
+        var uiSemRes = await RunCliAsync("plugin", "validate", badUi, "--json");
+        Check(uiSemRes.ExitCode == 1, "invalid UI schema must exit 1");
+        using (JsonDocument doc = ParseSingleJson(uiSemRes.StdOut, uiSemRes.StdErr, "bad ui schema"))
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.UiSchemaInvalid &&
+                  doc.RootElement.GetProperty("diagnostics")[0].GetProperty("file").GetString() == "ui.json",
+                "bad UI schema diagnostic mismatch");
+
+        await File.WriteAllTextAsync(Path.Combine(badUi, "ui.json"), "   ");
+        var uiEmptyRes = await RunCliAsync("plugin", "validate", badUi, "--json");
+        Check(uiEmptyRes.ExitCode == 1, "whitespace UI schema must exit 1");
+        using (JsonDocument doc = ParseSingleJson(uiEmptyRes.StdOut, uiEmptyRes.StdErr, "whitespace ui"))
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.UiSchemaInvalid,
+                "whitespace UI schema code mismatch");
+
+        // Size limit check (> 1 MiB)
+        string hugeDir = Path.Combine(tempRoot, "huge-file");
+        CopyDirectory(Path.Combine(repoRoot, "plugins", "recovery_probe"), hugeDir);
+        await File.WriteAllBytesAsync(Path.Combine(hugeDir, "huge.lua"), new byte[PluginUpdatePipeline.MaxFileBytes + 1]);
+        var hugeRes = await RunCliAsync("plugin", "validate", hugeDir, "--json");
+        Check(hugeRes.ExitCode == 1, "oversized file must exit 1");
+        using (JsonDocument doc = ParseSingleJson(hugeRes.StdOut, hugeRes.StdErr, "huge file"))
+            Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.FileSizeExceeded &&
+                  doc.RootElement.GetProperty("diagnostics")[0].GetProperty("file").GetString() == "huge.lua",
+                "oversized file diagnostic mismatch");
+    }
+
+    // 6. Compile-only verification + CLI vs Host parity check
+    {
+        string parityRoot = Path.Combine(tempRoot, "host-parity");
+        string pluginDir = Path.Combine(parityRoot, "compile_only_probe");
+        Directory.CreateDirectory(pluginDir);
+        string sentinel = Path.Combine(tempRoot, "lua-must-not-run.sentinel");
+        string escapedSentinel = sentinel.Replace("\\", "\\\\");
+
+        string validManifest = """{"id":"compile_only_probe","name":"Compile Only","version":"1.0","entry":"main.lua","targetProcess":"none","permissions":[]}""";
+        string validUi = """{"type":"Page","id":"root","title":"Compile Only"}""";
+        string runtimeBoomLua = $"""
+            local f = io.open("{escapedSentinel}", "w")
+            if f then f:write("executed") f:close() end
+            error("boom: runtime code must never run during validation")
+            function on_init() error("on_init must not run") end
+            """;
+
+        await File.WriteAllTextAsync(Path.Combine(pluginDir, "manifest.json"), validManifest);
+        await File.WriteAllTextAsync(Path.Combine(pluginDir, "ui.json"), validUi);
+        await File.WriteAllTextAsync(Path.Combine(pluginDir, "main.lua"), runtimeBoomLua);
+
+        var compileOnlyCli = await RunCliAsync("plugin", "validate", pluginDir, "--json");
+        Check(compileOnlyCli.ExitCode == 0 && !File.Exists(sentinel),
+            "compile-only Lua that throws at runtime must pass validation without executing");
+        Check(await HostAcceptsAsync(parityRoot, "compile_only_probe") && !File.Exists(sentinel),
+            "host must also accept compile-only Lua without executing");
+
+        var mutations = new (string Name, string File, string? Content, bool ExpectedValid)[]
+        {
+            ("valid", "main.lua", runtimeBoomLua, true),
+            ("lua-syntax", "main.lua", "function broken(", false),
+            ("config-invalid", "config.json", """{"fields":[{"key":"bad","type":"Slider","min":10,"max":1,"default":5}]}""", false),
+            ("ui-invalid", "ui.json", """{"type":"Page","id":"dup","children":[{"type":"ButtonCard","id":"dup","command":"x"}]}""", false),
+            ("manifest-invalid", "manifest.json", """{"id":"compile_only_probe","name":"","version":"1.0","entry":"main.lua","targetProcess":"none","permissions":[]}""", false),
+            ("entry-missing", "main.lua", null, false),
+        };
+
+        foreach (var (name, relFile, content, expectedValid) in mutations)
+        {
+            // Reset to clean state
+            await File.WriteAllTextAsync(Path.Combine(pluginDir, "manifest.json"), validManifest);
+            await File.WriteAllTextAsync(Path.Combine(pluginDir, "ui.json"), validUi);
+            await File.WriteAllTextAsync(Path.Combine(pluginDir, "main.lua"), runtimeBoomLua);
+            string cfg = Path.Combine(pluginDir, "config.json");
+            if (File.Exists(cfg)) File.Delete(cfg);
+
+            string target = Path.Combine(pluginDir, relFile);
+            if (content is null) File.Delete(target);
+            else await File.WriteAllTextAsync(target, content);
+
+            bool cliValid = (await RunCliAsync("plugin", "validate", pluginDir, "--json")).ExitCode == 0;
+            bool hostValid = await HostAcceptsAsync(parityRoot, "compile_only_probe");
+            Check(cliValid == expectedValid && hostValid == expectedValid,
+                $"CLI/Host mismatch on '{name}': expected={expectedValid}, cli={cliValid}, host={hostValid}");
+        }
+    }
+
+    Console.WriteLine($"5A-01 Rug.Cli.Tests PASS ({checks} checks): help/usage, env errors, Chinese+space paths, controlled plugin fix loop, manifest/config/ui/entry/limits, compile-only Lua and CLI/Host parity.");
+}
+finally
+{
+    if (Directory.Exists(tempRoot))
+        Directory.Delete(tempRoot, recursive: true);
+}
+
+static string FindRepoRoot()
+{
+    var dir = new DirectoryInfo(AppContext.BaseDirectory);
+    while (dir is not null)
+    {
+        if (File.Exists(Path.Combine(dir.FullName, "Rug.slnx")))
+            return dir.FullName;
+        dir = dir.Parent;
+    }
+    throw new DirectoryNotFoundException("Could not locate Rug.slnx above " + AppContext.BaseDirectory);
+}
+
+internal sealed class NoAnomaly : IAnomalyLogger
+{
+    public Task<string> LogAnomalyAsync(TaskExecutionContext context, string reason, string detail) =>
+        throw new NotSupportedException();
+}
