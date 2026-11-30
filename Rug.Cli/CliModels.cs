@@ -45,6 +45,15 @@ public static class CliErrorCodes
 
     public const string LuaSyntaxError = "LUA_SYNTAX_ERROR";
     public const string PluginInvalid = "PLUGIN_INVALID";
+
+    public const string TraceRootNotFound = "TRACE_ROOT_NOT_FOUND";
+    public const string TraceRootNotDirectory = "TRACE_ROOT_NOT_DIRECTORY";
+    public const string TraceNotFound = "TRACE_NOT_FOUND";
+    public const string TraceIncomplete = "TRACE_INCOMPLETE";
+    public const string TraceCorrupt = "TRACE_CORRUPT";
+    public const string TraceUnsupportedFormat = "TRACE_UNSUPPORTED_FORMAT";
+    public const string TraceCapacityExceeded = "TRACE_CAPACITY_EXCEEDED";
+    public const string TraceIoReadFailed = "TRACE_IO_READ_FAILED";
 }
 
 public sealed record CliDiagnostic(
@@ -86,6 +95,46 @@ public sealed record PluginValidationReport(
     public const string CommandName = "plugin.validate";
 }
 
+public sealed record TraceInspectQuery(
+    string? Root,
+    Guid? SessionId,
+    Guid? TraceId,
+    Guid? OperationId,
+    long AfterSequence,
+    int Limit);
+
+public sealed record TraceIntegrityInfo(
+    string? Status,
+    bool Complete,
+    bool FromDisk,
+    long? SessionDroppedEvents,
+    string? Diagnostic,
+    string Note);
+
+public sealed record TracePageInfo(
+    int Returned,
+    long AfterSequence,
+    int Limit,
+    long? NextSequence,
+    bool HasMore);
+
+public sealed record TraceInspectReport(
+    int SchemaVersion,
+    string Command,
+    bool Ok,
+    int ExitCode,
+    TraceInspectQuery Query,
+    string? ReadStatus,
+    TraceIntegrityInfo Integrity,
+    Rug.UI.Core.Models.TraceSummary? Summary,
+    TracePageInfo Page,
+    IReadOnlyList<Rug.UI.Core.Models.ExecutionTraceEvent> Events,
+    IReadOnlyList<CliDiagnostic> Diagnostics)
+{
+    public const int CurrentSchemaVersion = 1;
+    public const string CommandName = "trace.inspect";
+}
+
 internal static class CliJson
 {
     public static readonly JsonSerializerOptions Options = new()
@@ -93,9 +142,10 @@ internal static class CliJson
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        DefaultIgnoreCondition = JsonIgnoreCondition.Never
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+        Converters = { new JsonStringEnumConverter() }
     };
 
-    public static string Serialize(PluginValidationReport report) =>
+    public static string Serialize<T>(T report) =>
         JsonSerializer.Serialize(report, Options);
 }

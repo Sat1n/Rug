@@ -1,0 +1,186 @@
+{
+    "schemaVersion":  1,
+    "task":  "5A-02",
+    "title":  "CLI offline trace inspection (rug trace inspect)",
+    "baseCommit":  "653968dde8b201b5adf60956b9ec412751acb62e",
+    "baseShortSha":  "653968d",
+    "branch":  "codex/phase4-vlm-base",
+    "dotnetSdk":  "10.0.402",
+    "platform":  "x64",
+    "configurations":  [
+                           "Debug",
+                           "Release"
+                       ],
+    "contract":  {
+                     "command":  "rug trace inspect --root \u003cdirectory\u003e --session \u003cGUID\u003e --trace \u003cGUID\u003e [--operation-id \u003cGUID\u003e] [--after-sequence \u003cn\u003e] [--limit \u003cn\u003e] [--json]",
+                     "help":  [
+                                  "rug --help",
+                                  "rug trace --help",
+                                  "rug trace inspect --help"
+                              ],
+                     "jsonSchemaVersion":  1,
+                     "defaultLimit":  100,
+                     "maxLimit":  256,
+                     "cursorMode":  "exclusive (--after-sequence resumed via page.nextSequence)",
+                     "readOnly":  true,
+                     "reusedReader":  "Rug.UI.Core.Services.TraceFileStore.Read",
+                     "statusToExitCode":  {
+                                              "Valid":  0,
+                                              "Incomplete":  1,
+                                              "Corrupt":  1,
+                                              "UnsupportedFormat":  1,
+                                              "CapacityExceeded":  1,
+                                              "UsageError":  2,
+                                              "NotFound":  3,
+                                              "IoOrRuntimeError":  3
+                                          }
+                 },
+    "implementation":  {
+                           "taskDoc":  "docs/phase5/5A-02.md",
+                           "taskDocSha256":  "eff34d7577e7b05d7d09edbca45aef45c89ca5a7986170e4dbd261bc52ebefd3",
+                           "files":  [
+                                         {
+                                             "path":  "Rug.Cli/CliModels.cs",
+                                             "sha256":  "7b13fcd0659407d4279ac522ea6e04fab46f1c9212779851622ca5c429f6ac5d"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/TraceInspector.cs",
+                                             "sha256":  "2cf97d47992e45f9e1f2a436bef46955afe6ba909b9bbfea6c4acacf537ba4af"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/CliApp.cs",
+                                             "sha256":  "1cc1c1047badafc182b2a3790f51a9a23345127faa3e4423100349f51c6e1b88"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli.Tests/Program.cs",
+                                             "sha256":  "00ab4ae7374f283891d4601124d64a8fa2c9e5807212cfc29ef7c43b0825a1d2"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli.Tests/TraceInspectTests.cs",
+                                             "sha256":  "54e0f1b10b9ea75c86c08df4d51527b6a6f1ff813e35aefce8435f4e048cc087"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli.Tests/VerifyTraceCli.ps1",
+                                             "sha256":  "d8a335194da3dde42f08f3f769986c87ba4ca60d0950259cb33cbfda4b7f7700"
+                                         }
+                                     ],
+                           "documentation":  [
+                                                 {
+                                                     "path":  "AGENTS.md",
+                                                     "sha256":  "1ef220b960cb15c0106b8255fcbacaf76a4855fdd2cc4156ff371c41aeaa1584"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.Cli/README.md",
+                                                     "sha256":  "c2b531ad226940aba4b353beb97d65c42bff93e2e45f341663528b7e727d29fc"
+                                                 },
+                                                 {
+                                                     "path":  "docs/phase5/5A-02.md",
+                                                     "sha256":  "eff34d7577e7b05d7d09edbca45aef45c89ca5a7986170e4dbd261bc52ebefd3"
+                                                 }
+                                             ]
+                       },
+    "builds":  [
+                   {
+                       "path":  "Rug.Cli/bin/x64/Debug/net10.0/rug.exe",
+                       "sha256":  "1e4710dcd47b4d5027f58735a47d0b303e2bf19e78ed4341c974290fe6783d9a"
+                   },
+                   {
+                       "path":  "Rug.Cli/bin/x64/Debug/net10.0/rug.dll",
+                       "sha256":  "26b21dd99ab2ece6740521b9aa48c061cc78e643088a02d7840029bec5f505f0"
+                   },
+                   {
+                       "path":  "Rug.Cli/bin/x64/Release/net10.0/rug.exe",
+                       "sha256":  "1e4710dcd47b4d5027f58735a47d0b303e2bf19e78ed4341c974290fe6783d9a"
+                   },
+                   {
+                       "path":  "Rug.Cli/bin/x64/Release/net10.0/rug.dll",
+                       "sha256":  "00ccdb4c5f45e75b290019e2f74ddc6ae28f5664874c896be60575da342596b1"
+                   }
+               ],
+    "results":  {
+                    "debugX64":  {
+                                     "build":  "PASS (0 warnings, 0 errors, -warnaserror)",
+                                     "cliTests":  "PASS (246 checks: 77 5A-01 + 169 5A-02)",
+                                     "verifyTraceCliPs1":  "PASS (11/11 blocks, actual rug.exe)",
+                                     "verifyPluginCliPs1":  "PASS (12/12 blocks, 5A-01 regression)",
+                                     "executionTraceTests":  "PASS",
+                                     "traceReviewTests":  "PASS",
+                                     "uiTests":  "PASS (TracePresentation + TraceViewerPage + Shutdown + Schema/HotReload)"
+                                 },
+                    "releaseX64":  {
+                                       "build":  "PASS (0 warnings, 0 errors, -warnaserror)",
+                                       "cliTests":  "PASS (246 checks: 77 5A-01 + 169 5A-02)",
+                                       "verifyTraceCliPs1":  "PASS (11/11 blocks, actual rug.exe)",
+                                       "verifyPluginCliPs1":  "PASS (12/12 blocks, 5A-01 regression)",
+                                       "executionTraceTests":  "PASS",
+                                       "traceReviewTests":  "PASS",
+                                       "uiTests":  "PASS (TracePresentation + TraceViewerPage + Shutdown + Schema/HotReload)"
+                                   }
+                },
+    "evidenceLogs":  [
+                         {
+                             "path":  "artifacts/5a02-evidence/build-debug-x64.log",
+                             "sha256":  "cb0a997457d95bc0fa4a0d2eece6ea3391e3b15cb45eb36f48446d8042710b1a"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/build-release-x64.log",
+                             "sha256":  "58a6590a59b3cd6b1bc67d1561bd8702c60bd87d1003eed7ca6adeab387e6e9b"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/cli-tests-debug-x64.log",
+                             "sha256":  "a89936470e9559a615c36fc50834b6ed4512963ef8f7b997f95241b8d20c0b6a"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/cli-tests-release-x64.log",
+                             "sha256":  "a89936470e9559a615c36fc50834b6ed4512963ef8f7b997f95241b8d20c0b6a"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/verify-trace-cli-debug-x64.log",
+                             "sha256":  "66129b084d80bc4b19d0d3eea3ffab69a480f79850d60f3dc01cbdfb75483b35"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/verify-trace-cli-release-x64.log",
+                             "sha256":  "f59add8515aca52e35e3e41b2d2a80d9014d4ff03b33dc092ac0b91bc13c95c0"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/verify-plugin-cli-debug-x64.log",
+                             "sha256":  "96eb28e75706555d1aa8a70d4af2c349a7c74fcef59bf755cbf747b8534db451"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/verify-plugin-cli-release-x64.log",
+                             "sha256":  "d208f0ca9beaa6fd0aba75257f62603d693975aee1fec99c411d3d530a3d90b3"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/execution-trace-tests-debug-x64.log",
+                             "sha256":  "d63711133fef8b5b75fc75f30bf86b28f3502d59e0765e625badaadeef6fe57d"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/execution-trace-tests-release-x64.log",
+                             "sha256":  "d63711133fef8b5b75fc75f30bf86b28f3502d59e0765e625badaadeef6fe57d"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/trace-review-tests-debug-x64.log",
+                             "sha256":  "cda7a33d88c75f9b167fabe3f6ccbb9bf6edeca63d7b99ea1554aed0f4e145a2"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/trace-review-tests-release-x64.log",
+                             "sha256":  "cda7a33d88c75f9b167fabe3f6ccbb9bf6edeca63d7b99ea1554aed0f4e145a2"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/ui-tests-debug-x64.log",
+                             "sha256":  "88a814293d8d33d23a0f1e6ad01782bb79edbd66ffaf2424ac06dbeb1f4b6061"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/ui-tests-release-x64.log",
+                             "sha256":  "88a814293d8d33d23a0f1e6ad01782bb79edbd66ffaf2424ac06dbeb1f4b6061"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/sample-human-release-x64.txt",
+                             "sha256":  "924c803e6ef87531ee70bda14866dc26014ef5b84d96746153ad221252e39da7"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/sample-json-release-x64.json",
+                             "sha256":  "a8f4ae6c15e8bde651bbfb26aba18eb9fde6e7c2f19e6d541f8da98d3325cc8d"
+                         }
+                     ]
+}

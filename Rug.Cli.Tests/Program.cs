@@ -464,6 +464,10 @@ try
     }
 
     Console.WriteLine($"5A-01 Rug.Cli.Tests PASS ({checks} checks): help/usage, env errors, Chinese+space paths, controlled plugin fix loop, manifest/config/ui/entry/limits, BOM encoding, snapshot-only JSON columns, compile-only Lua and CLI/Host parity.");
+
+    int traceChecks = await TraceInspectTests.RunAsync(repoRoot, tempRoot);
+    Console.WriteLine($"5A-02 Rug.Cli.Tests PASS ({traceChecks} checks): trace help/usage, controlled sample pagination & operationId filter parity, read-only guarantee, Incomplete/Corrupt/UnsupportedFormat/CapacityExceeded/NotFound matrix, and Valid trace business-failure/unknown preservation.");
+    Console.WriteLine($"ALL Rug.Cli.Tests PASS ({checks + traceChecks} total checks).");
 }
 finally
 {
