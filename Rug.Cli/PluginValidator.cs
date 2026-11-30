@@ -92,7 +92,7 @@ public sealed partial class PluginValidator
         }
     }
 
-    private static PluginValidationReport MapException(string fullPath, PluginCandidate? candidate, Exception ex)
+    internal static PluginValidationReport MapException(string fullPath, PluginCandidate? candidate, Exception ex)
     {
         string stage = ex.Data[PluginUpdatePipeline.DiagnosticStageKey] as string ?? "runtime";
         string? file = ex.Data[PluginUpdatePipeline.DiagnosticFileKey] as string;
@@ -144,7 +144,7 @@ public sealed partial class PluginValidator
                     "ui" => CliErrorCodes.UiSchemaJsonInvalid,
                     _ => CliErrorCodes.ManifestJsonInvalid
                 };
-                string? sourceText = TryGetSourceText(fullPath, candidate, jsonFile);
+                string? sourceText = TryGetCapturedSourceText(candidate, ex, jsonFile);
                 var (line, column) = ResolveJsonLocation(sourceText, jsonEx);
                 return Failure(CliExitCodes.PluginInvalid, fullPath, new CliDiagnostic(
                     "error", code, stage, jsonFile, line, column, CleanJsonMessage(jsonEx.Message)));
@@ -155,7 +155,7 @@ public sealed partial class PluginValidator
                 string uiFile = file ?? "ui.json";
                 if (schemaEx.InnerException is JsonException innerJson)
                 {
-                    string? sourceText = TryGetSourceText(fullPath, candidate, uiFile);
+                    string? sourceText = TryGetCapturedSourceText(candidate, ex, uiFile);
                     var (line, column) = ResolveJsonLocation(sourceText, innerJson);
                     return Failure(CliExitCodes.PluginInvalid, fullPath, new CliDiagnostic(
                         "error", CliErrorCodes.UiSchemaJsonInvalid, "ui", uiFile, line, column,
@@ -230,24 +230,12 @@ public sealed partial class PluginValidator
             Plugin: null,
             Diagnostics: [diagnostic]);
 
-    private static string? TryGetSourceText(string fullPath, PluginCandidate? candidate, string relativeFile)
+    private static string? TryGetCapturedSourceText(PluginCandidate? candidate, Exception ex, string relativeFile)
     {
         if (candidate is not null && candidate.Files.TryGetValue(relativeFile, out PluginFileSnapshot? snap) && snap.Exists)
             return snap.Text;
 
-        try
-        {
-            string diskPath = Path.Combine(fullPath, relativeFile.Replace('/', Path.DirectorySeparatorChar));
-            var info = new FileInfo(diskPath);
-            if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.Length > PluginUpdatePipeline.MaxFileBytes)
-                return null;
-            using var reader = new StreamReader(diskPath, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
-            return reader.ReadToEnd();
-        }
-        catch
-        {
-            return null;
-        }
+        return ex.Data[PluginUpdatePipeline.DiagnosticSourceTextKey] as string;
     }
 
     internal static (int? Line, int? Column) ResolveJsonLocation(string? text, JsonException ex)
@@ -256,11 +244,8 @@ public sealed partial class PluginValidator
             return (null, null);
 
         int line = (int)zeroBasedLine + 1;
-        if (ex.BytePositionInLine is not long zeroBasedByte || zeroBasedByte < 0 || zeroBasedByte > int.MaxValue - 1)
+        if (text is null || ex.BytePositionInLine is not long zeroBasedByte || zeroBasedByte < 0 || zeroBasedByte > int.MaxValue - 1)
             return (line, null);
-
-        if (text is null)
-            return (line, (int)zeroBasedByte + 1);
 
         int currentLine = 0;
         int lineStart = 0;
@@ -273,7 +258,7 @@ public sealed partial class PluginValidator
             }
         }
         if (currentLine != zeroBasedLine)
-            return (line, (int)zeroBasedByte + 1);
+            return (line, null);
 
         int lineEnd = text.IndexOf('\n', lineStart);
         if (lineEnd < 0) lineEnd = text.Length;
@@ -294,7 +279,7 @@ public sealed partial class PluginValidator
             }
             column++;
         }
-        return (line, column);
+        return bytes == zeroBasedByte ? (line, column) : (line, null);
     }
 
     private static string CleanJsonMessage(string message)

@@ -9,11 +9,14 @@ tags: [host, logic, interop, vision, lua, plugins]
 # Rug.UI.Core Index (L2)
 
 5A-01 adds non-breaking `Exception.Data` diagnostic tags (`DiagnosticStageKey`,
-`DiagnosticFileKey`, `DiagnosticCodeKey`) and deterministic Lua compile ordering
-to [PluginUpdatePipeline](Services/PluginUpdatePipeline.cs#class:PluginUpdatePipeline),
+`DiagnosticFileKey`, `DiagnosticCodeKey`, `DiagnosticSourceTextKey`), strict
+UTF-8 BOM stripping without falling back to non-throwing decoders, and
+deterministic Lua compile ordering to
+[PluginUpdatePipeline](Services/PluginUpdatePipeline.cs#class:PluginUpdatePipeline),
 plus an optional `innerException` on [SchemaValidationException](Schema/UISchemaNode.cs#class:SchemaValidationException)
 so [Rug.Cli](../Rug.Cli/README.md) reports exact plugin-relative paths and
-JSON/Lua line/column locations while keeping host exception types unchanged.
+snapshot-only JSON/Lua line/column locations while keeping host exception types
+unchanged.
 
 4B-01 adds detached [inspection contracts](Models/InspectionQueries.cs#class:InspectionAccess)
 and an adapter over the host's existing

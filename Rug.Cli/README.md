@@ -49,7 +49,7 @@ With `--json`, stdout emits exactly one UTF-8 (no BOM) JSON object with `schemaV
 - `exitCode`: `0 | 1 | 2 | 3`
 - `targetDirectory`: normalized full path or `null`
 - `plugin`: `{ id, name, version, entry, targetProcess, permissions, contentVersion, runtimeVersion, files: { captured, luaCompiled, hasConfig, hasUi } }` on success, `null` on failure
-- `diagnostics`: array of `{ severity, code, stage, file, line, column, message }` where `file` is plugin-relative (`/`) and `line`/`column` are 1-based integers when reliably locatable (otherwise `null`). First version stops on the first error.
+- `diagnostics`: array of `{ severity, code, stage, file, line, column, message }` where `file` is plugin-relative (`/`) and `line`/`column` are 1-based integers computed strictly from the first-read captured snapshot when reliably locatable (otherwise `null`, never re-reading disk). First version stops on the first error.
 
 ### Internal topology
 

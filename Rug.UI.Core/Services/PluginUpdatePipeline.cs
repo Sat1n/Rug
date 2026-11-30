@@ -14,13 +14,22 @@ public sealed class PluginUpdatePipeline
     public const string DiagnosticStageKey = "Rug.PluginValidation.Stage";
     public const string DiagnosticFileKey = "Rug.PluginValidation.File";
     public const string DiagnosticCodeKey = "Rug.PluginValidation.Code";
+    public const string DiagnosticSourceTextKey = "Rug.PluginValidation.SourceText";
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     internal Func<PluginCandidate, CancellationToken, Task>? BeforeValidation { get; set; }
     internal Func<PluginSnapshot, CancellationToken, Task>? AfterValidation { get; set; }
-    private static void Tag(Exception error, string stage, string? file = null, string? code = null)
+    private static void Tag(Exception error, string stage, string? file = null, string? code = null, string? sourceText = null)
     {
         if (!error.Data.Contains(DiagnosticStageKey)) error.Data[DiagnosticStageKey] = stage;
         if (file is not null && !error.Data.Contains(DiagnosticFileKey)) error.Data[DiagnosticFileKey] = file;
         if (code is not null && !error.Data.Contains(DiagnosticCodeKey)) error.Data[DiagnosticCodeKey] = code;
+        if (sourceText is not null && !error.Data.Contains(DiagnosticSourceTextKey)) error.Data[DiagnosticSourceTextKey] = sourceText;
+    }
+    private static string DecodeStrictUtf8(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            bytes = bytes[3..];
+        return StrictUtf8.GetString(bytes);
     }
     /// <summary>@shape return: <=128 detached text files, <=4MiB total, optional absence recorded.
     /// @source directory: host-verified immediate plugin installation</summary>
@@ -76,8 +85,7 @@ public sealed class PluginUpdatePipeline
                     throw ex;
                 }
                 total += bytes.Length;
-                using var reader = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(false, true), true);
-                files.Add(relative, new(relative, true, reader.ReadToEnd(), CheckpointJson.Hash(bytes), bytes.Length));
+                files.Add(relative, new(relative, true, DecodeStrictUtf8(bytes), CheckpointJson.Hash(bytes), bytes.Length));
             }
             catch (FileNotFoundException) when (!required) { files.Add(relative, new(relative, false, null, null, 0)); }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -117,15 +125,16 @@ public sealed class PluginUpdatePipeline
             }
         }
         await Read(Path.Combine(directory, "manifest.json"), true, "manifest").ConfigureAwait(false);
+        string manifestText = files["manifest.json"].Text!;
         PluginManifest declaration;
         try
         {
-            declaration = JsonSerializer.Deserialize<PluginManifest>(files["manifest.json"].Text!, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            declaration = JsonSerializer.Deserialize<PluginManifest>(manifestText, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
                 ?? throw new InvalidDataException("Null manifest.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Tag(ex, "manifest", "manifest.json");
+            Tag(ex, "manifest", "manifest.json", sourceText: manifestText);
             throw;
         }
         string entry = declaration.Entry;

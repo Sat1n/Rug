@@ -187,6 +187,39 @@ try {
     Assert-True ($coJson.ok -eq $true -and $coJson.plugin.files.luaCompiled -eq 1) 'Compile-only summary mismatch'
     Write-Output "[PASS] Compile-only Lua with immediate runtime error passed without execution (exit 0)"
 
+    # 9. Strict UTF-8 BOM & invalid-byte encoding checks (P2)
+    $bomDir = Join-Path $workRoot 'encoding-bom'
+    New-Item -ItemType Directory -Force -Path $bomDir | Out-Null
+    $mfText = '{"id":"bom_ps","name":"BOM PS","version":"1.0","entry":"main.lua","targetProcess":"none","permissions":[]}'
+    $utf8Bom = [byte[]](0xEF, 0xBB, 0xBF)
+    $validBytes = [System.Text.Encoding]::UTF8.GetBytes("-- 中文`nfunction on_tick() end`n")
+    $invalidBytes = [byte[]]([System.Text.Encoding]::UTF8.GetBytes("local x = 1`n-- ") + [byte[]](0xFF, 0x80, 0x0A))
+
+    [System.IO.File]::WriteAllBytes((Join-Path $bomDir 'manifest.json'), [byte[]]($utf8Bom + [System.Text.Encoding]::UTF8.GetBytes($mfText)))
+    [System.IO.File]::WriteAllBytes((Join-Path $bomDir 'main.lua'), [byte[]]($utf8Bom + $validBytes))
+    $validBomRes = Invoke-Rug @('plugin', 'validate', $bomDir, '--json')
+    Assert-True ($validBomRes.ExitCode -eq 0) "valid UTF-8 with BOM failed: $($validBomRes.StdOut)"
+    $null = Parse-JsonOutput $validBomRes 'valid-utf8-bom'
+
+    [System.IO.File]::WriteAllBytes((Join-Path $bomDir 'main.lua'), $invalidBytes)
+    $invNoBomRes = Invoke-Rug @('plugin', 'validate', $bomDir, '--json')
+    Assert-True ($invNoBomRes.ExitCode -eq 1) "invalid UTF-8 without BOM exit=$($invNoBomRes.ExitCode)"
+    $invNoBom = Parse-JsonOutput $invNoBomRes 'invalid-no-bom'
+    Assert-True ($invNoBom.diagnostics[0].code -eq 'FILE_ENCODING_INVALID' -and $invNoBom.diagnostics[0].file -eq 'main.lua') 'invalid-no-bom diagnostic mismatch'
+
+    [System.IO.File]::WriteAllBytes((Join-Path $bomDir 'main.lua'), [byte[]]($utf8Bom + $invalidBytes))
+    $invWithBomRes = Invoke-Rug @('plugin', 'validate', $bomDir, '--json')
+    Assert-True ($invWithBomRes.ExitCode -eq 1) "invalid UTF-8 with BOM exit=$($invWithBomRes.ExitCode)"
+    $invWithBom = Parse-JsonOutput $invWithBomRes 'invalid-with-bom'
+    Assert-True ($invWithBom.diagnostics[0].code -eq 'FILE_ENCODING_INVALID' -and $invWithBom.diagnostics[0].file -eq 'main.lua') 'invalid-with-bom diagnostic mismatch'
+
+    [System.IO.File]::WriteAllBytes((Join-Path $bomDir 'main.lua'), [byte[]]([byte[]](0xFF, 0xFE) + [System.Text.Encoding]::Unicode.GetBytes("function on_tick() end`n")))
+    $utf16Res = Invoke-Rug @('plugin', 'validate', $bomDir, '--json')
+    Assert-True ($utf16Res.ExitCode -eq 1) "UTF-16 BOM exit=$($utf16Res.ExitCode)"
+    $utf16Json = Parse-JsonOutput $utf16Res 'utf16-bom'
+    Assert-True ($utf16Json.diagnostics[0].code -eq 'FILE_ENCODING_INVALID' -and $utf16Json.diagnostics[0].file -eq 'main.lua') 'utf16-bom diagnostic mismatch'
+    Write-Output "[PASS] Strict UTF-8 BOM checks (valid-utf8-bom=0; invalid-no-bom / invalid-with-bom / utf16-bom = 1 FILE_ENCODING_INVALID)"
+
     Write-Output "5A-01 POWERSHELL CLI ACCEPTANCE PASS ($Configuration/$Platform)"
 }
 finally {

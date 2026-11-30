@@ -373,7 +373,97 @@ try
         }
     }
 
-    Console.WriteLine($"5A-01 Rug.Cli.Tests PASS ({checks} checks): help/usage, env errors, Chinese+space paths, controlled plugin fix loop, manifest/config/ui/entry/limits, compile-only Lua and CLI/Host parity.");
+    // 7. Strict UTF-8 BOM & encoding regression (P2: valid BOM/no-BOM pass; invalid bytes with/without BOM and UTF-16 BOM rejected by both CLI and host)
+    {
+        string bomRoot = Path.Combine(tempRoot, "encoding-bom");
+        string bomDir = Path.Combine(bomRoot, "bom_probe");
+        Directory.CreateDirectory(bomDir);
+        string validManifest = """{"id":"bom_probe","name":"BOM Probe","version":"1.0","entry":"main.lua","targetProcess":"none","permissions":[]}""";
+        byte[] utf8Bom = [0xEF, 0xBB, 0xBF];
+        byte[] validLuaBytes = Encoding.UTF8.GetBytes("-- 中文注释\nfunction on_tick() end\n");
+        byte[] invalidTail = [.. Encoding.UTF8.GetBytes("local x = 1\n-- "), 0xFF, 0x80, (byte)'\n'];
+
+        var encodingCases = new (string Name, byte[] ManifestBytes, byte[] LuaBytes, bool ExpectedValid)[]
+        {
+            ("valid-no-bom", Encoding.UTF8.GetBytes(validManifest), validLuaBytes, true),
+            ("valid-utf8-bom", [.. utf8Bom, .. Encoding.UTF8.GetBytes(validManifest)], [.. utf8Bom, .. validLuaBytes], true),
+            ("invalid-no-bom", Encoding.UTF8.GetBytes(validManifest), invalidTail, false),
+            ("invalid-with-bom", Encoding.UTF8.GetBytes(validManifest), [.. utf8Bom, .. invalidTail], false),
+            ("utf16le-bom", Encoding.UTF8.GetBytes(validManifest), [0xFF, 0xFE, .. Encoding.Unicode.GetBytes("function on_tick() end\n")], false),
+        };
+
+        foreach (var (name, mfBytes, luaBytes, expectedValid) in encodingCases)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(bomDir, "manifest.json"), mfBytes);
+            await File.WriteAllBytesAsync(Path.Combine(bomDir, "main.lua"), luaBytes);
+
+            var cliRes = await RunCliAsync("plugin", "validate", bomDir, "--json");
+            bool hostValid = await HostAcceptsAsync(bomRoot, "bom_probe");
+            if (expectedValid)
+            {
+                Check(cliRes.ExitCode == CliExitCodes.Valid && hostValid,
+                    $"encoding case '{name}' should pass in both CLI and host: {cliRes.StdOut}");
+            }
+            else
+            {
+                Check(cliRes.ExitCode == CliExitCodes.PluginInvalid && !hostValid,
+                    $"encoding case '{name}' must fail in both CLI and host (exit={cliRes.ExitCode}, host={hostValid})");
+                using JsonDocument doc = ParseSingleJson(cliRes.StdOut, cliRes.StdErr, name);
+                var d = doc.RootElement.GetProperty("diagnostics")[0];
+                Check(d.GetProperty("code").GetString() == CliErrorCodes.FileEncodingInvalid &&
+                      d.GetProperty("file").GetString() == "main.lua",
+                    $"encoding case '{name}' diagnostic mismatch: {cliRes.StdOut}");
+            }
+        }
+    }
+
+    // 8. Original-snapshot JSON location regression (P3: never re-read disk; null column when snapshot text unavailable)
+    {
+        string snapDir = Path.Combine(tempRoot, "snapshot-location");
+        Directory.CreateDirectory(snapDir);
+        string manifestPath = Path.Combine(snapDir, "manifest.json");
+        string brokenManifest = "{\n  \"id\": \"中文插件\", \"bad\": }\n";
+        await File.WriteAllTextAsync(manifestPath, brokenManifest);
+
+        Exception? capturedEx = null;
+        try
+        {
+            await new PluginUpdatePipeline().PrepareAsync(snapDir, 0);
+        }
+        catch (JsonException ex)
+        {
+            capturedEx = ex;
+        }
+        Check(capturedEx is JsonException, "expected JsonException from PrepareAsync on broken manifest");
+        Check(capturedEx!.Data[PluginUpdatePipeline.DiagnosticSourceTextKey] is string tagged && tagged == brokenManifest,
+            "PrepareAsync did not tag captured manifest snapshot text");
+
+        // Overwrite manifest.json on disk with a 2-line ASCII file so a disk re-read would
+        // map byte offset 31 to column 32 instead of the captured Chinese snapshot's column 24.
+        await File.WriteAllTextAsync(manifestPath, "{\n  \"id\": \"12345678901234567890123456789012345\"\n}");
+        int expectedCol = brokenManifest.Split('\n')[1].IndexOf('}') + 1; // 24 (UTF-8 byte offset is 31)
+        PluginValidationReport snapReport = PluginValidator.MapException(snapDir, null, capturedEx);
+        Check(snapReport.ExitCode == CliExitCodes.PluginInvalid &&
+              snapReport.Diagnostics.Count == 1 &&
+              snapReport.Diagnostics[0].Code == CliErrorCodes.ManifestJsonInvalid &&
+              snapReport.Diagnostics[0].File == "manifest.json" &&
+              snapReport.Diagnostics[0].Line == 2 &&
+              snapReport.Diagnostics[0].Column == expectedCol,
+            $"manifest snapshot location drifted after disk mutation: expected col={expectedCol}, got line={snapReport.Diagnostics[0].Line}, col={snapReport.Diagnostics[0].Column}");
+
+        // Without snapshot text, column must stay null rather than guessing raw byte offset.
+        capturedEx.Data.Remove(PluginUpdatePipeline.DiagnosticSourceTextKey);
+        PluginValidationReport noSnapReport = PluginValidator.MapException(snapDir, null, capturedEx);
+        Check(noSnapReport.Diagnostics[0].Line == 2 && noSnapReport.Diagnostics[0].Column is null,
+            $"missing snapshot text should leave column null, got {noSnapReport.Diagnostics[0].Column}");
+
+        // Mismatched shorter text must also leave column null.
+        var (mismatchLine, mismatchCol) = PluginValidator.ResolveJsonLocation("{\n  \"a\":\n}", (JsonException)capturedEx);
+        Check(mismatchLine == 2 && mismatchCol is null,
+            $"mismatched snapshot text should leave column null, got {mismatchCol}");
+    }
+
+    Console.WriteLine($"5A-01 Rug.Cli.Tests PASS ({checks} checks): help/usage, env errors, Chinese+space paths, controlled plugin fix loop, manifest/config/ui/entry/limits, BOM encoding, snapshot-only JSON columns, compile-only Lua and CLI/Host parity.");
 }
 finally
 {
