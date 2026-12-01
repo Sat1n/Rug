@@ -203,15 +203,20 @@ try {
     }
     Write-Output "[PASS] operationId filter (14 events seq 15..28), unmatched filter (0 events, exit 0), human output & read-only guarantee"
 
-    # 4. Chinese + space path copy
+    # 4. Chinese + space path copy (--root <dir> and --root=<dir>)
     $cnRoot = Join-Path $workRoot '中文 轨迹 根目录\sample 副本'
     New-Item -ItemType Directory -Force -Path $cnRoot | Out-Null
     Copy-Item -Path (Join-Path $sampleRoot '*') -Destination $cnRoot -Force
     $cnRes = Invoke-Rug @('trace', 'inspect', '--root', $cnRoot, '--session', $sampleSession, '--trace', $sampleRunTrace, '--limit', '3', '--json')
-    Assert-True ($cnRes.ExitCode -eq 0) 'Chinese+space root failed'
+    Assert-True ($cnRes.ExitCode -eq 0) 'Chinese+space --root <dir> failed'
     $cnJson = Parse-JsonOutput $cnRes 'cn-root'
-    Assert-True ($cnJson.query.root -eq $cnRoot -and $cnJson.events.Count -eq 3) 'Chinese+space root payload mismatch'
-    Write-Output "[PASS] Chinese + space root directory (exit 0)"
+    Assert-True ($cnJson.query.root -eq $cnRoot -and $cnJson.events.Count -eq 3) 'Chinese+space --root <dir> payload mismatch'
+
+    $cnInlineRes = Invoke-Rug @('trace', 'inspect', "--root=$cnRoot", "--session=$sampleSession", "--trace=$sampleRunTrace", '--limit=3', '--json')
+    Assert-True ($cnInlineRes.ExitCode -eq 0) 'Chinese+space --root=<dir> failed'
+    $cnInlineJson = Parse-JsonOutput $cnInlineRes 'cn-inline-root'
+    Assert-True ($cnInlineJson.query.root -eq $cnRoot -and $cnInlineJson.events.Count -eq 3) 'Chinese+space --root=<dir> payload mismatch'
+    Write-Output "[PASS] Chinese + space root directory (--root <dir> and --root=<dir>, exit 0)"
 
     # 5. Incomplete: unsealed (.closed deleted) & truncated (.events partial line)
     $unsealedRoot = Join-Path $workRoot 'incomplete-unsealed'
@@ -301,7 +306,7 @@ try {
     Assert-True ($fileRootJson.readStatus -eq 'NotFound' -and $fileRootJson.diagnostics[0].code -eq 'TRACE_ROOT_NOT_DIRECTORY') 'file root payload mismatch'
     Write-Output "[PASS] NotFound (TRACE_NOT_FOUND / TRACE_ROOT_NOT_FOUND / TRACE_ROOT_NOT_DIRECTORY, exit 3)"
 
-    # 10. Usage errors (exit 2)
+    # 10. Usage errors (exit 2), including missing value followed by option & duplicate --json
     $u1 = Invoke-Rug @('trace', 'inspect', '--root', $sampleRoot, '--session', $sampleSession, '--trace', $sampleRunTrace, '--limit', '257', '--json')
     Assert-True ($u1.ExitCode -eq 2) "limit 257 exit=$($u1.ExitCode)"
     $u1Json = Parse-JsonOutput $u1 'usage-limit'
@@ -309,7 +314,35 @@ try {
 
     $u2 = Invoke-Rug @('trace', 'inspect', '--root', $sampleRoot, '--session', 'bad-guid', '--trace', $sampleRunTrace)
     Assert-True ($u2.ExitCode -eq 2 -and $u2.StdErr -match 'CLI_USAGE_ERROR') 'usage human mismatch'
-    Write-Output "[PASS] Usage errors (CLI_USAGE_ERROR, exit 2)"
+
+    # Review P2: --root followed directly by --json must not swallow --json as root directory
+    $uMissRootJson = Invoke-Rug @('trace', 'inspect', '--session', $sampleSession, '--trace', $sampleRunTrace, '--root', '--json')
+    Assert-True ($uMissRootJson.ExitCode -eq 2) "missing --root before --json exit=$($uMissRootJson.ExitCode), stderr=$($uMissRootJson.StdErr)"
+    $uMissRootJsonObj = Parse-JsonOutput $uMissRootJson 'missing-root-before-json'
+    Assert-True ($uMissRootJsonObj.ok -eq $false -and $uMissRootJsonObj.exitCode -eq 2 -and $uMissRootJsonObj.diagnostics[0].code -eq 'CLI_USAGE_ERROR') 'missing --root before --json payload mismatch'
+
+    $uMissRootOpt = Invoke-Rug @('trace', 'inspect', '--root', '--session', $sampleSession, '--trace', $sampleRunTrace, '--json')
+    Assert-True ($uMissRootOpt.ExitCode -eq 2) "missing --root before --session exit=$($uMissRootOpt.ExitCode)"
+    $uMissRootOptObj = Parse-JsonOutput $uMissRootOpt 'missing-root-before-session'
+    Assert-True ($uMissRootOptObj.diagnostics[0].code -eq 'CLI_USAGE_ERROR') 'missing --root before --session payload mismatch'
+
+    $uMissOpJson = Invoke-Rug @('trace', 'inspect', '--root', $sampleRoot, '--session', $sampleSession, '--trace', $sampleRunTrace, '--operation-id', '--json')
+    Assert-True ($uMissOpJson.ExitCode -eq 2) "missing --operation-id before --json exit=$($uMissOpJson.ExitCode)"
+    $uMissOpJsonObj = Parse-JsonOutput $uMissOpJson 'missing-op-before-json'
+    Assert-True ($uMissOpJsonObj.diagnostics[0].code -eq 'CLI_USAGE_ERROR') 'missing --operation-id before --json payload mismatch'
+
+    $uMissRootInlineEmpty = Invoke-Rug @('trace', 'inspect', '--root=', '--session', $sampleSession, '--trace', $sampleRunTrace, '--json')
+    Assert-True ($uMissRootInlineEmpty.ExitCode -eq 2) "empty --root= exit=$($uMissRootInlineEmpty.ExitCode)"
+    $uMissRootInlineEmptyObj = Parse-JsonOutput $uMissRootInlineEmpty 'empty-root-inline'
+    Assert-True ($uMissRootInlineEmptyObj.diagnostics[0].code -eq 'CLI_USAGE_ERROR') 'empty --root= payload mismatch'
+
+    # Review P2: repeated --json must be rejected with 2 / CLI_USAGE_ERROR and single JSON output
+    $uDupJson = Invoke-Rug @('trace', 'inspect', '--root', $sampleRoot, '--session', $sampleSession, '--trace', $sampleRunTrace, '--json', '--json')
+    Assert-True ($uDupJson.ExitCode -eq 2) "duplicate --json exit=$($uDupJson.ExitCode)"
+    $uDupJsonObj = Parse-JsonOutput $uDupJson 'duplicate-json'
+    Assert-True ($uDupJsonObj.ok -eq $false -and $uDupJsonObj.exitCode -eq 2 -and $uDupJsonObj.diagnostics[0].code -eq 'CLI_USAGE_ERROR') 'duplicate --json payload mismatch'
+
+    Write-Output "[PASS] Usage errors including missing value before option & duplicate --json (CLI_USAGE_ERROR, exit 2)"
 
     # 11. Valid trace containing business failure, denied auth, uncertain outcome & unknown fields
     $bizRoot = Join-Path $workRoot 'valid-business-failure'

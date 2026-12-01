@@ -37,7 +37,7 @@
                  },
     "implementation":  {
                            "taskDoc":  "docs/phase5/5A-02.md",
-                           "taskDocSha256":  "eff34d7577e7b05d7d09edbca45aef45c89ca5a7986170e4dbd261bc52ebefd3",
+                           "taskDocSha256":  "87368e47fe2fefb01b4d2c0ec579553accaf22d3136baf1293e7affcde497994",
                            "files":  [
                                          {
                                              "path":  "Rug.Cli/CliModels.cs",
@@ -49,7 +49,7 @@
                                          },
                                          {
                                              "path":  "Rug.Cli/CliApp.cs",
-                                             "sha256":  "1cc1c1047badafc182b2a3790f51a9a23345127faa3e4423100349f51c6e1b88"
+                                             "sha256":  "7fe9dcbf9cd9fd526fcac53f8c101f58bc138f57c8f53f88138a2af7f15191a8"
                                          },
                                          {
                                              "path":  "Rug.Cli.Tests/Program.cs",
@@ -57,11 +57,11 @@
                                          },
                                          {
                                              "path":  "Rug.Cli.Tests/TraceInspectTests.cs",
-                                             "sha256":  "54e0f1b10b9ea75c86c08df4d51527b6a6f1ff813e35aefce8435f4e048cc087"
+                                             "sha256":  "ef3465ed2f26310d0e445cd9bd7be94ed99ab9b7ba0bfb7a75cdc42588425f91"
                                          },
                                          {
                                              "path":  "Rug.Cli.Tests/VerifyTraceCli.ps1",
-                                             "sha256":  "d8a335194da3dde42f08f3f769986c87ba4ca60d0950259cb33cbfda4b7f7700"
+                                             "sha256":  "dadc19ff9453240d12b3670648428f4a2239f6483476804909044b908d10a70a"
                                          }
                                      ],
                            "documentation":  [
@@ -75,46 +75,57 @@
                                                  },
                                                  {
                                                      "path":  "docs/phase5/5A-02.md",
-                                                     "sha256":  "eff34d7577e7b05d7d09edbca45aef45c89ca5a7986170e4dbd261bc52ebefd3"
+                                                     "sha256":  "87368e47fe2fefb01b4d2c0ec579553accaf22d3136baf1293e7affcde497994"
                                                  }
                                              ]
                        },
+    "reviewFix":  {
+                      "baseCommit":  "981e60d22701df9382f59fa1ceab424574b3587d",
+                      "findings":  [
+                                       {
+                                           "severity":  "P2",
+                                           "issue":  "Missing option value (e.g. --root --json) consumed the following option token as a path value (returning 3 / TRACE_ROOT_NOT_FOUND to stderr instead of 2 / CLI_USAGE_ERROR in single JSON), and duplicate --json flags were silently accepted.",
+                                           "fix":  "CliApp.RunTrace TakeValue now refuses to consume option lookahead tokens (-h, --help, --*), and both RunTrace and RunPluginAsync reject duplicate --json with exit 2 / CLI_USAGE_ERROR (single JSON object on stdout when --json is present).",
+                                           "verified":  "Debug/Release x64 Rug.Cli.Tests (273/273 checks each), VerifyTraceCli.ps1 (actual rug.exe), and VerifyCli.ps1 (5A-01 regression); prior TraceFileStore reader/pagination evidence from 981e60d retained."
+                                       }
+                                   ]
+                  },
     "builds":  [
                    {
                        "path":  "Rug.Cli/bin/x64/Debug/net10.0/rug.exe",
-                       "sha256":  "1e4710dcd47b4d5027f58735a47d0b303e2bf19e78ed4341c974290fe6783d9a"
+                       "sha256":  "db19c0a15f4a54ef827e6bfef4c264c8eec93166d5dee35ae12330deb48951dc"
                    },
                    {
                        "path":  "Rug.Cli/bin/x64/Debug/net10.0/rug.dll",
-                       "sha256":  "26b21dd99ab2ece6740521b9aa48c061cc78e643088a02d7840029bec5f505f0"
+                       "sha256":  "4d350b5deb69a900dd57de44fdda20d7bb164b2b4a80594bb481e19468ef664d"
                    },
                    {
                        "path":  "Rug.Cli/bin/x64/Release/net10.0/rug.exe",
-                       "sha256":  "1e4710dcd47b4d5027f58735a47d0b303e2bf19e78ed4341c974290fe6783d9a"
+                       "sha256":  "db19c0a15f4a54ef827e6bfef4c264c8eec93166d5dee35ae12330deb48951dc"
                    },
                    {
                        "path":  "Rug.Cli/bin/x64/Release/net10.0/rug.dll",
-                       "sha256":  "00ccdb4c5f45e75b290019e2f74ddc6ae28f5664874c896be60575da342596b1"
+                       "sha256":  "4f42dec1e3861fb22fff238cfe2c9924e885b527cc3bdbf830a04c82192a9089"
                    }
                ],
     "results":  {
                     "debugX64":  {
                                      "build":  "PASS (0 warnings, 0 errors, -warnaserror)",
-                                     "cliTests":  "PASS (246 checks: 77 5A-01 + 169 5A-02)",
+                                     "cliTests":  "PASS (273 checks: 77 5A-01 + 196 5A-02)",
                                      "verifyTraceCliPs1":  "PASS (11/11 blocks, actual rug.exe)",
                                      "verifyPluginCliPs1":  "PASS (12/12 blocks, 5A-01 regression)",
-                                     "executionTraceTests":  "PASS",
-                                     "traceReviewTests":  "PASS",
-                                     "uiTests":  "PASS (TracePresentation + TraceViewerPage + Shutdown + Schema/HotReload)"
+                                     "executionTraceTests":  "PASS (retained from 981e60d)",
+                                     "traceReviewTests":  "PASS (retained from 981e60d)",
+                                     "uiTests":  "PASS (retained from 981e60d)"
                                  },
                     "releaseX64":  {
                                        "build":  "PASS (0 warnings, 0 errors, -warnaserror)",
-                                       "cliTests":  "PASS (246 checks: 77 5A-01 + 169 5A-02)",
+                                       "cliTests":  "PASS (273 checks: 77 5A-01 + 196 5A-02)",
                                        "verifyTraceCliPs1":  "PASS (11/11 blocks, actual rug.exe)",
                                        "verifyPluginCliPs1":  "PASS (12/12 blocks, 5A-01 regression)",
-                                       "executionTraceTests":  "PASS",
-                                       "traceReviewTests":  "PASS",
-                                       "uiTests":  "PASS (TracePresentation + TraceViewerPage + Shutdown + Schema/HotReload)"
+                                       "executionTraceTests":  "PASS (retained from 981e60d)",
+                                       "traceReviewTests":  "PASS (retained from 981e60d)",
+                                       "uiTests":  "PASS (retained from 981e60d)"
                                    }
                 },
     "evidenceLogs":  [
@@ -181,6 +192,38 @@
                          {
                              "path":  "artifacts/5a02-evidence/sample-json-release-x64.json",
                              "sha256":  "a8f4ae6c15e8bde651bbfb26aba18eb9fde6e7c2f19e6d541f8da98d3325cc8d"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/build-cli-fix-debug-x64.log",
+                             "sha256":  "aa170bb162b1793d6c0f6e16b8ce8e54172c07eb6781d08073d9a0f86ccedbda"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/build-cli-fix-release-x64.log",
+                             "sha256":  "dce001866547f565cd4edface66d71ee7b620a725fa0a3787252f097047199d2"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/cli-tests-fix-debug-x64.log",
+                             "sha256":  "f542ac7b9898e259307975c9818361e052554bdaa91bb685c05d92a943d0c59a"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/cli-tests-fix-release-x64.log",
+                             "sha256":  "f542ac7b9898e259307975c9818361e052554bdaa91bb685c05d92a943d0c59a"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/verify-trace-cli-fix-debug-x64.log",
+                             "sha256":  "420491710b4ddb90b931cecf57636beb337811e995e7716ea732c8d370af8d04"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/verify-trace-cli-fix-release-x64.log",
+                             "sha256":  "0b7a53be7bfbe6f096075679ddf1267c347cfeb97a461788c75b9c477bffc3ab"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/verify-plugin-cli-fix-debug-x64.log",
+                             "sha256":  "a31c61b34842fc93c291734c0c626a8059263bef1c315f36a8fefa6b104fd4f8"
+                         },
+                         {
+                             "path":  "artifacts/5a02-evidence/verify-plugin-cli-fix-release-x64.log",
+                             "sha256":  "772a2b8629894b4b8bd6535600bd82df07df5171f46d9476307371f89cea874d"
                          }
                      ]
 }

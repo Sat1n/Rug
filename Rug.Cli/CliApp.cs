@@ -184,6 +184,8 @@ public static class CliApp
             }
             if (!endOfOptions && arg == "--json")
             {
+                if (json)
+                    return EmitPluginUsageError(stdout, stderr, json: true, "Option '--json' cannot be specified more than once.");
                 json = true;
                 continue;
             }
@@ -248,6 +250,8 @@ public static class CliApp
             }
             if (arg == "--json")
             {
+                if (json)
+                    return EmitTraceUsageError(stdout, stderr, json: true, "Option '--json' cannot be specified more than once.");
                 json = true;
                 continue;
             }
@@ -265,7 +269,10 @@ public static class CliApp
             {
                 if (inlineValue is not null) return inlineValue;
                 if (i + 1 >= args.Length) return null;
-                return args[++i];
+                string next = args[i + 1];
+                if (IsOptionToken(next)) return null;
+                i++;
+                return next;
             }
 
             switch (option)
@@ -536,6 +543,9 @@ public static class CliApp
 
     private static bool IsHelpToken(string arg) =>
         arg is "-h" or "--help";
+
+    private static bool IsOptionToken(string arg) =>
+        IsHelpToken(arg) || arg.StartsWith("--", StringComparison.Ordinal);
 
     private static string FormatLocation(string? file, int? line, int? column)
     {

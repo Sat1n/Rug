@@ -86,6 +86,11 @@ internal static class TraceInspectTests
                 ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "--limit", "10", "--limit", "20"],
                 ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "--unknown-flag"],
                 ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "extra-pos"],
+                ["trace", "inspect", "--root", "--session", s, "--trace", t],
+                ["trace", "inspect", "--session", s, "--trace", t, "--root", "--unknown-flag"],
+                ["trace", "inspect", "--session", s, "--trace", t, "--root", "--help"],
+                ["trace", "inspect", "--session", s, "--trace", t, "--root", "-h"],
+                ["trace", "inspect", "--root=", "--session", s, "--trace", t],
             ];
 
             foreach (string[] bad in badInvocations)
@@ -95,15 +100,46 @@ internal static class TraceInspectTests
                     $"expected usage error exit 2 for [{string.Join(' ', bad)}], got exit={r.ExitCode}, stderr={r.StdErr}");
             }
 
-            var badJson = await RunCliAsync("trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "--limit", "300", "--json");
-            Check(badJson.ExitCode == CliExitCodes.UsageError, "usage --json must exit 2");
-            using JsonDocument doc = ParseSingleJson(badJson.StdOut, badJson.StdErr, "trace usage --json");
-            Check(doc.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
-                  doc.RootElement.GetProperty("command").GetString() == TraceInspectReport.CommandName &&
-                  !doc.RootElement.GetProperty("ok").GetBoolean() &&
-                  doc.RootElement.GetProperty("exitCode").GetInt32() == 2 &&
-                  doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.UsageError,
-                "trace usage --json payload mismatch");
+            string[][] badJsonInvocations =
+            [
+                ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "--limit", "300", "--json"],
+                ["trace", "inspect", "--session", s, "--trace", t, "--root", "--json"],
+                ["trace", "inspect", "--root", "--session", s, "--trace", t, "--json"],
+                ["trace", "inspect", "--root=", "--session", s, "--trace", t, "--json"],
+                ["trace", "inspect", "--root", sampleRoot, "--session", "--json", "--trace", t],
+                ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", "--json"],
+                ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "--operation-id", "--json"],
+                ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "--after-sequence", "--json"],
+                ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "--limit", "--json"],
+                ["trace", "inspect", "--root", sampleRoot, "--session", s, "--trace", t, "--json", "--json"],
+            ];
+
+            foreach (string[] badJsonArgs in badJsonInvocations)
+            {
+                var badJson = await RunCliAsync(badJsonArgs);
+                string label = string.Join(' ', badJsonArgs);
+                Check(badJson.ExitCode == CliExitCodes.UsageError, $"usage --json must exit 2 for [{label}], got {badJson.ExitCode}");
+                using JsonDocument doc = ParseSingleJson(badJson.StdOut, badJson.StdErr, label);
+                Check(doc.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+                      doc.RootElement.GetProperty("command").GetString() == TraceInspectReport.CommandName &&
+                      !doc.RootElement.GetProperty("ok").GetBoolean() &&
+                      doc.RootElement.GetProperty("exitCode").GetInt32() == 2 &&
+                      doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.UsageError,
+                    $"trace usage --json payload mismatch for [{label}]");
+            }
+
+            // Duplicate --json on plugin validate must also return 2 / CLI_USAGE_ERROR in single JSON
+            string validPluginDir = Path.Combine(repoRoot, "plugins", "recovery_probe");
+            var dupPluginJson = await RunCliAsync("plugin", "validate", validPluginDir, "--json", "--json");
+            Check(dupPluginJson.ExitCode == CliExitCodes.UsageError, "duplicate --json on plugin validate must exit 2");
+            using (JsonDocument doc = ParseSingleJson(dupPluginJson.StdOut, dupPluginJson.StdErr, "plugin dup --json"))
+            {
+                Check(doc.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+                      doc.RootElement.GetProperty("command").GetString() == PluginValidationReport.CommandName &&
+                      doc.RootElement.GetProperty("exitCode").GetInt32() == 2 &&
+                      doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.UsageError,
+                    "plugin duplicate --json payload mismatch");
+            }
         }
 
         // 2. Controlled sample: read-only check, small-page pagination, operationId filter, host parity, --opt=value, Unicode+space root
@@ -286,7 +322,7 @@ internal static class TraceInspectTests
             Check(SnapshotsEqual(beforeSnapshot, afterSnapshot),
                 "trace inspect mutated or added files in sample trace root!");
 
-            // 2f. Copy sample to Chinese + space root path
+            // 2f. Copy sample to Chinese + space root path (verify both --root <dir> and --root=<dir>)
             string cnRoot = Path.Combine(traceWorkRoot, "中文 轨迹 根目录", "sample 副本");
             CopyDirectory(sampleRoot, cnRoot);
             var cnRes = await RunCliAsync(
@@ -301,6 +337,19 @@ internal static class TraceInspectTests
                 Check(doc.RootElement.GetProperty("query").GetProperty("root").GetString() == cnRoot &&
                       doc.RootElement.GetProperty("events").GetArrayLength() == 3,
                     "Chinese+space root payload mismatch");
+
+            var cnInlineRes = await RunCliAsync(
+                "trace", "inspect",
+                $"--root={cnRoot}",
+                $"--session={SampleSessionId}",
+                $"--trace={SampleRunTraceId}",
+                "--limit=3",
+                "--json");
+            Check(cnInlineRes.ExitCode == 0, "Chinese+space --root=<dir> inspect failed");
+            using (JsonDocument doc = ParseSingleJson(cnInlineRes.StdOut, cnInlineRes.StdErr, "cn inline root"))
+                Check(doc.RootElement.GetProperty("query").GetProperty("root").GetString() == cnRoot &&
+                      doc.RootElement.GetProperty("events").GetArrayLength() == 3,
+                    "Chinese+space --root=<dir> payload mismatch");
         }
 
         // 3. Integrity & error status matrix via temporary copies
