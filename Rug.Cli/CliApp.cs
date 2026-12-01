@@ -17,20 +17,23 @@ public static class CliApp
           plugin validate <directory> [--json]   Validate a plugin directory without running Lua.
           trace inspect --root <dir> --session <GUID> --trace <GUID> [options]
                                                  Inspect an offline persisted execution trace.
+          vision match --image <img.png> --template <tmpl.png> [options]
+                                                 Match a template PNG against a screenshot PNG via OpenCV.
 
         Examples:
           rug plugin validate .\plugins\demo_arknights
           rug plugin validate .\plugins\demo_arknights --json
           rug trace inspect --root .\tests\samples\execution-trace --session <GUID> --trace <GUID> --json
+          rug vision match --image .\scene.png --template .\target.png --roi 40,30,200,150 --threshold 0.8 --json
 
         Options:
           -h, --help                             Show help information.
 
         Exit codes:
-          0  Validation passed / Valid trace (or help shown)
-          1  Plugin invalid / Trace incomplete, corrupt, unsupported or capacity exceeded
+          0  Validation passed / Valid trace / Match completed (Matched or NoMatch) / Help shown
+          1  Plugin invalid / Trace incomplete, corrupt, unsupported or over limit / Bad PNG, oversized PNG or ROI out of bounds
           2  Command usage error
-          3  Path or trace not found / Read or runtime environment failure
+          3  Path, file or trace not found / Native dependency missing / Read or runtime environment failure
         """;
 
     private const string PluginHelp = """
@@ -103,8 +106,48 @@ public static class CliApp
           3  NotFound (root or trace missing) | IO / runtime failure
         """;
 
+    private const string VisionHelp = """
+        Usage:
+          rug vision <subcommand> [options]
+
+        Subcommands:
+          match --image <img.png> --template <tmpl.png> [--roi <x,y,w,h>] [--threshold <0..1>] [--json]
+                Run offline OpenCV template matching on two local PNG files via Rug.UI.Core.
+
+        Options:
+          -h, --help   Show help information.
+        """;
+
+    private const string VisionMatchHelp = """
+        Usage:
+          rug vision match --image <screenshot.png> --template <template.png>
+            [--roi <x,y,width,height>] [--threshold <0..1>] [--json]
+
+        Description:
+          Reuses Rug.UI.Core.Services.TemplateMatchService (backed by Rug.Core.dll / OpenCV).
+          ROI uses original-image physical pixels and must fit completely inside the image.
+          All match boxes (x, y, width, height) are reported in original-image physical pixels.
+          Input limits: 16 MiB/PNG, max 8192 px per side, max 16,777,216 decoded pixels (64 MiB BGRA8).
+          Native match result capacity is 64; reaching 64 emits a truncation warning.
+
+        Options:
+          --image <path>          Target screenshot PNG path (required).
+          --template <path>       Template PNG path (required).
+          --roi <x,y,w,h>         Optional physical-pixel ROI (x>=0, y>=0, w>0, h>0, inside image).
+          --threshold <0..1>      Match threshold in [0, 1] (default: 0.8).
+          --json                  Emit a single JSON object (schemaVersion=1) to stdout.
+          -h, --help              Show help information.
+
+        Exit codes:
+          0  Match completed (result=Matched or result=NoMatch)
+          1  Corrupt/non-PNG image, file/pixel limit exceeded, or ROI out of image bounds
+          2  Command usage error (missing/duplicate/unknown flag, malformed ROI, invalid threshold)
+          3  File not found, path is a directory, native dependency missing, or IO/runtime failure
+        """;
+
     public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr,
-        PluginUpdatePipeline? pipeline = null, TraceLimits? traceLimits = null, CancellationToken token = default)
+        PluginUpdatePipeline? pipeline = null, TraceLimits? traceLimits = null, VisionMatcher? visionMatcher = null,
+        CancellationToken token = default)
     {
         bool jsonRequested = HasJsonFlag(args);
 
@@ -127,6 +170,12 @@ public static class CliApp
                     if (args.Length == 3 && args[2].Equals("inspect", StringComparison.OrdinalIgnoreCase))
                     { stdout.WriteLine(TraceInspectHelp); return CliExitCodes.Valid; }
                 }
+                if (args[1].Equals("vision", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (args.Length == 2) { stdout.WriteLine(VisionHelp); return CliExitCodes.Valid; }
+                    if (args.Length == 3 && args[2].Equals("match", StringComparison.OrdinalIgnoreCase))
+                    { stdout.WriteLine(VisionMatchHelp); return CliExitCodes.Valid; }
+                }
                 return EmitPluginUsageError(stdout, stderr, jsonRequested, $"Unknown help topic '{string.Join(' ', args.Skip(1))}'.");
             }
             stdout.WriteLine(RootHelp);
@@ -138,6 +187,9 @@ public static class CliApp
 
         if (args[0].Equals("trace", StringComparison.OrdinalIgnoreCase))
             return RunTrace(args, stdout, stderr, jsonRequested, traceLimits);
+
+        if (args[0].Equals("vision", StringComparison.OrdinalIgnoreCase))
+            return await RunVisionAsync(args, stdout, stderr, jsonRequested, visionMatcher, token).ConfigureAwait(false);
 
         return EmitPluginUsageError(stdout, stderr, jsonRequested, $"Unknown command '{args[0]}'. Run 'rug --help' for usage.");
     }
@@ -354,6 +406,158 @@ public static class CliApp
         return report.ExitCode;
     }
 
+    private static async Task<int> RunVisionAsync(string[] args, TextWriter stdout, TextWriter stderr,
+        bool jsonRequested, VisionMatcher? visionMatcher, CancellationToken token)
+    {
+        if (args.Length == 1)
+            return EmitVisionUsageError(stdout, stderr, jsonRequested, "Missing subcommand for 'vision'. Run 'rug vision --help' for usage.");
+
+        if (IsHelpToken(args[1]) || args[1].Equals("help", StringComparison.OrdinalIgnoreCase))
+        {
+            if (args[1].Equals("help", StringComparison.OrdinalIgnoreCase) && args.Length == 3 &&
+                args[2].Equals("match", StringComparison.OrdinalIgnoreCase))
+            {
+                stdout.WriteLine(VisionMatchHelp);
+                return CliExitCodes.Valid;
+            }
+            if (args.Length > 2 && args[1].Equals("help", StringComparison.OrdinalIgnoreCase))
+                return EmitVisionUsageError(stdout, stderr, jsonRequested, $"Unknown vision subcommand '{args[2]}'.");
+            stdout.WriteLine(VisionHelp);
+            return CliExitCodes.Valid;
+        }
+
+        if (!args[1].Equals("match", StringComparison.OrdinalIgnoreCase))
+            return EmitVisionUsageError(stdout, stderr, jsonRequested, $"Unknown vision subcommand '{args[1]}'. Run 'rug vision --help' for usage.");
+
+        string? imagePath = null;
+        string? templatePath = null;
+        string? roiRaw = null;
+        float? threshold = null;
+        bool json = false;
+
+        for (int i = 2; i < args.Length; i++)
+        {
+            string arg = args[i];
+            if (IsHelpToken(arg))
+            {
+                stdout.WriteLine(VisionMatchHelp);
+                return CliExitCodes.Valid;
+            }
+            if (arg == "--json")
+            {
+                if (json)
+                    return EmitVisionUsageError(stdout, stderr, json: true, "Option '--json' cannot be specified more than once.");
+                json = true;
+                continue;
+            }
+
+            string option = arg;
+            string? inlineValue = null;
+            int eq = arg.IndexOf('=');
+            if (arg.StartsWith("--", StringComparison.Ordinal) && eq > 2)
+            {
+                option = arg[..eq];
+                inlineValue = arg[(eq + 1)..];
+            }
+
+            string? TakeValue()
+            {
+                if (inlineValue is not null) return inlineValue;
+                if (i + 1 >= args.Length) return null;
+                string next = args[i + 1];
+                if (IsOptionToken(next)) return null;
+                i++;
+                return next;
+            }
+
+            switch (option)
+            {
+                case "--image":
+                    if (imagePath is not null) return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Option '--image' cannot be specified more than once.");
+                    imagePath = TakeValue();
+                    if (string.IsNullOrWhiteSpace(imagePath)) return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Option '--image' requires a non-empty PNG file path.");
+                    break;
+                case "--template":
+                    if (templatePath is not null) return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Option '--template' cannot be specified more than once.");
+                    templatePath = TakeValue();
+                    if (string.IsNullOrWhiteSpace(templatePath)) return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Option '--template' requires a non-empty PNG file path.");
+                    break;
+                case "--roi":
+                    if (roiRaw is not null) return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Option '--roi' cannot be specified more than once.");
+                    roiRaw = TakeValue();
+                    if (string.IsNullOrWhiteSpace(roiRaw)) return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Option '--roi' requires '<x,y,width,height>' in physical pixels.");
+                    break;
+                case "--threshold":
+                {
+                    if (threshold.HasValue) return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Option '--threshold' cannot be specified more than once.");
+                    string? raw = TakeValue();
+                    if (string.IsNullOrWhiteSpace(raw) || raw != raw.Trim() ||
+                        !float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
+                        !float.IsFinite(parsed) || parsed < 0f || parsed > 1f)
+                        return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Option '--threshold' requires a finite number between 0 and 1.");
+                    threshold = parsed;
+                    break;
+                }
+                default:
+                    string kind = arg.StartsWith('-') ? "option" : "argument";
+                    return EmitVisionUsageError(stdout, stderr, json || jsonRequested, $"Unknown {kind} '{arg}'. Run 'rug vision match --help' for usage.");
+            }
+        }
+
+        if (imagePath is null)
+            return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Missing required option '--image <screenshot.png>'.");
+        if (templatePath is null)
+            return EmitVisionUsageError(stdout, stderr, json || jsonRequested, "Missing required option '--template <template.png>'.");
+
+        Rect? roi = null;
+        if (roiRaw is not null)
+        {
+            if (!TryParseRoi(roiRaw, out Rect parsedRoi, out string? roiError))
+                return EmitVisionUsageError(stdout, stderr, json || jsonRequested, roiError!);
+            roi = parsedRoi;
+        }
+
+        VisionMatcher matcher = visionMatcher ?? new VisionMatcher();
+        VisionMatchReport report = await matcher.MatchAsync(
+            imagePath,
+            templatePath,
+            roi,
+            threshold ?? VisionMatcher.DefaultThreshold,
+            token).ConfigureAwait(false);
+        WriteVisionReport(report, json, stdout, stderr);
+        return report.ExitCode;
+    }
+
+    private static bool TryParseRoi(string raw, out Rect roi, out string? error)
+    {
+        roi = default;
+        error = null;
+        string[] parts = raw.Split(',');
+        if (parts.Length != 4)
+        {
+            error = $"Invalid '--roi' value '{raw}'. Expected 'x,y,width,height' (4 integers).";
+            return false;
+        }
+        Span<int> vals = stackalloc int[4];
+        for (int i = 0; i < 4; i++)
+        {
+            string part = parts[i];
+            if (part.Length == 0 || part != part.Trim() ||
+                !int.TryParse(part, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out vals[i]))
+            {
+                error = $"Invalid '--roi' value '{raw}'. Expected 4 base-10 integers 'x,y,width,height'.";
+                return false;
+            }
+        }
+        if (vals[0] < 0 || vals[1] < 0 || vals[2] <= 0 || vals[3] <= 0)
+        {
+            error = $"Invalid '--roi' value '{raw}'. Requires x >= 0, y >= 0, width > 0, height > 0.";
+            return false;
+        }
+        roi = new Rect(vals[0], vals[1], vals[2], vals[3]);
+        return true;
+    }
+
     private static void WritePluginReport(PluginValidationReport report, bool json, TextWriter stdout, TextWriter stderr)
     {
         if (json)
@@ -521,6 +725,73 @@ public static class CliApp
             Summary: null,
             Page: new TracePageInfo(0, 0, TraceInspector.DefaultLimit, null, false),
             Events: [],
+            Diagnostics: [new CliDiagnostic("error", CliErrorCodes.UsageError, "cli", null, null, null, message)]);
+
+        if (json)
+            stdout.WriteLine(CliJson.Serialize(report));
+        else
+            stderr.WriteLine($"FAIL [{CliErrorCodes.UsageError}]: {message}");
+
+        return CliExitCodes.UsageError;
+    }
+
+    private static void WriteVisionReport(VisionMatchReport report, bool json, TextWriter stdout, TextWriter stderr)
+    {
+        if (json)
+        {
+            stdout.WriteLine(CliJson.Serialize(report));
+            return;
+        }
+
+        if (report.Ok)
+        {
+            string hitSummary = report.MatchCount == 1 ? "1 hit" : $"{report.MatchCount} hits";
+            stdout.WriteLine($"OK: {report.Result} ({hitSummary})");
+            if (report.Image is { } img)
+                stdout.WriteLine($"  Image: {img.Width}x{img.Height} ({report.Query.Image})");
+            if (report.Template is { } tmpl)
+                stdout.WriteLine($"  Template: {tmpl.Width}x{tmpl.Height} ({report.Query.Template})");
+            if (report.EffectiveRoi is { } eff)
+                stdout.WriteLine($"  ROI ({report.CoordinateSpace}): x={eff.X}, y={eff.Y}, width={eff.Width}, height={eff.Height}");
+            stdout.WriteLine($"  Threshold: {report.Threshold.ToString("0.####", CultureInfo.InvariantCulture)} (capacity={report.ResultCapacity})");
+            if (report.ReachedResultLimit && !string.IsNullOrEmpty(report.LimitWarning))
+                stdout.WriteLine($"  Warning: {report.LimitWarning}");
+            for (int i = 0; i < report.Matches.Count; i++)
+            {
+                VisionMatchBox m = report.Matches[i];
+                stdout.WriteLine($"  #{i + 1}: x={m.X} y={m.Y} width={m.Width} height={m.Height} score={m.Score.ToString("0.######", CultureInfo.InvariantCulture)}");
+            }
+            return;
+        }
+
+        foreach (CliDiagnostic diagnostic in report.Diagnostics)
+        {
+            stderr.WriteLine(string.IsNullOrEmpty(diagnostic.File)
+                ? $"FAIL [{diagnostic.Code}]: {diagnostic.Message}"
+                : $"FAIL [{diagnostic.Code}] {diagnostic.File}: {diagnostic.Message}");
+        }
+    }
+
+    private static int EmitVisionUsageError(TextWriter stdout, TextWriter stderr, bool json, string message)
+    {
+        var report = new VisionMatchReport(
+            VisionMatchReport.CurrentSchemaVersion,
+            VisionMatchReport.CommandName,
+            Ok: false,
+            ExitCode: CliExitCodes.UsageError,
+            Result: "Error",
+            Query: new VisionMatchQuery(null, null, null, VisionMatcher.DefaultThreshold),
+            Image: null,
+            Template: null,
+            EffectiveRoi: null,
+            Threshold: VisionMatcher.DefaultThreshold,
+            CoordinateSpace: VisionMatchReport.PhysicalPixelSpace,
+            MatchCount: 0,
+            ResultCapacity: VisionMatcher.ResultCapacity,
+            ReachedResultLimit: false,
+            LimitWarning: null,
+            Limits: VisionMatcher.DefaultLimits,
+            Matches: [],
             Diagnostics: [new CliDiagnostic("error", CliErrorCodes.UsageError, "cli", null, null, null, message)]);
 
         if (json)

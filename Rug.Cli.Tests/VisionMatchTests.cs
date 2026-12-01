@@ -1,0 +1,491 @@
+#nullable enable
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text.Json;
+using Rug.Cli;
+using Rug.UI.Core.Native;
+
+internal static class VisionMatchTests
+{
+    private static readonly uint[] CrcTable = BuildCrcTable();
+
+    public static async Task<int> RunAsync(string tempRoot)
+    {
+        int checks = 0;
+        void Check(bool condition, string message)
+        {
+            checks++;
+            if (!condition) throw new InvalidOperationException("5A-03 CLI test failed: " + message);
+        }
+
+        static async Task<(int ExitCode, string StdOut, string StdErr)> RunCliAsync(VisionMatcher? matcher, params string[] cliArgs)
+        {
+            var stdout = new StringWriter();
+            var stderr = new StringWriter();
+            int code = await CliApp.RunAsync(cliArgs, stdout, stderr, visionMatcher: matcher);
+            return (code, stdout.ToString(), stderr.ToString());
+        }
+
+        static JsonDocument ParseSingleJson(string stdout, string stderr, string context)
+        {
+            if (!string.IsNullOrEmpty(stderr))
+                throw new InvalidOperationException($"{context}: expected empty stderr under --json, got: {stderr}");
+            string trimmed = stdout.Trim();
+            if (string.IsNullOrEmpty(trimmed))
+                throw new InvalidOperationException($"{context}: empty stdout under --json");
+            return JsonDocument.Parse(trimmed);
+        }
+
+        string workDir = Path.Combine(tempRoot, "vision-5a03");
+        Directory.CreateDirectory(workDir);
+
+        // Generate real deterministic textured PNG fixtures
+        const int SceneW = 240, SceneH = 180;
+        const int TargetW = 24, TargetH = 18;
+        const int TargetX = 113, TargetY = 77;
+
+        byte[] templateBgra = CreateMarkerBgra(TargetW, TargetH);
+        byte[] sceneBgra = CreateBackgroundBgra(SceneW, SceneH);
+        Blit(sceneBgra, SceneW, templateBgra, TargetW, TargetH, TargetX, TargetY);
+
+        string scenePath = Path.Combine(workDir, "scene.png");
+        string templatePath = Path.Combine(workDir, "template.png");
+        await File.WriteAllBytesAsync(scenePath, EncodePngBgra(sceneBgra, SceneW, SceneH));
+        await File.WriteAllBytesAsync(templatePath, EncodePngBgra(templateBgra, TargetW, TargetH));
+
+        // 1. Help & usage errors (exit 0 / exit 2)
+        {
+            var h0 = await RunCliAsync(null, "--help");
+            Check(h0.ExitCode == 0 && h0.StdOut.Contains("rug vision match"), "root --help missing rug vision match");
+
+            var h1 = await RunCliAsync(null, "vision", "--help");
+            Check(h1.ExitCode == 0 && h1.StdOut.Contains("match --image"), "vision --help mismatch");
+
+            var h2 = await RunCliAsync(null, "vision", "help", "match");
+            Check(h2.ExitCode == 0 && h2.StdOut.Contains("TemplateMatchService"), "vision help match mismatch");
+
+            var h3 = await RunCliAsync(null, "vision", "match", "--help");
+            Check(h3.ExitCode == 0 && h3.StdOut.Contains("--roi") && h3.StdOut.Contains("--threshold") && h3.StdOut.Contains("64"),
+                "vision match --help mismatch");
+
+            string[][] badHuman =
+            [
+                ["vision"],
+                ["vision", "unknown"],
+                ["vision", "help", "unknown"],
+                ["vision", "match"],
+                ["vision", "match", "--image", scenePath],
+                ["vision", "match", "--template", templatePath],
+                ["vision", "match", "--image", "--template", templatePath],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "1,2,3"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "0,0,0,10"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "0,0,10,0"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "-1,0,10,10"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "a,b,c,d"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--threshold", "-0.01"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--threshold", "1.01"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--threshold", "NaN"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--threshold", "Infinity"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--threshold", "abc"],
+                ["vision", "match", "--image", scenePath, "--image", scenePath, "--template", templatePath],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--unknown"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "extra"],
+            ];
+            foreach (string[] bad in badHuman)
+            {
+                var r = await RunCliAsync(null, bad);
+                Check(r.ExitCode == CliExitCodes.UsageError && r.StdErr.Contains(CliErrorCodes.UsageError),
+                    $"expected usage error exit 2 for [{string.Join(' ', bad)}], got exit={r.ExitCode}");
+            }
+
+            string[][] badJson =
+            [
+                ["vision", "match", "--template", templatePath, "--image", "--json"],
+                ["vision", "match", "--image", scenePath, "--template", "--json"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "--json"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--threshold", "--json"],
+                ["vision", "match", "--image=", "--template", templatePath, "--json"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--threshold", "1.5", "--json"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "0,0,-5,10", "--json"],
+                ["vision", "match", "--image", scenePath, "--template", templatePath, "--json", "--json"],
+            ];
+            foreach (string[] bad in badJson)
+            {
+                var r = await RunCliAsync(null, bad);
+                string label = string.Join(' ', bad);
+                Check(r.ExitCode == CliExitCodes.UsageError, $"expected exit 2 for [{label}], got {r.ExitCode}");
+                using JsonDocument doc = ParseSingleJson(r.StdOut, r.StdErr, label);
+                Check(doc.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+                      doc.RootElement.GetProperty("command").GetString() == VisionMatchReport.CommandName &&
+                      !doc.RootElement.GetProperty("ok").GetBoolean() &&
+                      doc.RootElement.GetProperty("exitCode").GetInt32() == 2 &&
+                      doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.UsageError,
+                    $"vision usage --json payload mismatch for [{label}]");
+            }
+        }
+
+        // 2. Real OpenCV: full-image match, non-zero offset ROI match (exact same original coords), ROI excluding target (NoMatch, exit 0)
+        {
+            var fullRes = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", templatePath, "--json");
+            Check(fullRes.ExitCode == 0, $"full-image real OpenCV match failed: exit={fullRes.ExitCode}, out={fullRes.StdOut}, err={fullRes.StdErr}");
+            int fullX, fullY, fullW, fullH;
+            using (JsonDocument doc = ParseSingleJson(fullRes.StdOut, fullRes.StdErr, "full match"))
+            {
+                JsonElement root = doc.RootElement;
+                Check(root.GetProperty("schemaVersion").GetInt32() == 1 &&
+                      root.GetProperty("command").GetString() == VisionMatchReport.CommandName &&
+                      root.GetProperty("ok").GetBoolean() &&
+                      root.GetProperty("exitCode").GetInt32() == 0 &&
+                      root.GetProperty("result").GetString() == "Matched" &&
+                      root.GetProperty("image").GetProperty("width").GetInt32() == SceneW &&
+                      root.GetProperty("image").GetProperty("height").GetInt32() == SceneH &&
+                      root.GetProperty("template").GetProperty("width").GetInt32() == TargetW &&
+                      root.GetProperty("template").GetProperty("height").GetInt32() == TargetH &&
+                      root.GetProperty("effectiveRoi").GetProperty("x").GetInt32() == 0 &&
+                      root.GetProperty("effectiveRoi").GetProperty("y").GetInt32() == 0 &&
+                      root.GetProperty("effectiveRoi").GetProperty("width").GetInt32() == SceneW &&
+                      root.GetProperty("effectiveRoi").GetProperty("height").GetInt32() == SceneH &&
+                      Math.Abs(root.GetProperty("threshold").GetDouble() - 0.8) < 1e-5 &&
+                      root.GetProperty("coordinateSpace").GetString() == VisionMatchReport.PhysicalPixelSpace &&
+                      root.GetProperty("matchCount").GetInt32() == 1 &&
+                      !root.GetProperty("reachedResultLimit").GetBoolean() &&
+                      root.GetProperty("limitWarning").ValueKind == JsonValueKind.Null,
+                    $"full match summary mismatch: {fullRes.StdOut}");
+
+                JsonElement m = root.GetProperty("matches")[0];
+                fullX = m.GetProperty("x").GetInt32();
+                fullY = m.GetProperty("y").GetInt32();
+                fullW = m.GetProperty("width").GetInt32();
+                fullH = m.GetProperty("height").GetInt32();
+                double score = m.GetProperty("score").GetDouble();
+                Check(fullX == TargetX && fullY == TargetY && fullW == TargetW && fullH == TargetH && score >= 0.99,
+                    $"full match box mismatch: ({fullX},{fullY},{fullW},{fullH}) score={score}");
+            }
+
+            // Non-zero offset ROI containing the target: must add offset ONCE and match full-image coords identically
+            var roiRes = await RunCliAsync(null, "vision", "match",
+                $"--image={scenePath}", $"--template={templatePath}", "--roi=60,40,120,90", "--threshold=0.9", "--json");
+            Check(roiRes.ExitCode == 0, $"ROI match failed: exit={roiRes.ExitCode}, out={roiRes.StdOut}");
+            using (JsonDocument doc = ParseSingleJson(roiRes.StdOut, roiRes.StdErr, "roi match"))
+            {
+                JsonElement root = doc.RootElement;
+                Check(root.GetProperty("result").GetString() == "Matched" &&
+                      root.GetProperty("effectiveRoi").GetProperty("x").GetInt32() == 60 &&
+                      root.GetProperty("effectiveRoi").GetProperty("y").GetInt32() == 40 &&
+                      root.GetProperty("effectiveRoi").GetProperty("width").GetInt32() == 120 &&
+                      root.GetProperty("effectiveRoi").GetProperty("height").GetInt32() == 90 &&
+                      root.GetProperty("matchCount").GetInt32() == 1,
+                    $"ROI match summary mismatch: {roiRes.StdOut}");
+                JsonElement m = root.GetProperty("matches")[0];
+                Check(m.GetProperty("x").GetInt32() == fullX &&
+                      m.GetProperty("y").GetInt32() == fullY &&
+                      m.GetProperty("width").GetInt32() == fullW &&
+                      m.GetProperty("height").GetInt32() == fullH &&
+                      m.GetProperty("score").GetDouble() >= 0.99,
+                    $"ROI match coordinates drifted from full-image ({fullX},{fullY},{fullW},{fullH}): {roiRes.StdOut}");
+            }
+
+            // Non-zero offset ROI excluding target -> exit 0, result = NoMatch
+            var noMatchRes = await RunCliAsync(null, "vision", "match",
+                "--image", scenePath, "--template", templatePath, "--roi", "10,10,80,50", "--json");
+            Check(noMatchRes.ExitCode == 0, $"ROI NoMatch must exit 0, got {noMatchRes.ExitCode}");
+            using (JsonDocument doc = ParseSingleJson(noMatchRes.StdOut, noMatchRes.StdErr, "roi no-match"))
+            {
+                JsonElement root = doc.RootElement;
+                Check(root.GetProperty("ok").GetBoolean() &&
+                      root.GetProperty("exitCode").GetInt32() == 0 &&
+                      root.GetProperty("result").GetString() == "NoMatch" &&
+                      root.GetProperty("matchCount").GetInt32() == 0 &&
+                      root.GetProperty("matches").GetArrayLength() == 0 &&
+                      root.GetProperty("effectiveRoi").GetProperty("x").GetInt32() == 10 &&
+                      root.GetProperty("effectiveRoi").GetProperty("y").GetInt32() == 10,
+                    $"NoMatch payload mismatch: {noMatchRes.StdOut}");
+            }
+
+            // Human-readable output checks (Matched and NoMatch)
+            var humanMatch = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "60,40,120,90");
+            Check(humanMatch.ExitCode == 0 && string.IsNullOrEmpty(humanMatch.StdErr) &&
+                  humanMatch.StdOut.Contains("OK: Matched (1 hit)") &&
+                  humanMatch.StdOut.Contains($"x={TargetX} y={TargetY} width={TargetW} height={TargetH}"),
+                $"human match output mismatch:\n{humanMatch.StdOut}");
+
+            var humanNoMatch = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "10,10,80,50");
+            Check(humanNoMatch.ExitCode == 0 && string.IsNullOrEmpty(humanNoMatch.StdErr) &&
+                  humanNoMatch.StdOut.Contains("OK: NoMatch (0 hits)"),
+                $"human NoMatch output mismatch:\n{humanNoMatch.StdOut}");
+
+            // Chinese + space path check with real OpenCV
+            string cnDir = Path.Combine(workDir, "中文 视觉 目录");
+            Directory.CreateDirectory(cnDir);
+            string cnScene = Path.Combine(cnDir, "场景 截图.png");
+            string cnTmpl = Path.Combine(cnDir, "目标 模板.png");
+            File.Copy(scenePath, cnScene, overwrite: true);
+            File.Copy(templatePath, cnTmpl, overwrite: true);
+            var cnRes = await RunCliAsync(null, "vision", "match", "--image", cnScene, "--template", cnTmpl, "--json");
+            Check(cnRes.ExitCode == 0, $"Chinese+space OpenCV match failed: {cnRes.StdOut}");
+            using (JsonDocument doc = ParseSingleJson(cnRes.StdOut, cnRes.StdErr, "cn match"))
+                Check(doc.RootElement.GetProperty("result").GetString() == "Matched" &&
+                      doc.RootElement.GetProperty("matches")[0].GetProperty("x").GetInt32() == TargetX &&
+                      doc.RootElement.GetProperty("matches")[0].GetProperty("y").GetInt32() == TargetY,
+                    "Chinese+space match result mismatch");
+        }
+
+        // 3. Real OpenCV hitting 64-result native capacity limit (80 copies on grid)
+        {
+            const int GridW = 220, GridH = 180, Tile = 12;
+            byte[] smallMarker = CreateMarkerBgra(Tile, Tile);
+            byte[] crowded = CreateBackgroundBgra(GridW, GridH);
+            for (int row = 0; row < 8; row++)
+                for (int col = 0; col < 10; col++)
+                    Blit(crowded, GridW, smallMarker, Tile, Tile, 10 + col * 20, 10 + row * 20);
+
+            string crowdedPath = Path.Combine(workDir, "crowded80.png");
+            string smallTmplPath = Path.Combine(workDir, "small12.png");
+            await File.WriteAllBytesAsync(crowdedPath, EncodePngBgra(crowded, GridW, GridH));
+            await File.WriteAllBytesAsync(smallTmplPath, EncodePngBgra(smallMarker, Tile, Tile));
+
+            var capJsonRes = await RunCliAsync(null, "vision", "match", "--image", crowdedPath, "--template", smallTmplPath, "--threshold", "0.95", "--json");
+            Check(capJsonRes.ExitCode == 0, $"64-cap match failed: {capJsonRes.StdOut}");
+            using (JsonDocument doc = ParseSingleJson(capJsonRes.StdOut, capJsonRes.StdErr, "64-cap"))
+            {
+                JsonElement root = doc.RootElement;
+                Check(root.GetProperty("ok").GetBoolean() &&
+                      root.GetProperty("result").GetString() == "Matched" &&
+                      root.GetProperty("matchCount").GetInt32() == VisionMatcher.ResultCapacity &&
+                      root.GetProperty("matches").GetArrayLength() == VisionMatcher.ResultCapacity &&
+                      root.GetProperty("reachedResultLimit").GetBoolean() &&
+                      !string.IsNullOrWhiteSpace(root.GetProperty("limitWarning").GetString()) &&
+                      root.GetProperty("diagnostics")[0].GetProperty("severity").GetString() == "warning" &&
+                      root.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.MatchResultLimitReached,
+                    $"64-cap JSON mismatch: {capJsonRes.StdOut}");
+            }
+
+            var capHuman = await RunCliAsync(null, "vision", "match", "--image", crowdedPath, "--template", smallTmplPath, "--threshold", "0.95");
+            Check(capHuman.ExitCode == 0 && capHuman.StdOut.Contains("OK: Matched (64 hits)") && capHuman.StdOut.Contains("Warning:"),
+                $"64-cap human output missing warning:\n{capHuman.StdOut}");
+        }
+
+        // 4. Out-of-bounds ROI, corrupt PNGs, oversized header/file, missing files, native dependency missing
+        {
+            // Out-of-bounds ROI -> exit 1, ROI_OUT_OF_BOUNDS
+            var oobRes = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "200,150,50,50", "--json");
+            Check(oobRes.ExitCode == CliExitCodes.PluginInvalid, $"OOB ROI must exit 1, got {oobRes.ExitCode}");
+            using (JsonDocument doc = ParseSingleJson(oobRes.StdOut, oobRes.StdErr, "oob roi"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.RoiOutOfBounds &&
+                      doc.RootElement.GetProperty("image").GetProperty("width").GetInt32() == SceneW,
+                    $"OOB ROI payload mismatch: {oobRes.StdOut}");
+
+            // Corrupt non-PNG bytes -> IMAGE_INVALID / TEMPLATE_INVALID (exit 1)
+            string badPng = Path.Combine(workDir, "corrupt.png");
+            await File.WriteAllTextAsync(badPng, "not-a-png-file-at-all");
+
+            var badImgRes = await RunCliAsync(null, "vision", "match", "--image", badPng, "--template", templatePath, "--json");
+            Check(badImgRes.ExitCode == 1, "corrupt image must exit 1");
+            using (JsonDocument doc = ParseSingleJson(badImgRes.StdOut, badImgRes.StdErr, "corrupt image"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImageInvalid,
+                    "corrupt image code mismatch");
+
+            var badTmplRes = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", badPng, "--json");
+            Check(badTmplRes.ExitCode == 1, "corrupt template must exit 1");
+            using (JsonDocument doc = ParseSingleJson(badTmplRes.StdOut, badTmplRes.StdErr, "corrupt template"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.TemplateInvalid,
+                    "corrupt template code mismatch");
+
+            // Valid PNG signature + valid IHDR CRC, but corrupt IDAT payload (rejected by OpenCV) -> IMAGE_INVALID / TEMPLATE_INVALID
+            string badIdatPng = Path.Combine(workDir, "corrupt-idat.png");
+            await File.WriteAllBytesAsync(badIdatPng, CreateCorruptIdatPng(32, 32));
+
+            var badIdatImg = await RunCliAsync(null, "vision", "match", "--image", badIdatPng, "--template", templatePath, "--json");
+            Check(badIdatImg.ExitCode == 1, $"corrupt-idat image exit={badIdatImg.ExitCode}");
+            using (JsonDocument doc = ParseSingleJson(badIdatImg.StdOut, badIdatImg.StdErr, "corrupt-idat image"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImageInvalid,
+                    $"corrupt-idat image code mismatch: {badIdatImg.StdOut}");
+
+            var badIdatTmpl = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", badIdatPng, "--json");
+            Check(badIdatTmpl.ExitCode == 1, $"corrupt-idat template exit={badIdatTmpl.ExitCode}");
+            using (JsonDocument doc = ParseSingleJson(badIdatTmpl.StdOut, badIdatTmpl.StdErr, "corrupt-idat template"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.TemplateInvalid,
+                    $"corrupt-idat template code mismatch: {badIdatTmpl.StdOut}");
+
+            // Oversized IHDR (10000x10000) rejected BEFORE OpenCV -> IMAGE_PIXELS_EXCEEDED
+            string bombPng = Path.Combine(workDir, "bomb-header.png");
+            await File.WriteAllBytesAsync(bombPng, CreateCorruptIdatPng(10_000, 10_000));
+            var bombRes = await RunCliAsync(null, "vision", "match", "--image", bombPng, "--template", templatePath, "--json");
+            Check(bombRes.ExitCode == 1, "oversized pixel PNG must exit 1");
+            using (JsonDocument doc = ParseSingleJson(bombRes.StdOut, bombRes.StdErr, "bomb png"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImagePixelsExceeded,
+                    $"bomb png code mismatch: {bombRes.StdOut}");
+
+            // File size limit check (with tiny custom limit)
+            var tinyLimitMatcher = new VisionMatcher(limits: new VisionImageLimits(64, 8192, 16_777_216, 67_108_864, 64));
+            var tooBigRes = await RunCliAsync(tinyLimitMatcher, "vision", "match", "--image", scenePath, "--template", templatePath, "--json");
+            Check(tooBigRes.ExitCode == 1, "oversized file must exit 1");
+            using (JsonDocument doc = ParseSingleJson(tooBigRes.StdOut, tooBigRes.StdErr, "file too large"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImageFileTooLarge,
+                    "file too large code mismatch");
+
+            // Missing files & directory-as-file -> exit 3
+            var missImg = await RunCliAsync(null, "vision", "match", "--image", Path.Combine(workDir, "missing.png"), "--template", templatePath, "--json");
+            Check(missImg.ExitCode == 3, "missing image must exit 3");
+            using (JsonDocument doc = ParseSingleJson(missImg.StdOut, missImg.StdErr, "missing image"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImageFileNotFound,
+                    "missing image code mismatch");
+
+            var missTmpl = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", Path.Combine(workDir, "missing-tmpl.png"), "--json");
+            Check(missTmpl.ExitCode == 3, "missing template must exit 3");
+            using (JsonDocument doc = ParseSingleJson(missTmpl.StdOut, missTmpl.StdErr, "missing template"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.TemplateFileNotFound,
+                    "missing template code mismatch");
+
+            var dirAsImg = await RunCliAsync(null, "vision", "match", "--image", workDir, "--template", templatePath, "--json");
+            Check(dirAsImg.ExitCode == 3, "directory-as-image must exit 3");
+            using (JsonDocument doc = ParseSingleJson(dirAsImg.StdOut, dirAsImg.StdErr, "dir as image"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImagePathNotFile,
+                    "dir as image code mismatch");
+
+            // Native dependency missing mapping (DllNotFoundException, BadImageFormatException, ErrUnsupported) -> exit 3
+            foreach (Exception simulated in new Exception[]
+            {
+                new DllNotFoundException("Unable to load DLL 'Rug.Core'"),
+                new BadImageFormatException("An attempt was made to load a program with an incorrect format."),
+                new RugNativeException(nameof(RugCoreNative.Rug_MatchTemplate), RugStatus.ErrUnsupported),
+            })
+            {
+                var brokenNative = new VisionMatcher((_, _, _, _, _) => Task.FromException<Rug.UI.Core.Models.TemplateMatchFileReport>(simulated));
+                var natRes = await RunCliAsync(brokenNative, "vision", "match", "--image", scenePath, "--template", templatePath, "--json");
+                Check(natRes.ExitCode == CliExitCodes.EnvironmentError, $"native missing must exit 3 for {simulated.GetType().Name}");
+                using JsonDocument doc = ParseSingleJson(natRes.StdOut, natRes.StdErr, simulated.GetType().Name);
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.NativeDependencyMissing,
+                    $"native missing code mismatch for {simulated.GetType().Name}: {natRes.StdOut}");
+            }
+        }
+
+        return checks;
+    }
+
+    private static byte[] CreateBackgroundBgra(int w, int h)
+    {
+        byte[] px = new byte[w * h * 4];
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4;
+                px[i + 0] = (byte)(20 + (x % 40));
+                px[i + 1] = (byte)(25 + ((y * 2) % 45));
+                px[i + 2] = (byte)(18 + ((x + y) / 3 % 35));
+                px[i + 3] = 255;
+            }
+        }
+        return px;
+    }
+
+    private static byte[] CreateMarkerBgra(int w, int h)
+    {
+        byte[] px = new byte[w * h * 4];
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4;
+                byte b, g, r;
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1)
+                { b = 20; g = 230; r = 245; } // bright yellow border
+                else if (Math.Abs(x * h - y * w) <= Math.Max(w, h))
+                { b = 250; g = 250; r = 250; } // white diagonal
+                else if (x < w / 2 && y < h / 2)
+                { b = 30; g = 40; r = 230; } // red top-left
+                else if (x >= w / 2 && y >= h / 2)
+                { b = 235; g = 210; r = 20; } // cyan bottom-right
+                else
+                { b = 150; g = 40; r = 35; } // dark blue remaining
+                px[i + 0] = b; px[i + 1] = g; px[i + 2] = r; px[i + 3] = 255;
+            }
+        }
+        return px;
+    }
+
+    private static void Blit(byte[] dst, int dstW, byte[] src, int srcW, int srcH, int ox, int oy)
+    {
+        for (int y = 0; y < srcH; y++)
+            Buffer.BlockCopy(src, y * srcW * 4, dst, ((oy + y) * dstW + ox) * 4, srcW * 4);
+    }
+
+    private static byte[] EncodePngBgra(byte[] bgra, int width, int height)
+    {
+        using var raw = new MemoryStream(height * (1 + width * 3));
+        for (int y = 0; y < height; y++)
+        {
+            raw.WriteByte(0); // filter: none
+            for (int x = 0; x < width; x++)
+            {
+                int i = (y * width + x) * 4;
+                raw.WriteByte(bgra[i + 2]); // R
+                raw.WriteByte(bgra[i + 1]); // G
+                raw.WriteByte(bgra[i + 0]); // B
+            }
+        }
+
+        using var compressed = new MemoryStream();
+        using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+            zlib.Write(raw.GetBuffer(), 0, (int)raw.Length);
+
+        using var output = new MemoryStream();
+        output.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        Span<byte> ihdr = stackalloc byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(ihdr[..4], width);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr[4..8], height);
+        ihdr[8] = 8; // bit depth
+        ihdr[9] = 2; // RGB
+        WriteChunk(output, "IHDR"u8, ihdr);
+        WriteChunk(output, "IDAT"u8, compressed.ToArray());
+        WriteChunk(output, "IEND"u8, []);
+        return output.ToArray();
+    }
+
+    private static byte[] CreateCorruptIdatPng(int width, int height)
+    {
+        using var output = new MemoryStream();
+        output.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        Span<byte> ihdr = stackalloc byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(ihdr[..4], width);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr[4..8], height);
+        ihdr[8] = 8;
+        ihdr[9] = 2;
+        WriteChunk(output, "IHDR"u8, ihdr);
+        WriteChunk(output, "IDAT"u8, [0x01, 0x02, 0x03, 0x04, 0xFF]); // invalid zlib stream
+        WriteChunk(output, "IEND"u8, []);
+        return output.ToArray();
+    }
+
+    private static void WriteChunk(Stream output, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+    {
+        Span<byte> len = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(len, data.Length);
+        output.Write(len);
+        output.Write(type);
+        output.Write(data);
+
+        uint crc = 0xFFFFFFFFu;
+        foreach (byte b in type) crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        foreach (byte b in data) crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        crc ^= 0xFFFFFFFFu;
+
+        Span<byte> crcBytes = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(crcBytes, crc);
+        output.Write(crcBytes);
+    }
+
+    private static uint[] BuildCrcTable()
+    {
+        var table = new uint[256];
+        for (uint n = 0; n < 256; n++)
+        {
+            uint c = n;
+            for (int k = 0; k < 8; k++)
+                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            table[n] = c;
+        }
+        return table;
+    }
+}

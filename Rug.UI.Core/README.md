@@ -2,7 +2,7 @@
 id: rug_ui_core
 type: logic_node
 inputs: [rug_core]
-outputs: [rug_agent, rug_ui, rug_mcp]
+outputs: [rug_agent, rug_ui, rug_mcp, rug_cli]
 tags: [host, logic, interop, vision, lua, plugins]
 ---
 
@@ -121,7 +121,7 @@ loading and the sandboxed Lua runtime. It contains no XAML.
 | `Models/Capture.cs` · `Models/WindowInfo.cs` · `Models/Geometry.cs` | `CapturedFrame` (managed BGRA8 copy) · `WindowInfo` (HWND/title/process/window+client size/DPI/**monitor name+bounds**) · `PointInt` |
 | `Contracts/Services/` | `IOcrService`, `ITemplateMatchService`, `IInputService`, `ICaptureService`, `IWindowSpyService`, `IFileService` |
 | `Services/OcrService.cs` | Async OCR (Task.Run / MTA) from a file **or** an in-memory `CapturedFrame`; engine = WinRT or Paddle by discovered id; frees native memory |
-| `Services/TemplateMatchService.cs` | Async template match over `Rug_MatchTemplate`, accepting a file or pinned managed BGRA frame |
+| `Services/TemplateMatchService.cs` | Async template match over `Rug_MatchTemplate`, accepting a file, pinned managed BGRA frame, or file+physical-pixel ROI (`MatchImageFileAsync` returning `TemplateMatchFileReport` with single-offset original coordinates and 64-result cap flag) |
 | `Services/VisualEngineBridge.cs` · `Services/ObservationFramePool.cs` · `Models/Observation.cs` · `Models/CaptureFacts.cs` | Shared bounded host frame leases, immutable run/frame provenance, opaque current-cache references, safe template paths and ROI transforms; [08A observation/facts contract](Observations.md) |
 | `Services/ObservedClickServices.cs` · `Models/ObservedClick.cs` · `Native/ObservedInputEnvironment.cs` · `Native/ObservedInputCoordinates.cs` | Observation-bound click with shared post-geometry cancellation/deadline, live admission and QPC guard before activation/move/down; bounded private candidate selection/ROI comparison and typed time-rejection trace facts, PMv2 input and one-shot source qualification; [08A-02B contract](ObservedClicks.md) |
 | `Models/ExecutionTrace.cs` · `Services/ExecutionTraceRecorder.cs` · `Services/TraceFileStore.cs` | Host-issued run/control trace identities, detached Gateway/lifecycle/observation summaries, bounded nonblocking producer and local checked append/query; [08B-01 contract](ExecutionTraces.md) |

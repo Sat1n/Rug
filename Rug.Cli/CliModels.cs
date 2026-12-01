@@ -54,6 +54,22 @@ public static class CliErrorCodes
     public const string TraceUnsupportedFormat = "TRACE_UNSUPPORTED_FORMAT";
     public const string TraceCapacityExceeded = "TRACE_CAPACITY_EXCEEDED";
     public const string TraceIoReadFailed = "TRACE_IO_READ_FAILED";
+
+    public const string ImageFileNotFound = "IMAGE_FILE_NOT_FOUND";
+    public const string TemplateFileNotFound = "TEMPLATE_FILE_NOT_FOUND";
+    public const string ImagePathNotFile = "IMAGE_PATH_NOT_FILE";
+    public const string TemplatePathNotFile = "TEMPLATE_PATH_NOT_FILE";
+    public const string ImageInvalid = "IMAGE_INVALID";
+    public const string TemplateInvalid = "TEMPLATE_INVALID";
+    public const string ImageFileTooLarge = "IMAGE_FILE_TOO_LARGE";
+    public const string TemplateFileTooLarge = "TEMPLATE_FILE_TOO_LARGE";
+    public const string ImagePixelsExceeded = "IMAGE_PIXELS_EXCEEDED";
+    public const string TemplatePixelsExceeded = "TEMPLATE_PIXELS_EXCEEDED";
+    public const string RoiOutOfBounds = "ROI_OUT_OF_BOUNDS";
+    public const string NativeDependencyMissing = "NATIVE_DEPENDENCY_MISSING";
+    public const string NativeMatchFailed = "NATIVE_MATCH_FAILED";
+    public const string VisionIoReadFailed = "VISION_IO_READ_FAILED";
+    public const string MatchResultLimitReached = "MATCH_RESULT_LIMIT_REACHED";
 }
 
 public sealed record CliDiagnostic(
@@ -133,6 +149,61 @@ public sealed record TraceInspectReport(
 {
     public const int CurrentSchemaVersion = 1;
     public const string CommandName = "trace.inspect";
+}
+
+public sealed record VisionRectDto(
+    int X,
+    int Y,
+    int Width,
+    int Height);
+
+public sealed record VisionImageDimensions(
+    int Width,
+    int Height);
+
+public sealed record VisionMatchQuery(
+    string? Image,
+    string? Template,
+    VisionRectDto? Roi,
+    float Threshold);
+
+public sealed record VisionImageLimits(
+    long MaxFileBytes,
+    int MaxDimension,
+    long MaxDecodedPixels,
+    long MaxDecodedFrameBytes,
+    int ResultCapacity);
+
+public sealed record VisionMatchBox(
+    int X,
+    int Y,
+    int Width,
+    int Height,
+    double Score);
+
+public sealed record VisionMatchReport(
+    int SchemaVersion,
+    string Command,
+    bool Ok,
+    int ExitCode,
+    string Result,
+    VisionMatchQuery Query,
+    VisionImageDimensions? Image,
+    VisionImageDimensions? Template,
+    VisionRectDto? EffectiveRoi,
+    float Threshold,
+    string CoordinateSpace,
+    int MatchCount,
+    int ResultCapacity,
+    bool ReachedResultLimit,
+    string? LimitWarning,
+    VisionImageLimits Limits,
+    IReadOnlyList<VisionMatchBox> Matches,
+    IReadOnlyList<CliDiagnostic> Diagnostics)
+{
+    public const int CurrentSchemaVersion = 1;
+    public const string CommandName = "vision.match";
+    public const string PhysicalPixelSpace = "image-physical-pixels";
 }
 
 internal static class CliJson

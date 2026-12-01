@@ -3,7 +3,7 @@ id: rug_cli
 type: logic_node
 inputs: [rug_ui_core]
 outputs: []
-tags: [cli, plugins, validation, trace, phase5]
+tags: [cli, plugins, validation, trace, vision, phase5]
 ---
 
 # Rug.Cli Index (L2)
@@ -92,14 +92,71 @@ With `--json`, stdout emits exactly one UTF-8 (no BOM) JSON object (`schemaVersi
 - `events`: array of host `ExecutionTraceEvent` records (enum names serialized as strings, missing fields serialized as `null`)
 - `diagnostics`: array of `{ severity, code, stage, file, line, column, message }`
 
+## 5A-03 — Fixed-image template matching (`rug vision match`)
+
+[CliApp](CliApp.cs#class:CliApp) parses `rug vision --help` and
+`rug vision match --image <screenshot.png> --template <template.png> [--roi <x,y,width,height>] [--threshold <0..1>] [--json]`.
+[VisionMatcher](VisionMatcher.cs#class:VisionMatcher) validates PNG file size, IHDR
+dimensions, chunk CRC-32, and IDAT zlib stream in managed code before invoking
+[TemplateMatchService.MatchImageFileAsync](../Rug.UI.Core/Services/TemplateMatchService.cs#class:TemplateMatchService)
+(`Rug.Core.dll` / OpenCV). Default threshold is `0.8`. ROI uses original-image physical
+pixels and must fit completely inside the image; returned hit boxes (`x`, `y`, `width`,
+`height`) are always in original-image physical pixels with ROI offset applied once.
+
+### Image & capacity limits
+
+| Boundary | Limit |
+| --- | --- |
+| PNG file size | `16 MiB` (`16,777,216` bytes) per input file |
+| Max dimension per side | `8,192` px (`width <= 8192`, `height <= 8192`) |
+| Decoded pixel budget | `16,777,216` pixels (`64 MiB` BGRA8, aligned with `ObservationLimits.MaxFrameBytes`) |
+| Native match result ceiling | `64` hits (`ITemplateMatchService.ResultCapacity`); reaching `64` sets `reachedResultLimit: true`, populates `limitWarning`, and adds warning diagnostic `MATCH_RESULT_LIMIT_REACHED` |
+
+### Windows x64 local run & native dependencies
+
+`Rug.Cli.csproj` embeds [app.manifest](app.manifest) (`activeCodePage=UTF-8` so OpenCV
+`cv::imread` resolves UTF-8/Chinese paths cleanly on Windows 10 1903+/11) and copies the
+Windows x64 native runtime DLLs from `../x64/$(Configuration)/` (excluding test-only
+`Rug.Native*.dll`) into both build (`bin/x64/<Cfg>/net10.0/`) and `dotnet publish` output
+directories. Required native DLLs alongside `rug.exe`:
+- **Release x64:** `Rug.Core.dll`, `opencv_world4.dll`, `yaml-cpp.dll`, `onnxruntime.dll`,
+  `onnxruntime_providers_shared.dll`, `libpng16.dll`, `z.dll`, `jpeg62.dll` (plus standard
+  MSVC x64 C++ Redistributable).
+- **Debug x64:** `Rug.Core.dll`, `opencv_world4d.dll`, `yaml-cppd.dll`, `onnxruntime.dll`,
+  `onnxruntime_providers_shared.dll`, `libpng16d.dll`, `zd.dll`, `jpeg62.dll` (plus Visual
+  Studio Debug CRT).
+
+### Exit code contract (`rug vision match`)
+
+| Exit code | Outcome / condition | Stable diagnostic code(s) |
+| --- | --- | --- |
+| `0` | Match completed: `result: "Matched"` or `result: "NoMatch"` (0 hits); `--help` | *(none, or warning `MATCH_RESULT_LIMIT_REACHED` at 64 hits)* |
+| `1` | Corrupt/non-PNG file, file size or decoded pixel limit exceeded, or ROI outside image bounds | `IMAGE_INVALID`, `TEMPLATE_INVALID`, `IMAGE_FILE_TOO_LARGE`, `TEMPLATE_FILE_TOO_LARGE`, `IMAGE_PIXELS_EXCEEDED`, `TEMPLATE_PIXELS_EXCEEDED`, `ROI_OUT_OF_BOUNDS` |
+| `2` | Command usage error (missing/duplicate/unknown flag, missing option value before flag, malformed ROI, invalid threshold) | `CLI_USAGE_ERROR` |
+| `3` | Image/template missing or is a directory, native DLL/OpenCV missing, or IO/runtime failure | `IMAGE_FILE_NOT_FOUND`, `TEMPLATE_FILE_NOT_FOUND`, `IMAGE_PATH_NOT_FILE`, `TEMPLATE_PATH_NOT_FILE`, `NATIVE_DEPENDENCY_MISSING`, `NATIVE_MATCH_FAILED`, `VISION_IO_READ_FAILED`, `RUNTIME_ERROR` |
+
+### JSON contract (`--json`, [VisionMatchReport](CliModels.cs#class:VisionMatchReport))
+
+With `--json`, stdout emits exactly one UTF-8 (no BOM) JSON object (`schemaVersion: 1`,
+`command: "vision.match"`) and stderr is empty:
+- `schemaVersion`, `command`, `ok`, `exitCode`, `result` (`"Matched" | "NoMatch" | "Error"`)
+- `query`: `{ image, template, roi, threshold }`
+- `image`, `template`: `{ width, height }` or `null`
+- `effectiveRoi`: `{ x, y, width, height }` in original physical pixels (or `null` on error)
+- `threshold`, `coordinateSpace` (`"image-physical-pixels"`), `matchCount`, `resultCapacity` (`64`), `reachedResultLimit`, `limitWarning`, `limits`
+- `matches`: array of `{ x, y, width, height, score }` in original-image physical pixels
+- `diagnostics`: array of `{ severity, code, stage, file, line, column, message }`
+
 ### Internal topology
 
 | Path | Responsibility |
 | --- | --- |
 | `Program.cs` | UTF-8 (no BOM) console setup and top-level dispatch |
-| `CliApp.cs` | Argument parser, `--help`, human-readable & `--json` renderers for `plugin` and `trace` |
+| `CliApp.cs` | Argument parser, `--help`, human-readable & `--json` renderers for `plugin`, `trace`, and `vision` |
 | `PluginValidator.cs` | `PluginUpdatePipeline` adapter, exception-to-diagnostic & line/column resolver |
 | `TraceInspector.cs` | Read-only `TraceFileStore.Read` adapter and status/exit-code mapper |
+| `VisionMatcher.cs` | Managed PNG header/CRC/IDAT & budget validator, ROI check, and `TemplateMatchService` adapter |
 | `CliModels.cs` | Exit codes, stable error codes, JSON DTOs and serializer options |
+| `app.manifest` | Windows UTF-8 activeCodePage manifest for native OpenCV path handling |
 
-Full contracts and acceptance records: [docs/phase5/5A-01.md](../docs/phase5/5A-01.md), [docs/phase5/5A-02.md](../docs/phase5/5A-02.md).
+Full contracts and acceptance records: [docs/phase5/5A-01.md](../docs/phase5/5A-01.md), [docs/phase5/5A-02.md](../docs/phase5/5A-02.md), [docs/phase5/5A-03.md](../docs/phase5/5A-03.md).

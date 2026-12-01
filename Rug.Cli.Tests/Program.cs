@@ -467,7 +467,9 @@ try
 
     int traceChecks = await TraceInspectTests.RunAsync(repoRoot, tempRoot);
     Console.WriteLine($"5A-02 Rug.Cli.Tests PASS ({traceChecks} checks): trace help/usage, controlled sample pagination & operationId filter parity, read-only guarantee, Incomplete/Corrupt/UnsupportedFormat/CapacityExceeded/NotFound matrix, and Valid trace business-failure/unknown preservation.");
-    Console.WriteLine($"ALL Rug.Cli.Tests PASS ({checks + traceChecks} total checks).");
+    int visionChecks = await VisionMatchTests.RunAsync(tempRoot);
+    Console.WriteLine($"5A-03 Rug.Cli.Tests PASS ({visionChecks} checks): vision help/usage, real OpenCV full-image & ROI parity, NoMatch, 64-result cap warning, Chinese+space paths, OOB ROI, corrupt PNGs, oversized header/file, missing files, and native dependency diagnostics.");
+    Console.WriteLine($"ALL Rug.Cli.Tests PASS ({checks + traceChecks + visionChecks} total checks).");
 }
 finally
 {

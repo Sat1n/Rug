@@ -13,6 +13,14 @@ public record TemplateMatchResult(int X, int Y, double Score)
     public int Height { get; init; }
 }
 
+/// <summary>Template-matching outcome against a loaded image file with optional physical-pixel ROI.</summary>
+public sealed record TemplateMatchFileReport(
+    int ImageWidth,
+    int ImageHeight,
+    Rect EffectiveRoi,
+    IReadOnlyList<TemplateMatchResult> Matches,
+    bool ReachedResultLimit);
+
 /// <summary>OCR back-end selection (mirrors the native RugOcrEngineType).</summary>
 public enum OcrEngineType
 {
