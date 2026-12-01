@@ -164,6 +164,56 @@ function New-CorruptIdatPngBytes([int]$Width, [int]$Height) {
     return $ms.ToArray()
 }
 
+function New-FilterTestPngBytes([int]$Width, [int]$Height, [byte]$FilterByte) {
+    # Build raw scanlines with valid textured RGB pixels and specified scanline filter byte (0=valid, 5=illegal)
+    $rawMs = New-Object System.IO.MemoryStream
+    for ($y = 0; $y -lt $Height; $y++) {
+        $rawMs.WriteByte($FilterByte)
+        for ($x = 0; $x -lt $Width; $x++) {
+            $rawMs.WriteByte([byte]((30 + $x * 27 + $y * 13) % 251))
+            $rawMs.WriteByte([byte]((70 + $x * 11 + $y * 29) % 251))
+            $rawMs.WriteByte([byte]((120 + ($x -bxor $y) * 31) % 251))
+        }
+    }
+    $rawBytes = $rawMs.ToArray()
+
+    # Standard zlib wrapper: CMF=0x78 FLG=0x01 + raw deflate + big-endian Adler-32
+    [uint32]$s1 = 1
+    [uint32]$s2 = 0
+    foreach ($b in $rawBytes) {
+        $s1 = ($s1 + $b) % 65521
+        $s2 = ($s2 + $s1) % 65521
+    }
+    [uint32]$adler = ($s2 -shl 16) -bor $s1
+
+    $zlibMs = New-Object System.IO.MemoryStream
+    $zlibMs.WriteByte(0x78)
+    $zlibMs.WriteByte(0x01)
+    $def = New-Object System.IO.Compression.DeflateStream($zlibMs, [System.IO.Compression.CompressionMode]::Compress, $true)
+    $def.Write($rawBytes, 0, $rawBytes.Length)
+    $def.Dispose()
+    Write-BeUInt32 $zlibMs $adler
+
+    $ms = New-Object System.IO.MemoryStream
+    $sig = [byte[]](0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+    $ms.Write($sig, 0, 8)
+    $ihdr = New-Object byte[] 13
+    $ihdr[0] = [byte](($Width -shr 24) -band 0xFF)
+    $ihdr[1] = [byte](($Width -shr 16) -band 0xFF)
+    $ihdr[2] = [byte](($Width -shr 8) -band 0xFF)
+    $ihdr[3] = [byte]($Width -band 0xFF)
+    $ihdr[4] = [byte](($Height -shr 24) -band 0xFF)
+    $ihdr[5] = [byte](($Height -shr 16) -band 0xFF)
+    $ihdr[6] = [byte](($Height -shr 8) -band 0xFF)
+    $ihdr[7] = [byte]($Height -band 0xFF)
+    $ihdr[8] = 8
+    $ihdr[9] = 2
+    Write-PngChunk $ms 'IHDR' $ihdr
+    Write-PngChunk $ms 'IDAT' ($zlibMs.ToArray())
+    Write-PngChunk $ms 'IEND' ([byte[]]@())
+    return $ms.ToArray()
+}
+
 $workRoot = Join-Path $repoRoot ("artifacts\5a03-cli-ps-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $workRoot | Out-Null
 
@@ -304,7 +354,27 @@ try {
     [System.IO.File]::WriteAllBytes($bombPng, (New-CorruptIdatPngBytes 10000 10000))
     $bombRes = Invoke-Rug @('vision', 'match', '--image', $bombPng, '--template', $tmplPath, '--json')
     Assert-True ($bombRes.ExitCode -eq 1 -and (Parse-JsonOutput $bombRes 'bomb-png').diagnostics[0].code -eq 'IMAGE_PIXELS_EXCEEDED') 'pixel limit guard mismatch'
-    Write-Output "[PASS] Corrupt PNGs (header + IDAT) & pixel-limit bomb rejected (exit 1)"
+
+    # Review P2 #2: Valid CRCs + valid zlib + exact expected length, but illegal scanline filter byte (5)
+    # Must return exit 1, single JSON stdout, and STRICTLY EMPTY stderr (no libpng stderr leak) for both target & template!
+    $validFilterPng = Join-Path $workRoot 'valid-filter-8x8.png'
+    $badFilterPng = Join-Path $workRoot 'bad-filter-8x8.png'
+    [System.IO.File]::WriteAllBytes($validFilterPng, (New-FilterTestPngBytes 8 8 0))
+    [System.IO.File]::WriteAllBytes($badFilterPng, (New-FilterTestPngBytes 8 8 5))
+
+    $validFilterRes = Invoke-Rug @('vision', 'match', '--image', $validFilterPng, '--template', $validFilterPng, '--json')
+    Assert-True ($validFilterRes.ExitCode -eq 0 -and (Parse-JsonOutput $validFilterRes 'valid-filter').result -eq 'Matched') 'valid filter control mismatch'
+
+    $badFilterImgRes = Invoke-Rug @('vision', 'match', '--image', $badFilterPng, '--template', $validFilterPng, '--json')
+    Assert-True ($badFilterImgRes.ExitCode -eq 1) "bad-filter image exit=$($badFilterImgRes.ExitCode)"
+    Assert-True ([string]::IsNullOrEmpty($badFilterImgRes.StdErr)) "bad-filter image leaked stderr: $($badFilterImgRes.StdErr)"
+    Assert-True ((Parse-JsonOutput $badFilterImgRes 'bad-filter-img').diagnostics[0].code -eq 'IMAGE_INVALID') 'bad-filter image code mismatch'
+
+    $badFilterTmplRes = Invoke-Rug @('vision', 'match', '--image', $validFilterPng, '--template', $badFilterPng, '--json')
+    Assert-True ($badFilterTmplRes.ExitCode -eq 1) "bad-filter template exit=$($badFilterTmplRes.ExitCode)"
+    Assert-True ([string]::IsNullOrEmpty($badFilterTmplRes.StdErr)) "bad-filter template leaked stderr: $($badFilterTmplRes.StdErr)"
+    Assert-True ((Parse-JsonOutput $badFilterTmplRes 'bad-filter-tmpl').diagnostics[0].code -eq 'TEMPLATE_INVALID') 'bad-filter template code mismatch'
+    Write-Output "[PASS] Corrupt PNGs (header, IDAT, illegal scanline filter on target/template with empty stderr) & pixel-limit bomb rejected (exit 1)"
 
     # 10. Missing files (exit 3)
     $missImgRes = Invoke-Rug @('vision', 'match', '--image', (Join-Path $workRoot 'nope.png'), '--template', $tmplPath, '--json')

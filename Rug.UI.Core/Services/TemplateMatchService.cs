@@ -33,6 +33,62 @@ public sealed class TemplateMatchService : ITemplateMatchService
         CancellationToken cancellationToken = default)
         => Task.Run(() => MatchImageFile(targetImagePath, templateImagePath, roi, threshold), cancellationToken);
 
+    /// <summary>
+    /// Match immutable pre-validated PNG byte snapshots for both target and template images.
+    /// Materializes both buffers into a private temporary directory held under read-only file locks
+    /// for the native OpenCV call so pre-validation and native decoding always see the exact same bytes.
+    /// </summary>
+    public Task<TemplateMatchFileReport> MatchPngBytesAsync(
+        ReadOnlyMemory<byte> targetImagePng, ReadOnlyMemory<byte> templateImagePng, Rect? roi = null, float threshold = 0.8f,
+        CancellationToken cancellationToken = default)
+        => Task.Run(() => MatchPngBytes(targetImagePng, templateImagePng, roi, threshold), cancellationToken);
+
+    private static TemplateMatchFileReport MatchPngBytes(
+        ReadOnlyMemory<byte> targetImagePng, ReadOnlyMemory<byte> templateImagePng, Rect? roi, float threshold)
+    {
+        if (targetImagePng.IsEmpty)
+            throw new ArgumentException("Target image PNG bytes cannot be empty.", nameof(targetImagePng));
+        if (templateImagePng.IsEmpty)
+            throw new ArgumentException("Template image PNG bytes cannot be empty.", nameof(templateImagePng));
+        if (!float.IsFinite(threshold) || threshold is < 0f or > 1f)
+            throw new ArgumentOutOfRangeException(nameof(threshold), "Threshold must be finite and within [0, 1].");
+
+        string tempDir = Path.Combine(Path.GetTempPath(), "rug-vision-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string tempTarget = Path.Combine(tempDir, "target.png");
+        string tempTemplate = Path.Combine(tempDir, "template.png");
+        FileStream targetLock = null;
+        FileStream templateLock = null;
+
+        try
+        {
+            using (var fs = new FileStream(tempTarget, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                fs.Write(targetImagePng.Span);
+            using (var fs = new FileStream(tempTemplate, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                fs.Write(templateImagePng.Span);
+
+            // Hold read-only shares (no write/delete share) so the exact validated bytes remain immutable during native decode.
+            targetLock = new FileStream(tempTarget, FileMode.Open, FileAccess.Read, FileShare.Read);
+            templateLock = new FileStream(tempTemplate, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            return MatchImageFile(tempTarget, tempTemplate, roi, threshold);
+        }
+        finally
+        {
+            targetLock?.Dispose();
+            templateLock?.Dispose();
+            try
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+            catch
+            {
+                // Best-effort cleanup of temp snapshot directory.
+            }
+        }
+    }
+
     private static IReadOnlyList<TemplateMatchResult> Match(string targetImagePath, string templateImagePath, float threshold)
     {
         int rc = RugCoreNative.Rug_LoadImageFile(targetImagePath, out RugFrame frame);

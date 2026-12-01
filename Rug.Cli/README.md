@@ -96,10 +96,12 @@ With `--json`, stdout emits exactly one UTF-8 (no BOM) JSON object (`schemaVersi
 
 [CliApp](CliApp.cs#class:CliApp) parses `rug vision --help` and
 `rug vision match --image <screenshot.png> --template <template.png> [--roi <x,y,width,height>] [--threshold <0..1>] [--json]`.
-[VisionMatcher](VisionMatcher.cs#class:VisionMatcher) validates PNG file size, IHDR
-dimensions, chunk CRC-32, and IDAT zlib stream in managed code before invoking
-[TemplateMatchService.MatchImageFileAsync](../Rug.UI.Core/Services/TemplateMatchService.cs#class:TemplateMatchService)
-(`Rug.Core.dll` / OpenCV). Default threshold is `0.8`. ROI uses original-image physical
+[VisionMatcher](VisionMatcher.cs#class:VisionMatcher) reads each input PNG once into a
+bounded immutable byte snapshot, validates file size, IHDR dimensions, chunk ordering/CRC-32,
+IDAT zlib stream, and every scanline filter byte (`0..4`) on that snapshot in managed code,
+and passes those exact validated bytes to
+[TemplateMatchService.MatchPngBytesAsync](../Rug.UI.Core/Services/TemplateMatchService.cs#class:TemplateMatchService)
+(`Rug.Core.dll` / OpenCV) without re-opening user paths. Default threshold is `0.8`. ROI uses original-image physical
 pixels and must fit completely inside the image; returned hit boxes (`x`, `y`, `width`,
 `height`) are always in original-image physical pixels with ROI offset applied once.
 

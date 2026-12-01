@@ -307,6 +307,91 @@ internal static class VisionMatchTests
                 Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.TemplateInvalid,
                     $"corrupt-idat template code mismatch: {badIdatTmpl.StdOut}");
 
+            // Review P2 #2: Valid CRCs + valid zlib + exact expected decompressed length, but illegal scanline filter byte (5)
+            // Must be rejected in managed code with exit 1, IMAGE_INVALID / TEMPLATE_INVALID, and zero native libpng stderr!
+            byte[] valid8x8Bgra = CreateMarkerBgra(8, 8);
+            string valid8x8Path = Path.Combine(workDir, "valid-filter-8x8.png");
+            string badFilterPath = Path.Combine(workDir, "bad-filter-8x8.png");
+            await File.WriteAllBytesAsync(valid8x8Path, EncodePngBgraWithFilter(valid8x8Bgra, 8, 8, filterByte: 0));
+            await File.WriteAllBytesAsync(badFilterPath, EncodePngBgraWithFilter(valid8x8Bgra, 8, 8, filterByte: 5));
+
+            var ctrlFilterRes = await RunCliAsync(null, "vision", "match", "--image", valid8x8Path, "--template", valid8x8Path, "--json");
+            Check(ctrlFilterRes.ExitCode == 0, $"valid filter control failed: {ctrlFilterRes.StdOut}");
+            using (JsonDocument doc = ParseSingleJson(ctrlFilterRes.StdOut, ctrlFilterRes.StdErr, "valid filter control"))
+                Check(doc.RootElement.GetProperty("result").GetString() == "Matched", "valid filter control did not match");
+
+            var badFilterImg = await RunCliAsync(null, "vision", "match", "--image", badFilterPath, "--template", valid8x8Path, "--json");
+            Check(badFilterImg.ExitCode == 1, $"invalid-filter target exit={badFilterImg.ExitCode}");
+            using (JsonDocument doc = ParseSingleJson(badFilterImg.StdOut, badFilterImg.StdErr, "invalid-filter target"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImageInvalid,
+                    $"invalid-filter target code mismatch: {badFilterImg.StdOut}");
+
+            var badFilterTmpl = await RunCliAsync(null, "vision", "match", "--image", valid8x8Path, "--template", badFilterPath, "--json");
+            Check(badFilterTmpl.ExitCode == 1, $"invalid-filter template exit={badFilterTmpl.ExitCode}");
+            using (JsonDocument doc = ParseSingleJson(badFilterTmpl.StdOut, badFilterTmpl.StdErr, "invalid-filter template"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.TemplateInvalid,
+                    $"invalid-filter template code mismatch: {badFilterTmpl.StdOut}");
+
+            // Review P2 #1: TOCTOU file replacement between pre-validation and native decode (both target and template)
+            // Target swap: pre-validate 8x8 under maxDimension=8, swap file on disk to 240x180 before native decode ->
+            // OpenCV must still decode the pre-validated 8x8 snapshot (Matched, image=8x8), NEVER the swapped 240x180 file!
+            string swapTargetPath = Path.Combine(workDir, "toctou-target.png");
+            string swapTmplPath = Path.Combine(workDir, "toctou-template.png");
+            File.Copy(valid8x8Path, swapTargetPath, overwrite: true);
+            File.Copy(valid8x8Path, swapTmplPath, overwrite: true);
+
+            var limit8 = new VisionImageLimits(VisionMatcher.MaxImageFileBytes, 8, 64, 256, VisionMatcher.ResultCapacity);
+            bool swappedTarget = false;
+            var toctouTargetMatcher = new VisionMatcher(
+                matchBytes: null,
+                limits: limit8,
+                beforeNativeMatch: () =>
+                {
+                    File.Copy(scenePath, swapTargetPath, overwrite: true);
+                    swappedTarget = true;
+                });
+            var toctouTargetRes = await RunCliAsync(toctouTargetMatcher, "vision", "match", "--image", swapTargetPath, "--template", swapTmplPath, "--json");
+            Check(swappedTarget && toctouTargetRes.ExitCode == 0,
+                $"TOCTOU target snapshot failed: swapped={swappedTarget}, exit={toctouTargetRes.ExitCode}, out={toctouTargetRes.StdOut}");
+            using (JsonDocument doc = ParseSingleJson(toctouTargetRes.StdOut, toctouTargetRes.StdErr, "toctou target"))
+            {
+                JsonElement root = doc.RootElement;
+                Check(root.GetProperty("result").GetString() == "Matched" &&
+                      root.GetProperty("image").GetProperty("width").GetInt32() == 8 &&
+                      root.GetProperty("image").GetProperty("height").GetInt32() == 8 &&
+                      root.GetProperty("matches")[0].GetProperty("x").GetInt32() == 0 &&
+                      root.GetProperty("matches")[0].GetProperty("y").GetInt32() == 0,
+                    $"TOCTOU target decoded swapped disk file instead of pre-validated 8x8 snapshot: {toctouTargetRes.StdOut}");
+            }
+            // Confirm disk file really is now 240x180 and gets rejected by maxDimension=8 on a fresh call
+            var afterSwapRes = await RunCliAsync(new VisionMatcher(limits: limit8), "vision", "match", "--image", swapTargetPath, "--template", swapTmplPath, "--json");
+            Check(afterSwapRes.ExitCode == 1, "post-swap 240x180 target must now fail limit=8");
+            using (JsonDocument doc = ParseSingleJson(afterSwapRes.StdOut, afterSwapRes.StdErr, "post-swap target"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImagePixelsExceeded,
+                    "post-swap target code mismatch");
+
+            // Template swap: swap template file on disk to corrupt text right after pre-validation ->
+            // OpenCV must still match using the pre-validated 24x18 template snapshot!
+            string swapRealTmplPath = Path.Combine(workDir, "toctou-real-tmpl.png");
+            File.Copy(templatePath, swapRealTmplPath, overwrite: true);
+            bool swappedTmpl = false;
+            var toctouTmplMatcher = new VisionMatcher(
+                matchBytes: null,
+                limits: VisionMatcher.DefaultLimits,
+                beforeNativeMatch: () =>
+                {
+                    File.WriteAllText(swapRealTmplPath, "corrupted-after-prevalidation");
+                    swappedTmpl = true;
+                });
+            var toctouTmplRes = await RunCliAsync(toctouTmplMatcher, "vision", "match", "--image", scenePath, "--template", swapRealTmplPath, "--json");
+            Check(swappedTmpl && toctouTmplRes.ExitCode == 0,
+                $"TOCTOU template snapshot failed: swapped={swappedTmpl}, exit={toctouTmplRes.ExitCode}, out={toctouTmplRes.StdOut}");
+            using (JsonDocument doc = ParseSingleJson(toctouTmplRes.StdOut, toctouTmplRes.StdErr, "toctou template"))
+                Check(doc.RootElement.GetProperty("result").GetString() == "Matched" &&
+                      doc.RootElement.GetProperty("matches")[0].GetProperty("x").GetInt32() == TargetX &&
+                      doc.RootElement.GetProperty("matches")[0].GetProperty("y").GetInt32() == TargetY,
+                    $"TOCTOU template decoded swapped disk file: {toctouTmplRes.StdOut}");
+
             // Oversized IHDR (10000x10000) rejected BEFORE OpenCV -> IMAGE_PIXELS_EXCEEDED
             string bombPng = Path.Combine(workDir, "bomb-header.png");
             await File.WriteAllBytesAsync(bombPng, CreateCorruptIdatPng(10_000, 10_000));
@@ -411,12 +496,15 @@ internal static class VisionMatchTests
             Buffer.BlockCopy(src, y * srcW * 4, dst, ((oy + y) * dstW + ox) * 4, srcW * 4);
     }
 
-    private static byte[] EncodePngBgra(byte[] bgra, int width, int height)
+    private static byte[] EncodePngBgra(byte[] bgra, int width, int height) =>
+        EncodePngBgraWithFilter(bgra, width, height, filterByte: 0);
+
+    private static byte[] EncodePngBgraWithFilter(byte[] bgra, int width, int height, byte filterByte)
     {
         using var raw = new MemoryStream(height * (1 + width * 3));
         for (int y = 0; y < height; y++)
         {
-            raw.WriteByte(0); // filter: none
+            raw.WriteByte(filterByte);
             for (int x = 0; x < width; x++)
             {
                 int i = (y * width + x) * 4;

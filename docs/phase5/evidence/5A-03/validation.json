@@ -21,7 +21,7 @@
                      "jsonSchemaVersion":  1,
                      "defaultThreshold":  0.8,
                      "coordinateSpace":  "image-physical-pixels",
-                     "reusedEngine":  "Rug.UI.Core.Services.TemplateMatchService.MatchImageFileAsync -\u003e Rug.Core.dll (OpenCV TM_CCOEFF_NORMED)",
+                     "reusedEngine":  "Rug.UI.Core.Services.TemplateMatchService.MatchPngBytesAsync -\u003e Rug.Core.dll (OpenCV TM_CCOEFF_NORMED)",
                      "limits":  {
                                     "maxFileBytes":  16777216,
                                     "maxDimension":  8192,
@@ -60,7 +60,7 @@
                  },
     "implementation":  {
                            "taskDoc":  "docs/phase5/5A-03.md",
-                           "taskDocSha256":  "ab29500b24c9a6111842812ecb717401c13fa20771d74d83b407a5f59bce9c79",
+                           "taskDocSha256":  "ec595391168dbf3637057d80eed29979a2b9999ddf7c75b632796d9e8a3d7bd1",
                            "files":  [
                                          {
                                              "path":  "Rug.UI.Core/Models/Vision.cs",
@@ -68,7 +68,7 @@
                                          },
                                          {
                                              "path":  "Rug.UI.Core/Services/TemplateMatchService.cs",
-                                             "sha256":  "bd24601396a7ec835e1db613bb022b787bcf7b86c4d52ca2d633afd0e61de35f"
+                                             "sha256":  "9b8099637da5fa4fc00b1512104dfb35262ee1b1c52c30fd398b44334217fe30"
                                          },
                                          {
                                              "path":  "Rug.Cli/Rug.Cli.csproj",
@@ -84,7 +84,7 @@
                                          },
                                          {
                                              "path":  "Rug.Cli/VisionMatcher.cs",
-                                             "sha256":  "a22ac480939c51b832ae88b5a2822cc23493617417a2f4b1db80ebaf15751432"
+                                             "sha256":  "b320318d273702631f6af1a64e1a3ff0f584fbd844533b7e6f6df5352e351712"
                                          },
                                          {
                                              "path":  "Rug.Cli/CliApp.cs",
@@ -100,11 +100,11 @@
                                          },
                                          {
                                              "path":  "Rug.Cli.Tests/VisionMatchTests.cs",
-                                             "sha256":  "8fc90b59499fd1d24639100377eaa50ab9ed1f75b78cb453bcb99f45f57586ca"
+                                             "sha256":  "e846514498ca8956f646d89fcba8d831cf5981e76808eea97a135ccf92e2fd29"
                                          },
                                          {
                                              "path":  "Rug.Cli.Tests/VerifyVisionCli.ps1",
-                                             "sha256":  "7a4aa120d89cef0329d8c97ec2c61e4bc978421226e75d38e3202ba7a55b0d4e"
+                                             "sha256":  "a4fb29f326f0c4adaaeefc34652bd65ceff19a6111d25c45d86a4332f8695868"
                                          }
                                      ],
                            "documentation":  [
@@ -114,26 +114,47 @@
                                                  },
                                                  {
                                                      "path":  "Rug.UI.Core/README.md",
-                                                     "sha256":  "53a3835d350e0f46cc76330a0139858c02ab718bc320309e4416e1267b4d4821"
+                                                     "sha256":  "d08be8bf17afa5bf9890a5e4c2b1c22895788b6c519230d7017395689e588975"
                                                  },
                                                  {
                                                      "path":  "Rug.Cli/README.md",
-                                                     "sha256":  "3756bc9f8192a3855975d09ac07f3e6954086b4e80388b2cd77403369d7c69d4"
+                                                     "sha256":  "137261e33cce0148ece2c51fe08178617da828a025cc67f1fcc22230edb13480"
                                                  },
                                                  {
                                                      "path":  "docs/phase5/5A-03.md",
-                                                     "sha256":  "ab29500b24c9a6111842812ecb717401c13fa20771d74d83b407a5f59bce9c79"
+                                                     "sha256":  "ec595391168dbf3637057d80eed29979a2b9999ddf7c75b632796d9e8a3d7bd1"
                                                  }
                                              ]
                        },
+    "reviewFix":  {
+                      "baseCommit":  "0202cf60fecbef0d898e28c9764d90457ec34fab",
+                      "findings":  [
+                                       {
+                                           "severity":  "P2",
+                                           "issue":  "TOCTOU gap: VisionMatcher closed the pre-validated PNG files and passed user paths to OpenCV, allowing a swapped file (e.g. 240x180 replacing pre-validated 8x8) to bypass pixel limits.",
+                                           "fix":  "VisionMatcher reads each PNG once into a bounded byte[] snapshot (enforcing MaxFileBytes incrementally) and passes both validated snapshots to TemplateMatchService.MatchPngBytesAsync, which materializes them under read-only temp locks without re-opening user paths.",
+                                           "verified":  "Debug/Release x64 Rug.Cli.Tests TOCTOU target-swap (8x8 -\u003e 240x180 under limit=8 still decodes 8x8 -\u003e Matched) and template-swap regressions."
+                                       },
+                                       {
+                                           "severity":  "P2",
+                                           "issue":  "Corrupt PNGs with valid CRCs and valid zlib/decompressed length but illegal scanline filter byte (\u003e= 5) reached libpng and wrote \"libpng error: bad adaptive filter value\" to stderr under --json.",
+                                           "fix":  "VisionMatcher.TryValidatePngPayload now validates PNG chunk ordering (IHDR/PLTE/tRNS/consecutive IDAT/IEND) and every scanline filter byte (0..4, non-interlaced and Adam7) in managed code before invoking OpenCV.",
+                                           "verified":  "Debug/Release x64 actual rug.exe VerifyVisionCli.ps1 regressions on illegal filter byte (5) for both --image and --template: exit 1, single JSON stdout (IMAGE_INVALID / TEMPLATE_INVALID), and strictly empty stderr."
+                                       }
+                                   ]
+                  },
     "builds":  [
                    {
                        "path":  "Rug.Cli/bin/x64/Debug/net10.0/rug.exe",
-                       "sha256":  "cd5989332a59a6d84fddcc7238403db85b567cdb6788de2345c6c75a6b46d602"
+                       "sha256":  "542c18f6bd23aa8a9edc7d1c04c7073c107c825d3b21e2a0ba878841fccdfcc6"
                    },
                    {
                        "path":  "Rug.Cli/bin/x64/Debug/net10.0/rug.dll",
-                       "sha256":  "7f5a8ac218218343a047c29659833ddc1b0a6925822caf8ac520446d11fb3b71"
+                       "sha256":  "c0403de18e7e6002020f3429569d21058bd425086f776c422d878dcbe8e72c13"
+                   },
+                   {
+                       "path":  "Rug.Cli/bin/x64/Debug/net10.0/Rug.UI.Core.dll",
+                       "sha256":  "4bdc257fbb3f0f2b3b6cb8bdb470d8017dbf528150b0b22ce86ab567acaab9c2"
                    },
                    {
                        "path":  "Rug.Cli/bin/x64/Debug/net10.0/Rug.Core.dll",
@@ -145,11 +166,15 @@
                    },
                    {
                        "path":  "Rug.Cli/bin/x64/Release/net10.0/rug.exe",
-                       "sha256":  "cd5989332a59a6d84fddcc7238403db85b567cdb6788de2345c6c75a6b46d602"
+                       "sha256":  "542c18f6bd23aa8a9edc7d1c04c7073c107c825d3b21e2a0ba878841fccdfcc6"
                    },
                    {
                        "path":  "Rug.Cli/bin/x64/Release/net10.0/rug.dll",
-                       "sha256":  "a1c1eaf03c3e3857db02dda01075a3f1377619f9a150b7d8a801adebd5326e07"
+                       "sha256":  "2163b9f8c9f83e42fbf833963412f4359c5cac16f14079ee7ebe19f7d6759277"
+                   },
+                   {
+                       "path":  "Rug.Cli/bin/x64/Release/net10.0/Rug.UI.Core.dll",
+                       "sha256":  "4bd7960e9a3ea869b96897f0dee62a6c447fed306c22e0489bdd477011f220ff"
                    },
                    {
                        "path":  "Rug.Cli/bin/x64/Release/net10.0/Rug.Core.dll",
@@ -163,20 +188,20 @@
     "results":  {
                     "debugX64":  {
                                      "build":  "PASS (0 warnings, 0 errors, -warnaserror)",
-                                     "cliTests":  "PASS (354 checks: 77 5A-01 + 196 5A-02 + 81 5A-03 real OpenCV)",
-                                     "verifyVisionCliPs1":  "PASS (12/12 blocks, real OpenCV rug.exe, standalone dir \u0026 missing native DLLs)",
+                                     "cliTests":  "PASS (366 checks: 77 5A-01 + 196 5A-02 + 93 5A-03 real OpenCV + TOCTOU + filter)",
+                                     "verifyVisionCliPs1":  "PASS (12/12 blocks, real OpenCV rug.exe, illegal filter empty stderr, standalone dir \u0026 missing native DLLs)",
                                      "verifyPluginCliPs1":  "PASS (12/12 blocks, 5A-01 regression)",
                                      "verifyTraceCliPs1":  "PASS (11/11 blocks, 5A-02 regression)",
                                      "uiTests":  "PASS"
                                  },
                     "releaseX64":  {
                                        "build":  "PASS (0 warnings, 0 errors, -warnaserror)",
-                                       "cliTests":  "PASS (354 checks: 77 5A-01 + 196 5A-02 + 81 5A-03 real OpenCV)",
-                                       "verifyVisionCliPs1":  "PASS (12/12 blocks, real OpenCV rug.exe, standalone dir \u0026 missing native DLLs)",
+                                       "cliTests":  "PASS (366 checks: 77 5A-01 + 196 5A-02 + 93 5A-03 real OpenCV + TOCTOU + filter)",
+                                       "verifyVisionCliPs1":  "PASS (12/12 blocks, real OpenCV rug.exe, illegal filter empty stderr, standalone dir \u0026 missing native DLLs)",
                                        "verifyPluginCliPs1":  "PASS (12/12 blocks, 5A-01 regression)",
                                        "verifyTraceCliPs1":  "PASS (11/11 blocks, 5A-02 regression)",
                                        "uiTests":  "PASS",
-                                       "standalonePublishProbe":  "PASS (dotnet publish --no-build runs real OpenCV from isolated directory)"
+                                       "standalonePublishProbe":  "PASS (retained from 0202cf6)"
                                    }
                 },
     "evidenceLogs":  [
@@ -247,6 +272,54 @@
                          {
                              "path":  "artifacts/5a03-evidence/sample-json-release-x64.json",
                              "sha256":  "a62c7e9f9bc6889e40398930e4150be79b91f44c4905633b66db3cbbe65c06f8"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/build-fix-debug-x64.log",
+                             "sha256":  "96e7f272f404d556f0d415d9a4c15628f1349767a0d7cad77e3e22b7436d08aa"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/build-fix-release-x64.log",
+                             "sha256":  "4e27f1ac40b6f9045f8f0e4f09d024a74cce75c98ada1050184e00e942cda180"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/cli-tests-fix-debug-x64.log",
+                             "sha256":  "8729b392ef65347bfbc0bd2b70490f3f74cb45c2aa10762653471da747a85df9"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/cli-tests-fix-release-x64.log",
+                             "sha256":  "8729b392ef65347bfbc0bd2b70490f3f74cb45c2aa10762653471da747a85df9"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/verify-vision-cli-fix-debug-x64.log",
+                             "sha256":  "8a68cc5c92101dd3cd3f183a4fa97adbe2d3f6574786c31a3d2bb7246ba3abda"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/verify-vision-cli-fix-release-x64.log",
+                             "sha256":  "1b6e13c82342735d079081e6ee613b7c2115588cc2997d79a35dbaf96b754e08"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/verify-plugin-cli-fix-debug-x64.log",
+                             "sha256":  "a9a91f69c9c1529e59768d4797b42c9d477bfa337d4b66455fc15726686c9f72"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/verify-plugin-cli-fix-release-x64.log",
+                             "sha256":  "32549fde0f50327bb92975ff5753dfef74619266b11b62067d55caed7cf2df9f"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/verify-trace-cli-fix-debug-x64.log",
+                             "sha256":  "3f382cafcc0960f696c16ab443cdc13803ab6d3b799603ab603d20ac6e483f7f"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/verify-trace-cli-fix-release-x64.log",
+                             "sha256":  "1c8a70f6518bab4144a304b8bb852f9823e04dd5febc1288ec4674582ba1749b"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/ui-tests-fix-debug-x64.log",
+                             "sha256":  "88a814293d8d33d23a0f1e6ad01782bb79edbd66ffaf2424ac06dbeb1f4b6061"
+                         },
+                         {
+                             "path":  "artifacts/5a03-evidence/ui-tests-fix-release-x64.log",
+                             "sha256":  "88a814293d8d33d23a0f1e6ad01782bb79edbd66ffaf2424ac06dbeb1f4b6061"
                          }
                      ]
 }
