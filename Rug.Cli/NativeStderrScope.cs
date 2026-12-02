@@ -18,13 +18,13 @@ internal sealed class NativeStderrScope : IDisposable
     private const uint OpenExisting = 3;
     private const uint FileAttributeNormal = 0x80;
     private const int OWrOnly = 0x0001;
+    private const uint DuplicateSameAccess = 0x00000002;
     private static readonly nint InvalidHandleValue = new(-1);
 
     private static readonly string[] CrtModules = ["ucrtbase.dll", "ucrtbased.dll"];
 
     private readonly nint _originalStdErrHandle;
     private readonly nint _stdErrNulHandle;
-    private readonly bool _restoredStdHandleNeeded;
     private readonly List<CrtRedirect> _crtRedirects = [];
     private bool _disposed;
 
@@ -83,11 +83,7 @@ internal sealed class NativeStderrScope : IDisposable
         _stdErrNulHandle = OpenNulHandle();
         if (_stdErrNulHandle != 0 && _stdErrNulHandle != InvalidHandleValue)
         {
-            if (SetStdHandle(StdErrorHandle, _stdErrNulHandle))
-            {
-                _restoredStdHandleNeeded = true;
-            }
-            else
+            if (!SetStdHandle(StdErrorHandle, _stdErrNulHandle))
             {
                 CloseHandle(_stdErrNulHandle);
                 _stdErrNulHandle = 0;
@@ -114,10 +110,12 @@ internal sealed class NativeStderrScope : IDisposable
                 TryFlushCrtStderr(hMod);
         }
 
+        var restoredModules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         nint restoredStdErrHandle = 0;
         for (int i = _crtRedirects.Count - 1; i >= 0; i--)
         {
             CrtRedirect r = _crtRedirects[i];
+            restoredModules.Add(r.ModuleName);
             try
             {
                 r.Dup2(r.SavedFd, 2);
@@ -134,25 +132,52 @@ internal sealed class NativeStderrScope : IDisposable
         bool hadCrtRedirects = _crtRedirects.Count > 0;
         _crtRedirects.Clear();
 
-        if (hadCrtRedirects && restoredStdErrHandle != 0)
+        nint effectiveStdErrHandle = (hadCrtRedirects && restoredStdErrHandle != 0)
+            ? restoredStdErrHandle
+            : _originalStdErrHandle;
+
+        // Restore Win32 STD_ERROR_HANDLE before rebinding lazily loaded CRTs so _dup2 does not
+        // confuse STD_ERROR_HANDLE with the temporary NUL handle.
+        if (effectiveStdErrHandle != 0 && effectiveStdErrHandle != InvalidHandleValue)
         {
-            SetStdHandle(StdErrorHandle, restoredStdErrHandle);
-            try
-            {
-                Stream refreshed = Console.OpenStandardError();
-                Console.SetError(new StreamWriter(refreshed, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { AutoFlush = true });
-            }
-            catch
-            {
-                // Best-effort refresh of managed Console.Error.
-            }
-        }
-        else if (_restoredStdHandleNeeded)
-        {
-            SetStdHandle(StdErrorHandle, _originalStdErrHandle);
+            SetStdHandle(StdErrorHandle, effectiveStdErrHandle);
         }
 
-        if (_stdErrNulHandle != 0 && _stdErrNulHandle != InvalidHandleValue)
+        // Rebind fd 2 for any CRT that loaded lazily during the native call (e.g. ucrtbased.dll on the
+        // first Debug Rug.Core.dll load) so its fd 2 points to a live duplicate of the restored stderr
+        // handle rather than the temporary NUL handle.
+        bool stdErrNulOwned = _stdErrNulHandle != 0 && _stdErrNulHandle != InvalidHandleValue;
+        foreach (string moduleName in CrtModules)
+        {
+            if (restoredModules.Contains(moduleName))
+                continue;
+            nint hMod = GetModuleHandleW(moduleName);
+            if (hMod == 0)
+                continue;
+
+            if (TryRestoreLazyCrtStderr(hMod, effectiveStdErrHandle, _stdErrNulHandle, out bool closedScopeNul) && closedScopeNul)
+                stdErrNulOwned = false;
+        }
+
+        // Re-ensure Win32 STD_ERROR_HANDLE points to our live restored handle and refresh Console.Error.
+        if (effectiveStdErrHandle != 0 && effectiveStdErrHandle != InvalidHandleValue)
+        {
+            SetStdHandle(StdErrorHandle, effectiveStdErrHandle);
+            if (hadCrtRedirects)
+            {
+                try
+                {
+                    Stream refreshed = Console.OpenStandardError();
+                    Console.SetError(new StreamWriter(refreshed, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { AutoFlush = true });
+                }
+                catch
+                {
+                    // Best-effort refresh of managed Console.Error.
+                }
+            }
+        }
+
+        if (stdErrNulOwned)
         {
             CloseHandle(_stdErrNulHandle);
         }
@@ -213,6 +238,57 @@ internal sealed class NativeStderrScope : IDisposable
         return new CrtRedirect(moduleName, hMod, savedFd, getIob, fflush, dup2, close, getOsf);
     }
 
+    private static bool TryRestoreLazyCrtStderr(nint hMod, nint targetStdErrHandle, nint scopeNulHandle, out bool closedScopeNul)
+    {
+        closedScopeNul = false;
+        if (targetStdErrHandle == 0 || targetStdErrHandle == InvalidHandleValue)
+            return false;
+
+        nint pIob = GetProcAddress(hMod, "__acrt_iob_func");
+        nint pFflush = GetProcAddress(hMod, "fflush");
+        nint pDup2 = GetProcAddress(hMod, "_dup2");
+        nint pClose = GetProcAddress(hMod, "_close");
+        nint pOpenOsf = GetProcAddress(hMod, "_open_osfhandle");
+        nint pGetOsf = GetProcAddress(hMod, "_get_osfhandle");
+        if (pIob == 0 || pFflush == 0 || pDup2 == 0 || pClose == 0 || pOpenOsf == 0 || pGetOsf == 0)
+            return false;
+
+        var getIob = Marshal.GetDelegateForFunctionPointer<AcrtIobFuncDelegate>(pIob);
+        var fflush = Marshal.GetDelegateForFunctionPointer<FflushDelegate>(pFflush);
+        var dup2 = Marshal.GetDelegateForFunctionPointer<Dup2Delegate>(pDup2);
+        var close = Marshal.GetDelegateForFunctionPointer<CloseDelegate>(pClose);
+        var openOsf = Marshal.GetDelegateForFunctionPointer<OpenOsfHandleDelegate>(pOpenOsf);
+        var getOsf = Marshal.GetDelegateForFunctionPointer<GetOsfHandleDelegate>(pGetOsf);
+
+        nint stderrStream = getIob(2);
+        if (stderrStream != 0)
+            fflush(stderrStream);
+
+        nint currentFd2Handle = getOsf(2);
+
+        nint proc = GetCurrentProcess();
+        if (!DuplicateHandle(proc, targetStdErrHandle, proc, out nint dupHandle, 0, false, DuplicateSameAccess) ||
+            dupHandle == 0 || dupHandle == InvalidHandleValue)
+            return false;
+
+        int restoredFd = openOsf(dupHandle, OWrOnly);
+        if (restoredFd < 0)
+        {
+            CloseHandle(dupHandle);
+            return false;
+        }
+
+        // Ownership of dupHandle transferred to restoredFd; dup2 replaces fd 2 (closing currentFd2Handle).
+        int rc = dup2(restoredFd, 2);
+        close(restoredFd);
+        if (rc != 0)
+            return false;
+
+        if (scopeNulHandle != 0 && scopeNulHandle != InvalidHandleValue && currentFd2Handle == scopeNulHandle)
+            closedScopeNul = true;
+        return true;
+    }
+
     private static void TryFlushCrtStderr(nint hMod)
     {
         nint pIob = GetProcAddress(hMod, "__acrt_iob_func");
@@ -255,4 +331,18 @@ internal sealed class NativeStderrScope : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(nint hObject);
+
+    [DllImport("kernel32.dll")]
+    private static extern nint GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DuplicateHandle(
+        nint hSourceProcessHandle,
+        nint hSourceHandle,
+        nint hTargetProcessHandle,
+        out nint lpTargetHandle,
+        uint dwDesiredAccess,
+        [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle,
+        uint dwOptions);
 }

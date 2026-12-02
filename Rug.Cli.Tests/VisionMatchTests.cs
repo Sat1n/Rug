@@ -1,6 +1,9 @@
 #nullable enable
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using Rug.Cli;
 using Rug.UI.Core.Native;
@@ -358,6 +361,29 @@ internal static class VisionMatchTests
                       doc.RootElement.GetProperty("matches")[0].GetProperty("y").GetInt32() == 0,
                     $"invalid-srgb match payload mismatch: {srgbOk.StdOut}");
 
+            // Review P2 (a5bdcb4): Native CRT stderr handle restoration in isolated child processes
+            // Covers BOTH lazy CRT load on first match (e.g. Debug ucrtbased.dll) and preloaded CRT.
+            if (OperatingSystem.IsWindows())
+            {
+                foreach (string mode in new[] { "lazy", "preloaded" })
+                {
+                    var probe = RunCrtStderrProbeParent(mode, badSrgbPath, badSrgbPath);
+                    Check(probe.ExitCode == 0,
+                        $"CRT stderr restore probe ({mode}) failed: exit={probe.ExitCode}, stdout={probe.StdOut}, stderr={probe.StdErr}");
+                    Check(!probe.StdErr.Contains("libpng", StringComparison.OrdinalIgnoreCase),
+                        $"CRT stderr restore probe ({mode}) leaked libpng text to stderr: {probe.StdErr}");
+                    Check(probe.StdErr.Contains("NATIVE_MARKER_ucrtbase.dll", StringComparison.Ordinal),
+                        $"CRT stderr restore probe ({mode}) missing ucrtbase.dll marker in stderr: {probe.StdErr}");
+                    Check(probe.StdErr.Contains("MANAGED_MARKER", StringComparison.Ordinal),
+                        $"CRT stderr restore probe ({mode}) missing managed stderr marker: {probe.StdErr}");
+                    if (probe.StdOut.Contains("DEBUG_CRT_LOADED=True", StringComparison.Ordinal))
+                    {
+                        Check(probe.StdErr.Contains("NATIVE_MARKER_ucrtbased.dll", StringComparison.Ordinal),
+                            $"CRT stderr restore probe ({mode}) missing ucrtbased.dll marker in stderr: {probe.StdErr}");
+                    }
+                }
+            }
+
             // Review P2 #1: TOCTOU file replacement between pre-validation and native decode (both target and template)
             // Target swap: pre-validate 8x8 under maxDimension=8, swap file on disk to 240x180 before native decode ->
             // OpenCV must still decode the pre-validated 8x8 snapshot (Matched, image=8x8), NEVER the swapped 240x180 file!
@@ -609,5 +635,137 @@ internal static class VisionMatchTests
             table[n] = c;
         }
         return table;
+    }
+
+    private static (int ExitCode, string StdOut, string StdErr) RunCrtStderrProbeParent(
+        string mode, string imagePath, string templatePath)
+    {
+        string exePath = Environment.ProcessPath
+            ?? throw new InvalidOperationException("Unable to determine Rug.Cli.Tests process path.");
+        var psi = new ProcessStartInfo(exePath)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = new UTF8Encoding(false),
+            StandardErrorEncoding = new UTF8Encoding(false),
+            WorkingDirectory = AppContext.BaseDirectory
+        };
+        if (Path.GetFileNameWithoutExtension(exePath).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            string entryDll = Path.Combine(AppContext.BaseDirectory, "Rug.Cli.Tests.dll");
+            psi.ArgumentList.Add(entryDll);
+        }
+        psi.ArgumentList.Add("--crt-stderr-probe");
+        psi.ArgumentList.Add(mode);
+        psi.ArgumentList.Add(imagePath);
+        psi.ArgumentList.Add(templatePath);
+
+        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start CRT stderr probe child.");
+        string stdout = proc.StandardOutput.ReadToEnd();
+        string stderr = proc.StandardError.ReadToEnd();
+        proc.WaitForExit();
+        return (proc.ExitCode, stdout, stderr);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate nint ProbeAcrtIobFuncDelegate(uint index);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ProbeFputsDelegate([MarshalAs(UnmanagedType.LPUTF8Str)] string text, nint stream);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ProbeFflushDelegate(nint stream);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate nint ProbeGetOsfHandleDelegate(int fd);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint GetModuleHandleW(string lpModuleName);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Ansi, ExactSpelling = true, SetLastError = true)]
+    private static extern nint GetProcAddress(nint hModule, string procName);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetHandleInformation(nint hObject, out uint lpdwFlags);
+
+    public static async Task<int> RunCrtStderrProbeChildAsync(string mode, string imagePath, string templatePath)
+    {
+        if (mode == "preloaded")
+        {
+            // Force Rug.Core.dll (and ucrtbased.dll in Debug builds) to load BEFORE VisionMatcher runs.
+            NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Rug.Core.dll"));
+            if (GetModuleHandleW("Rug.Core.dll") == 0)
+            {
+                Console.WriteLine("FAIL: Rug.Core.dll failed to preload");
+                return 10;
+            }
+        }
+        else if (mode == "lazy")
+        {
+            if (GetModuleHandleW("Rug.Core.dll") != 0 || GetModuleHandleW("ucrtbased.dll") != 0)
+            {
+                Console.WriteLine("FAIL: native/debug CRT was already loaded before lazy probe");
+                return 11;
+            }
+        }
+        else
+        {
+            Console.WriteLine("FAIL: unknown mode " + mode);
+            return 12;
+        }
+
+        bool debugCrtBefore = GetModuleHandleW("ucrtbased.dll") != 0;
+        var report = await new VisionMatcher().MatchAsync(imagePath, templatePath);
+        if (report.ExitCode != 0 || report.Result != "Matched")
+        {
+            Console.WriteLine($"FAIL: match returned exit={report.ExitCode}, result={report.Result}");
+            return 13;
+        }
+
+        bool debugCrtAfter = GetModuleHandleW("ucrtbased.dll") != 0;
+        Console.WriteLine($"MODE={mode} DEBUG_CRT_BEFORE={debugCrtBefore} DEBUG_CRT_LOADED={debugCrtAfter}");
+#if DEBUG
+        if (!debugCrtAfter)
+        {
+            Console.WriteLine("FAIL: expected ucrtbased.dll to be loaded in Debug build");
+            return 14;
+        }
+        if (mode == "preloaded" && !debugCrtBefore)
+        {
+            Console.WriteLine("FAIL: expected ucrtbased.dll to be preloaded before match in Debug preloaded mode");
+            return 15;
+        }
+#endif
+
+        foreach (string crtName in new[] { "ucrtbase.dll", "ucrtbased.dll" })
+        {
+            nint hMod = GetModuleHandleW(crtName);
+            if (hMod == 0) continue;
+
+            var getOsf = Marshal.GetDelegateForFunctionPointer<ProbeGetOsfHandleDelegate>(GetProcAddress(hMod, "_get_osfhandle"));
+            var getIob = Marshal.GetDelegateForFunctionPointer<ProbeAcrtIobFuncDelegate>(GetProcAddress(hMod, "__acrt_iob_func"));
+            var fputs = Marshal.GetDelegateForFunctionPointer<ProbeFputsDelegate>(GetProcAddress(hMod, "fputs"));
+            var fflush = Marshal.GetDelegateForFunctionPointer<ProbeFflushDelegate>(GetProcAddress(hMod, "fflush"));
+
+            nint fd2Handle = getOsf(2);
+            if (fd2Handle == 0 || fd2Handle == new nint(-1) || !GetHandleInformation(fd2Handle, out _))
+            {
+                Console.WriteLine($"FAIL: invalid fd 2 handle (0x{fd2Handle:X}) in {crtName}");
+                return 16;
+            }
+
+            nint stream = getIob(2);
+            if (stream == 0 || fputs($"NATIVE_MARKER_{crtName}\n", stream) < 0 || fflush(stream) != 0)
+            {
+                Console.WriteLine($"FAIL: failed writing native stderr marker to {crtName}");
+                return 17;
+            }
+        }
+
+        Console.Error.WriteLine("MANAGED_MARKER");
+        Console.Error.Flush();
+        return 0;
     }
 }

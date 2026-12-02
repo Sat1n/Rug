@@ -7,6 +7,11 @@ using Rug.UI.Core.Abstractions;
 using Rug.UI.Core.Models;
 using Rug.UI.Core.Services;
 
+if (args.Length == 4 && args[0] == "--crt-stderr-probe")
+{
+    return await VisionMatchTests.RunCrtStderrProbeChildAsync(args[1], args[2], args[3]);
+}
+
 string repoRoot = FindRepoRoot();
 string tempRoot = Path.Combine(AppContext.BaseDirectory, "cli-tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(tempRoot);
@@ -476,6 +481,7 @@ finally
     if (Directory.Exists(tempRoot))
         Directory.Delete(tempRoot, recursive: true);
 }
+return 0;
 
 static string FindRepoRoot()
 {
