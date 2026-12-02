@@ -291,6 +291,7 @@ public sealed partial class MainWindow : WindowEx
             if (id != _activePlugin) _checkpointCancellation?.Cancel();
             if (id == "__devtools")
             {
+                EmptyMessage.Visibility = Visibility.Collapsed;
                 PluginContent.Content = App.GetService<DevToolsPage>();
                 _host = null;
                 _activePlugin = null;

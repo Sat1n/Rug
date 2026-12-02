@@ -8,6 +8,11 @@ tags: [host, logic, interop, vision, lua, plugins]
 
 # Rug.UI.Core Index (L2)
 
+5B-01 extracts pure-managed BGRA8 frame cloning, physical-pixel ROI cropping, lossless
+8-bit RGBA PNG encoding, and atomic `.tmp` + `File.Move` writing into
+[FramePngEncoder](Services/FramePngEncoder.cs#class:FramePngEncoder), shared by
+[AnomalyLogger](Services/AnomalyLogger.cs#class:AnomalyLogger) and DevTools freeze-frame export.
+
 5A-01 adds non-breaking `Exception.Data` diagnostic tags (`DiagnosticStageKey`,
 `DiagnosticFileKey`, `DiagnosticCodeKey`, `DiagnosticSourceTextKey`), strict
 UTF-8 BOM stripping without falling back to non-throwing decoders, and

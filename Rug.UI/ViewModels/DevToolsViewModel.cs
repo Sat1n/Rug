@@ -9,6 +9,7 @@ using Rug.UI.Core.Abstractions;
 using Rug.UI.Core.Helpers;
 using Rug.UI.Core.Models;
 using Rug.UI.Core.Services;
+using Rug.UI.Helpers;
 using Rug.UI.Models;
 
 namespace Rug.UI.ViewModels;
@@ -41,19 +42,48 @@ public partial class DevToolsViewModel : ObservableObject
 
     private CancellationTokenSource? _previewCts;
     private Task? _previewTask;
-    private readonly SemaphoreSlim _previewGate = new(1,1);
+    private readonly SemaphoreSlim _previewGate = new(1, 1);
+    private readonly object _freezeSync = new();
+    private CancellationTokenSource? _freezeCts;
+    private long _previewSessionGeneration;
+    private long _freezeGeneration;
+    private long _activeExportId;
+    private PreviewFrame? _displayedFrame;
+    private readonly List<Task> _inflightExports = new();
     private volatile bool _closing;
     public bool IsClosing => _closing;
+    public long PreviewSessionGeneration => Volatile.Read(ref _previewSessionGeneration);
+    public long FreezeGeneration => Volatile.Read(ref _freezeGeneration);
     private readonly Rug.UI.Helpers.HostShutdownSequence _shutdown = new();
     public Task<IReadOnlyList<string>> ShutdownAsync()
     {
-        _closing=true;
-        return _shutdown.RunAsync(new (string,Func<Task>)[] {
-            ("preview-drain",StopPreviewAsync),
-            ("commands-drain",async()=>{
-                var tasks=new[]{TestMouseCommand.ExecutionTask,TestKeyboardCommand.ExecutionTask,StressTestCommand.ExecutionTask,TogglePreviewCommand.ExecutionTask,BindCurrentWindowCommand.ExecutionTask};
-                await Task.WhenAll(tasks.Where(t=>t is not null).Cast<Task>());
-            }) },Console.WriteLine);
+        _closing = true;
+        Interlocked.Increment(ref _previewSessionGeneration);
+        ClearFreezeState(reason: null, clearDisplayedFrame: true);
+        return _shutdown.RunAsync(new (string, Func<Task>)[] {
+            ("preview-drain", StopPreviewAsync),
+            ("exports-drain", DrainExportsAsync),
+            ("commands-drain", async () => {
+                var tasks = new[] {
+                    TestMouseCommand.ExecutionTask,
+                    TestKeyboardCommand.ExecutionTask,
+                    StressTestCommand.ExecutionTask,
+                    TogglePreviewCommand.ExecutionTask,
+                    BindCurrentWindowCommand.ExecutionTask,
+                    ResumePreviewCommand.ExecutionTask,
+                };
+                await Task.WhenAll(tasks.Where(t => t is not null).Cast<Task>());
+            }) }, Console.WriteLine);
+    }
+
+    private Task DrainExportsAsync()
+    {
+        Task[] snapshot;
+        lock (_freezeSync)
+        {
+            snapshot = _inflightExports.ToArray();
+        }
+        return snapshot.Length == 0 ? Task.CompletedTask : Task.WhenAll(snapshot);
     }
 
     public DevToolsViewModel(
@@ -90,6 +120,12 @@ public partial class DevToolsViewModel : ObservableObject
     /// <summary>Raised for each preview frame + OCR overlay; the view renders it.</summary>
     public event EventHandler<PreviewFrame>? FrameReady;
 
+    /// <summary>Raised whenever frozen snapshot / ROI state is cleared (resume, rebind, leave page, shutdown).</summary>
+    public event EventHandler? FreezeStateCleared;
+
+    /// <summary>Raised whenever the committed physical-pixel ROI selection changes.</summary>
+    public event EventHandler<Rect?>? SelectedRoiChanged;
+
     public ObservableCollection<string> PaddleModelIds { get; } = new();
 
     public IReadOnlyList<OcrEngineType> OcrEngines { get; } = new[] { OcrEngineType.WinRt, OcrEngineType.Paddle };
@@ -114,7 +150,56 @@ public partial class DevToolsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PreviewToggleText))]
+    [NotifyPropertyChangedFor(nameof(HasVisualFrame))]
+    [NotifyPropertyChangedFor(nameof(FreezeStatusText))]
+    [NotifyPropertyChangedFor(nameof(CanTogglePreview))]
     private bool isPreviewRunning;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanFreeze))]
+    [NotifyPropertyChangedFor(nameof(FreezeStatusText))]
+    private bool hasDisplayedFrame;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanFreeze))]
+    [NotifyPropertyChangedFor(nameof(CanResumePreview))]
+    [NotifyPropertyChangedFor(nameof(CanTogglePreview))]
+    [NotifyPropertyChangedFor(nameof(HasVisualFrame))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedRoi))]
+    [NotifyPropertyChangedFor(nameof(CanCopyRoi))]
+    [NotifyPropertyChangedFor(nameof(CanClearRoi))]
+    [NotifyPropertyChangedFor(nameof(CanSaveFullFrame))]
+    [NotifyPropertyChangedFor(nameof(CanExportRoi))]
+    [NotifyPropertyChangedFor(nameof(FreezeStatusText))]
+    [NotifyPropertyChangedFor(nameof(RoiDisplayText))]
+    [NotifyPropertyChangedFor(nameof(RoiCliArgument))]
+    private bool isFrozen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedRoi))]
+    [NotifyPropertyChangedFor(nameof(CanCopyRoi))]
+    [NotifyPropertyChangedFor(nameof(CanClearRoi))]
+    [NotifyPropertyChangedFor(nameof(CanSaveFullFrame))]
+    [NotifyPropertyChangedFor(nameof(CanExportRoi))]
+    [NotifyPropertyChangedFor(nameof(FreezeStatusText))]
+    private FrozenFrameSnapshot? frozenSnapshot;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedRoi))]
+    [NotifyPropertyChangedFor(nameof(CanCopyRoi))]
+    [NotifyPropertyChangedFor(nameof(CanClearRoi))]
+    [NotifyPropertyChangedFor(nameof(CanExportRoi))]
+    [NotifyPropertyChangedFor(nameof(RoiDisplayText))]
+    [NotifyPropertyChangedFor(nameof(RoiCliArgument))]
+    private Rect? selectedRoi;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSaveFullFrame))]
+    [NotifyPropertyChangedFor(nameof(CanExportRoi))]
+    private bool isExporting;
+
+    [ObservableProperty]
+    private string exportStatusText = string.Empty;
 
     [ObservableProperty]
     private bool isOcrOverlayEnabled = true;
@@ -139,6 +224,42 @@ public partial class DevToolsViewModel : ObservableObject
 
     public string PreviewToggleText => IsPreviewRunning ? "暂停预览" : "开启实时预览";
 
+    public bool CanTogglePreview => !_closing && !IsFrozen;
+    public bool CanFreeze => !_closing && !IsFrozen && HasDisplayedFrame;
+    public bool CanResumePreview => !_closing && IsFrozen;
+    public bool HasVisualFrame => IsPreviewRunning || IsFrozen;
+    public bool HasSelectedRoi => IsFrozen && FrozenSnapshot is not null && SelectedRoi is not null;
+    public bool CanCopyRoi => HasSelectedRoi;
+    public bool CanClearRoi => HasSelectedRoi;
+    public bool CanSaveFullFrame => !_closing && !IsExporting && IsFrozen && FrozenSnapshot is not null;
+    public bool CanExportRoi => !_closing && !IsExporting && IsFrozen && FrozenSnapshot is not null && SelectedRoi is not null;
+
+    public string FreezeStatusText
+    {
+        get
+        {
+            if (IsFrozen && FrozenSnapshot is { } snap)
+            {
+                return $"已冻结 {snap.Frame.Width}×{snap.Frame.Height}（快照 #{snap.Generation}）";
+            }
+            if (IsPreviewRunning)
+            {
+                return HasDisplayedFrame ? "实时预览中（可冻结当前帧）" : "实时预览中（等待首帧…）";
+            }
+            return "未冻结";
+        }
+    }
+
+    public string RoiDisplayText => IsFrozen
+        ? DevToolsFreezeRoi.FormatRoiSummary(SelectedRoi)
+        : "未冻结（先冻结当前帧后拖拽框选 ROI）";
+
+    public string RoiCliArgument => SelectedRoi is { } r && IsFrozen
+        ? DevToolsFreezeRoi.FormatCliRoiArgument(r)
+        : string.Empty;
+
+    partial void OnSelectedRoiChanged(Rect? value) => SelectedRoiChanged?.Invoke(this, value);
+
     /// <summary>Called by the view once it has subscribed to <see cref="Logged"/>.</summary>
     public void OnViewReady()
     {
@@ -161,6 +282,14 @@ public partial class DevToolsViewModel : ObservableObject
         {
             Log(LogLevel.Warn, "Spy", "未在光标下找到窗口，绑定取消。");
             return;
+        }
+
+        bool hadFreeze = IsFrozen || SelectedRoi is not null;
+        Interlocked.Increment(ref _previewSessionGeneration);
+        ClearFreezeState(reason: null, clearDisplayedFrame: true);
+        if (hadFreeze)
+        {
+            Log(LogLevel.Info, "Freeze", "换绑窗口已清理冻结快照与 ROI 选区。");
         }
 
         BoundWindow = info;
@@ -228,11 +357,329 @@ public partial class DevToolsViewModel : ObservableObject
     /// <summary>The last picked point as "x,y" for clipboard/script use, or empty.</summary>
     public string PickedPointRaw => _lastPickedPoint is { } p ? $"{p.X},{p.Y}" : string.Empty;
 
+    // --- Freeze frame, ROI selection, and on-demand PNG export ---------------
+
+    /// <summary>
+    /// Records the frame that has actually been rendered on the DevTools preview surface.
+    /// Ignored while frozen, closing, or when the frame belongs to an older preview session.
+    /// </summary>
+    public bool RecordDisplayedFrame(PreviewFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (_closing || IsFrozen || frame.SessionGeneration != PreviewSessionGeneration)
+        {
+            return false;
+        }
+
+        CapturedFrame f = frame.Frame;
+        if (f.Pixels is null || f.Width <= 0 || f.Height <= 0 ||
+            f.Stride < checked(f.Width * 4) ||
+            f.Pixels.Length < checked(f.Stride * f.Height))
+        {
+            return false;
+        }
+
+        _displayedFrame = frame;
+        HasDisplayedFrame = true;
+        return true;
+    }
+
+    [RelayCommand]
+    private void FreezeFrame() => FreezeDisplayedFrame();
+
+    /// <summary>
+    /// Freezes the currently displayed frame into an immutable deep-cloned snapshot.
+    /// Subsequent incoming preview frames do not overwrite this snapshot until resumed/cleared.
+    /// </summary>
+    public bool FreezeDisplayedFrame()
+    {
+        if (_closing || IsFrozen || _displayedFrame is not { } displayed)
+        {
+            return false;
+        }
+
+        CapturedFrame cloned = FramePngEncoder.CloneFrame(displayed.Frame);
+        IReadOnlyList<OcrTextBlock> boxesCopy = displayed.Boxes.Count == 0
+            ? Array.Empty<OcrTextBlock>()
+            : displayed.Boxes.ToArray();
+
+        long gen;
+        lock (_freezeSync)
+        {
+            CancelFreezeCtsNoLock();
+            _freezeCts = new CancellationTokenSource();
+            gen = Interlocked.Increment(ref _freezeGeneration);
+        }
+
+        FrozenSnapshot = new FrozenFrameSnapshot(gen, cloned, boxesCopy);
+        SelectedRoi = null;
+        ExportStatusText = string.Empty;
+        IsFrozen = true;
+
+        Log(LogLevel.Success, "Freeze",
+            $"已冻结当前帧 {cloned.Width}×{cloned.Height}（快照 #{gen}）。拖拽画面可框选物理像素 ROI。");
+        return true;
+    }
+
+    [RelayCommand]
+    public async Task ResumePreviewAsync()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        bool wasFrozen = IsFrozen || SelectedRoi is not null || FrozenSnapshot is not null;
+        Interlocked.Increment(ref _previewSessionGeneration);
+        ClearFreezeState(reason: null, clearDisplayedFrame: true);
+
+        if (wasFrozen)
+        {
+            Log(LogLevel.Info, "Freeze", "已恢复实时预览，选区与冻结快照已清理。");
+        }
+
+        if (BoundWindow is not null)
+        {
+            if (IsPreviewRunning)
+            {
+                await RestartCaptureAsync(BoundWindow.Hwnd);
+            }
+            else
+            {
+                await StartPreviewAsync();
+            }
+        }
+    }
+
+    public bool SetSelectedRoi(Rect? roi)
+    {
+        if (_closing || !IsFrozen || FrozenSnapshot is not { } snap)
+        {
+            SelectedRoi = null;
+            return false;
+        }
+
+        if (roi is not { } r)
+        {
+            SelectedRoi = null;
+            return false;
+        }
+
+        if (r.Width <= 0 || r.Height <= 0 ||
+            r.X < 0 || r.Y < 0 ||
+            (long)r.X + r.Width > snap.Frame.Width ||
+            (long)r.Y + r.Height > snap.Frame.Height)
+        {
+            SelectedRoi = null;
+            return false;
+        }
+
+        SelectedRoi = r;
+        return true;
+    }
+
+    [RelayCommand]
+    private void ClearRoi()
+    {
+        SelectedRoi = null;
+        ExportStatusText = string.Empty;
+    }
+
+    public void ClearFreezeState(string? reason = null, bool clearDisplayedFrame = true)
+    {
+        lock (_freezeSync)
+        {
+            CancelFreezeCtsNoLock();
+            Interlocked.Increment(ref _freezeGeneration);
+            Interlocked.Increment(ref _activeExportId);
+        }
+
+        IsExporting = false;
+        FrozenSnapshot = null;
+        SelectedRoi = null;
+        IsFrozen = false;
+        if (clearDisplayedFrame)
+        {
+            _displayedFrame = null;
+            HasDisplayedFrame = false;
+        }
+        ExportStatusText = reason ?? string.Empty;
+        FreezeStateCleared?.Invoke(this, EventArgs.Empty);
+    }
+
+    public Task OnPageUnloadedAsync()
+    {
+        Interlocked.Increment(ref _previewSessionGeneration);
+        ClearFreezeState(reason: null, clearDisplayedFrame: true);
+        return StopPreviewAsync();
+    }
+
+    public Task<DevToolsExportOutcome> ExportFullFrameAsync(
+        Func<string, Task<string?>> pickSavePathAsync,
+        CancellationToken cancellationToken = default)
+        => ExportSnapshotCoreAsync(pickSavePathAsync, exportRoiOnly: false, cancellationToken);
+
+    public Task<DevToolsExportOutcome> ExportSelectedRoiAsync(
+        Func<string, Task<string?>> pickSavePathAsync,
+        CancellationToken cancellationToken = default)
+        => ExportSnapshotCoreAsync(pickSavePathAsync, exportRoiOnly: true, cancellationToken);
+
+    private Task<DevToolsExportOutcome> ExportSnapshotCoreAsync(
+        Func<string, Task<string?>> pickSavePathAsync,
+        bool exportRoiOnly,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pickSavePathAsync);
+        Task<DevToolsExportOutcome> task = RunExportAsync(pickSavePathAsync, exportRoiOnly, cancellationToken);
+        lock (_freezeSync)
+        {
+            _inflightExports.Add(task);
+        }
+        _ = task.ContinueWith(t =>
+        {
+            lock (_freezeSync)
+            {
+                _inflightExports.Remove(t);
+            }
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, System.Threading.Tasks.TaskScheduler.Default);
+        return task;
+    }
+
+    private async Task<DevToolsExportOutcome> RunExportAsync(
+        Func<string, Task<string?>> pickSavePathAsync,
+        bool exportRoiOnly,
+        CancellationToken cancellationToken)
+    {
+        if (_closing || !IsFrozen || FrozenSnapshot is not { } snapshot)
+        {
+            return new DevToolsExportOutcome(DevToolsExportStatus.Unavailable, "请先冻结当前帧后再保存。");
+        }
+
+        Rect? roi = null;
+        if (exportRoiOnly)
+        {
+            if (SelectedRoi is not { } selected)
+            {
+                return new DevToolsExportOutcome(DevToolsExportStatus.Unavailable, "请先在冻结画面上框选有效区域后再导出。");
+            }
+            roi = selected;
+        }
+
+        if (IsExporting)
+        {
+            return new DevToolsExportOutcome(DevToolsExportStatus.Unavailable, "正在保存文件，请稍候。");
+        }
+
+        long expectedFreezeGen = snapshot.Generation;
+        long exportId = Interlocked.Increment(ref _activeExportId);
+        CancellationToken freezeToken;
+        lock (_freezeSync)
+        {
+            if (_freezeCts is null || FreezeGeneration != expectedFreezeGen)
+            {
+                return new DevToolsExportOutcome(DevToolsExportStatus.Stale, "冻结状态已变更，已忽略过期保存操作。");
+            }
+            freezeToken = _freezeCts.Token;
+        }
+
+        string suggestedName = roi is { } r
+            ? DevToolsFreezeRoi.BuildSuggestedRoiFileName(r)
+            : DevToolsFreezeRoi.BuildSuggestedFullFrameFileName(snapshot.Frame.Width, snapshot.Frame.Height);
+
+        IsExporting = true;
+        ExportStatusText = "等待选择保存路径…";
+
+        try
+        {
+            string? path = await pickSavePathAsync(suggestedName);
+
+            if (!IsExportStillValid(expectedFreezeGen, snapshot, exportId))
+            {
+                return new DevToolsExportOutcome(DevToolsExportStatus.Stale, "冻结状态已变更，已忽略过期保存操作。");
+            }
+
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                const string canceled = "已取消保存。";
+                ExportStatusText = canceled;
+                Log(LogLevel.Info, "Export", canceled);
+                return new DevToolsExportOutcome(DevToolsExportStatus.Canceled, canceled);
+            }
+
+            ExportStatusText = "正在写入 PNG…";
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, freezeToken);
+            CancellationToken writeToken = linkedCts.Token;
+
+            await Task.Run(
+                () => FramePngEncoder.WritePngAtomicallyAsync(path, snapshot.Frame, roi, writeToken),
+                writeToken);
+
+            if (!IsExportStillValid(expectedFreezeGen, snapshot, exportId))
+            {
+                return new DevToolsExportOutcome(DevToolsExportStatus.Stale, "冻结状态已变更，已忽略过期保存操作。");
+            }
+
+            int width = roi?.Width ?? snapshot.Frame.Width;
+            int height = roi?.Height ?? snapshot.Frame.Height;
+            string message = roi is { } crop
+                ? $"已导出选区 PNG（{width}×{height}，ROI={DevToolsFreezeRoi.FormatRoiValue(crop)}）：{path}"
+                : $"已保存整帧 PNG（{width}×{height}）：{path}";
+            ExportStatusText = message;
+            Log(LogLevel.Success, "Export", message);
+            return new DevToolsExportOutcome(DevToolsExportStatus.Succeeded, message, path, width, height);
+        }
+        catch (OperationCanceledException) when (!IsExportStillValid(expectedFreezeGen, snapshot, exportId))
+        {
+            return new DevToolsExportOutcome(DevToolsExportStatus.Stale, "冻结状态已变更，已忽略过期保存操作。");
+        }
+        catch (Exception ex)
+        {
+            if (!IsExportStillValid(expectedFreezeGen, snapshot, exportId))
+            {
+                return new DevToolsExportOutcome(DevToolsExportStatus.Stale, "冻结状态已变更，已忽略过期保存操作。");
+            }
+
+            string message = $"保存失败: {ex.Message}";
+            ExportStatusText = message;
+            Log(LogLevel.Error, "Export", message);
+            return new DevToolsExportOutcome(DevToolsExportStatus.Failed, message);
+        }
+        finally
+        {
+            if (Volatile.Read(ref _activeExportId) == exportId)
+            {
+                IsExporting = false;
+            }
+        }
+    }
+
+    private bool IsExportStillValid(long expectedFreezeGen, FrozenFrameSnapshot snapshot, long exportId)
+        => !_closing &&
+           IsFrozen &&
+           FreezeGeneration == expectedFreezeGen &&
+           ReferenceEquals(FrozenSnapshot, snapshot) &&
+           Volatile.Read(ref _activeExportId) == exportId;
+
+    private void CancelFreezeCtsNoLock()
+    {
+        if (_freezeCts is not null)
+        {
+            try { _freezeCts.Cancel(); }
+            catch { /* already disposed/canceled */ }
+            _freezeCts.Dispose();
+            _freezeCts = null;
+        }
+    }
+
     // --- Live preview ---------------------------------------------------------
 
     [RelayCommand]
     private async Task TogglePreviewAsync()
     {
+        if (IsFrozen)
+        {
+            return;
+        }
         if (IsPreviewRunning)
         {
             await StopPreviewAsync();
@@ -247,7 +694,7 @@ public partial class DevToolsViewModel : ObservableObject
     {
         await _previewGate.WaitAsync();
         try {
-        if(_closing)return;
+        if (_closing) return;
         if (IsPreviewRunning)
         {
             return;
@@ -260,25 +707,29 @@ public partial class DevToolsViewModel : ObservableObject
 
         try
         {
+            Interlocked.Increment(ref _previewSessionGeneration);
+            _displayedFrame = null;
+            HasDisplayedFrame = false;
             await _capture.StartAsync(BoundWindow.Hwnd);
-            if(_closing){await _capture.StopAsync();return;}
+            if (_closing) { await _capture.StopAsync(); return; }
             _previewCts = new CancellationTokenSource();
             IsPreviewRunning = true;
             Log(LogLevel.Success, "Capture", $"开始实时预览 {BoundWindow.HexHwnd}（OCR 叠加 {(IsOcrOverlayEnabled ? "开" : "关")}）");
-            var token=_previewCts.Token;
+            var token = _previewCts.Token;
             _previewTask = Task.Run(() => RunPreviewLoopAsync(token));
         }
         catch (Exception ex)
         {
             Log(LogLevel.Error, "Capture", $"启动预览失败: {ex.Message}");
         }
-        } finally {_previewGate.Release();}
+        } finally { _previewGate.Release(); }
     }
 
     public async Task StopPreviewAsync()
     {
         await _previewGate.WaitAsync();
         try {
+        Interlocked.Increment(ref _previewSessionGeneration);
         if (_previewCts is not null)
         {
             _previewCts.Cancel();
@@ -286,11 +737,16 @@ public partial class DevToolsViewModel : ObservableObject
         if (IsPreviewRunning || _previewTask is not null)
         {
             IsPreviewRunning = false;
-            try { if(_previewTask is not null)await _previewTask; }
-            finally { await _capture.StopAsync();_previewTask=null;_previewCts?.Dispose();_previewCts=null; }
+            try { if (_previewTask is not null) await _previewTask; }
+            finally { await _capture.StopAsync(); _previewTask = null; _previewCts?.Dispose(); _previewCts = null; }
+            if (!IsFrozen)
+            {
+                _displayedFrame = null;
+                HasDisplayedFrame = false;
+            }
             Log(LogLevel.Info, "Capture", "已暂停实时预览。");
         }
-        } finally {_previewGate.Release();}
+        } finally { _previewGate.Release(); }
     }
 
     private async Task RestartCaptureAsync(nint hwnd)
@@ -298,15 +754,33 @@ public partial class DevToolsViewModel : ObservableObject
         await _previewGate.WaitAsync();
         try
         {
-            if(_closing)return;
+            if (_closing) return;
+            Interlocked.Increment(ref _previewSessionGeneration);
+            if (_previewCts is not null)
+            {
+                _previewCts.Cancel();
+            }
+            if (_previewTask is not null)
+            {
+                try { await _previewTask; }
+                finally { _previewTask = null; _previewCts?.Dispose(); _previewCts = null; }
+            }
+
             await _capture.StartAsync(hwnd);
+            if (_closing) { await _capture.StopAsync(); return; }
+            Interlocked.Increment(ref _previewSessionGeneration);
+            _previewCts = new CancellationTokenSource();
+            IsPreviewRunning = true;
+            var token = _previewCts.Token;
+            _previewTask = Task.Run(() => RunPreviewLoopAsync(token));
             Log(LogLevel.Info, "Capture", $"预览已切换到 {hwnd:X}");
         }
         catch (Exception ex)
         {
+            IsPreviewRunning = false;
             Log(LogLevel.Error, "Capture", $"切换捕获窗口失败: {ex.Message}");
         }
-        finally{_previewGate.Release();}
+        finally { _previewGate.Release(); }
     }
 
     private async Task RunPreviewLoopAsync(CancellationToken ct)
@@ -319,8 +793,9 @@ public partial class DevToolsViewModel : ObservableObject
         {
             while (!ct.IsCancellationRequested)
             {
+                long sessionGen = PreviewSessionGeneration;
                 CapturedFrame? frame = await _capture.GrabFrameAsync(ct);
-                if (frame is not null)
+                if (frame is not null && !IsFrozen && sessionGen == PreviewSessionGeneration)
                 {
                     if (!IsOcrOverlayEnabled)
                     {
@@ -341,7 +816,10 @@ public partial class DevToolsViewModel : ObservableObject
                         }
                     }
 
-                    if(!ct.IsCancellationRequested&&!_closing)FrameReady?.Invoke(this, new PreviewFrame(frame, cached));
+                    if (!ct.IsCancellationRequested && !_closing && !IsFrozen && sessionGen == PreviewSessionGeneration)
+                    {
+                        FrameReady?.Invoke(this, new PreviewFrame(frame, cached, sessionGen));
+                    }
                 }
 
                 await Task.Delay(33, ct);  // ~30 fps cap

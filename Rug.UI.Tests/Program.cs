@@ -20,6 +20,7 @@ Check(Rug.UI.Helpers.TracePresentation.Integrity(new(TraceReadStatus.Valid,[],nu
 Console.WriteLine("Trace presentation passed: unknown outcome, memory window and every offline integrity status");
 await Rug.UI.Views.TraceViewerPage.RunSelectionRegressionAsync();
 await ShutdownTests.RunAsync();
+await DevToolsFreezeRoiTests.RunAsync();
 
 var parser = new SchemaParser();
 string file = Path.Combine(AppContext.BaseDirectory, "ui.json");

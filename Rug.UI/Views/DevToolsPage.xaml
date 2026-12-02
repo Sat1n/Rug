@@ -19,15 +19,15 @@
         <Border Grid.Row="0"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,12">
+                BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
             <Grid ColumnDefinitions="Auto,*,Auto">
 
-                <!-- Crosshair drag-to-pick (a Border, not a Button: Button swallows
+                <!-- Crosshair drag-to-pick (a Control, not a Button: Button swallows
                      PointerPressed/Released for its click handling, which would stop the
                      Spy++-style drag-capture from ever starting). -->
-                <StackPanel Grid.Column="0" Spacing="6" HorizontalAlignment="Center">
+                <StackPanel Grid.Column="0" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <controls:WindowPickerControl x:Name="CrosshairButton" AutomationProperties.Name="Window crosshair" AutomationProperties.AccessibilityView="Content"
-                            Width="72" Height="72"
+                            Width="60" Height="60"
                             HorizontalAlignment="Center"
                             CornerRadius="8"
                             Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -48,12 +48,12 @@
                                 </Border>
                             </ControlTemplate>
                         </controls:WindowPickerControl.Template>
-                        <Grid Width="44" Height="44" IsHitTestVisible="False">
-                            <Ellipse Width="24" Height="24" StrokeThickness="2"
+                        <Grid Width="36" Height="36" IsHitTestVisible="False">
+                            <Ellipse Width="20" Height="20" StrokeThickness="2"
                                      Stroke="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <Rectangle Width="2" Height="44" HorizontalAlignment="Center"
+                            <Rectangle Width="2" Height="36" HorizontalAlignment="Center"
                                        Fill="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <Rectangle Width="44" Height="2" VerticalAlignment="Center"
+                            <Rectangle Width="36" Height="2" VerticalAlignment="Center"
                                        Fill="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                         </Grid>
                     </controls:WindowPickerControl>
@@ -61,39 +61,40 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
 
-                <!-- Bound window info -->
-                <Grid Grid.Column="1" Margin="20,0,0,0" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                <!-- Bound window info (compact 3x2 layout to preserve preview height) -->
+                <Grid Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center"
+                      ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto">
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="HWND" FontWeight="SemiBold"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,12,2" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,8,2" />
                     <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.BoundHwndText, Mode=OneWay}"
-                               FontFamily="Consolas" Margin="0,0,0,2" />
+                               FontFamily="Consolas" Margin="0,0,16,2" />
+
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="尺寸" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,8,2" />
+                    <TextBlock Grid.Row="0" Grid.Column="3" Text="{x:Bind ViewModel.BoundSizeText, Mode=OneWay}" Margin="0,0,0,2" />
 
                     <TextBlock Grid.Row="1" Grid.Column="0" Text="标题" FontWeight="SemiBold"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,12,2" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,8,2" />
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.BoundTitleText, Mode=OneWay}"
-                               TextTrimming="CharacterEllipsis" Margin="0,0,0,2" />
+                               TextTrimming="CharacterEllipsis" Margin="0,0,16,2" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="DPI" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,8,2" />
+                    <TextBlock Grid.Row="1" Grid.Column="3" Text="{x:Bind ViewModel.BoundDpiText, Mode=OneWay}" Margin="0,0,0,2" />
 
                     <TextBlock Grid.Row="2" Grid.Column="0" Text="进程" FontWeight="SemiBold"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,12,2" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,8,0" />
                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.BoundProcessText, Mode=OneWay}"
-                               Margin="0,0,0,2" />
+                               TextTrimming="CharacterEllipsis" Margin="0,0,16,0" />
 
-                    <TextBlock Grid.Row="3" Grid.Column="0" Text="尺寸" FontWeight="SemiBold"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,12,2" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind ViewModel.BoundSizeText, Mode=OneWay}" Margin="0,0,0,2" />
-
-                    <TextBlock Grid.Row="4" Grid.Column="0" Text="DPI" FontWeight="SemiBold"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,12,2" />
-                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{x:Bind ViewModel.BoundDpiText, Mode=OneWay}" Margin="0,0,0,2" />
-
-                    <TextBlock Grid.Row="5" Grid.Column="0" Text="显示器" FontWeight="SemiBold"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,12,0" />
-                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{x:Bind ViewModel.BoundMonitorText, Mode=OneWay}"
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="显示器" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,8,0" />
+                    <TextBlock Grid.Row="2" Grid.Column="3" Text="{x:Bind ViewModel.BoundMonitorText, Mode=OneWay}"
                                FontFamily="Consolas" TextTrimming="CharacterEllipsis" />
                 </Grid>
 
                 <!-- Input delivery mode -->
-                <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" MinWidth="220">
+                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center" MinWidth="200">
                     <ToggleSwitch Header="输入投递方式"
                                   OnContent="后台 PostMessage"
                                   OffContent="前台 SendInput"
@@ -112,41 +113,144 @@
             <Border Grid.Column="0" Margin="0,0,12,0"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="12">
-                <Grid RowDefinitions="Auto,*">
+                    BorderThickness="1" CornerRadius="8" Padding="10">
+                <Grid RowDefinitions="Auto,Auto,*">
 
-                    <!-- Preview toolbar -->
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="0,0,0,10">
-                        <Button Command="{x:Bind ViewModel.TogglePreviewCommand}"
+                    <!-- Preview + freeze toolbar (compact single row) -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6" VerticalAlignment="Center">
+                        <Button x:Name="TogglePreviewButton"
+                                AutomationProperties.AutomationId="DevToolsTogglePreviewButton"
+                                Command="{x:Bind ViewModel.TogglePreviewCommand}"
+                                IsEnabled="{x:Bind ViewModel.CanTogglePreview, Mode=OneWay}"
                                 Content="{x:Bind ViewModel.PreviewToggleText, Mode=OneWay}"
-                                Style="{StaticResource AccentButtonStyle}" MinWidth="130" />
-                        <ToggleSwitch Header="OCR 叠加" OnContent="开" OffContent="关"
+                                Style="{StaticResource AccentButtonStyle}" MinWidth="112" />
+                        <Button x:Name="FreezeFrameButton"
+                                AutomationProperties.AutomationId="DevToolsFreezeButton"
+                                Command="{x:Bind ViewModel.FreezeFrameCommand}"
+                                IsEnabled="{x:Bind ViewModel.CanFreeze, Mode=OneWay}"
+                                Content="冻结当前帧" MinWidth="96" />
+                        <Button x:Name="ResumePreviewButton"
+                                AutomationProperties.AutomationId="DevToolsResumeButton"
+                                Command="{x:Bind ViewModel.ResumePreviewCommand}"
+                                IsEnabled="{x:Bind ViewModel.CanResumePreview, Mode=OneWay}"
+                                Content="恢复预览" MinWidth="84" />
+                        <ToggleSwitch OnContent="OCR开" OffContent="OCR关"
                                       IsOn="{x:Bind ViewModel.IsOcrOverlayEnabled, Mode=TwoWay}"
-                                      MinWidth="120" />
-                        <ComboBox Header="OCR 引擎" MinWidth="120"
+                                      MinWidth="84" VerticalAlignment="Center" />
+                        <ComboBox MinWidth="92" VerticalAlignment="Center"
+                                  ToolTipService.ToolTip="OCR 引擎"
                                   ItemsSource="{x:Bind ViewModel.OcrEngines}"
                                   SelectedItem="{x:Bind ViewModel.SelectedOcrEngine, Mode=TwoWay}" />
-                        <ComboBox Header="Paddle 模型" MinWidth="180"
+                        <ComboBox MinWidth="128" VerticalAlignment="Center"
+                                  ToolTipService.ToolTip="Paddle 模型"
                                   IsEnabled="{x:Bind ViewModel.IsPaddleSelected, Mode=OneWay}"
                                   ItemsSource="{x:Bind ViewModel.PaddleModelIds}"
                                   SelectedItem="{x:Bind ViewModel.SelectedPaddleModelId, Mode=TwoWay}" />
                     </StackPanel>
 
-                    <!-- Preview surface: Viewbox scales frame-space overlay with the image -->
-                    <Border Grid.Row="1" Background="#FF101010" CornerRadius="6">
-                        <Grid>
-                            <Viewbox Stretch="Uniform">
-                                <Grid x:Name="PreviewRoot" Width="16" Height="9">
-                                    <Image x:Name="PreviewImage" Stretch="Fill" />
-                                    <Canvas x:Name="OverlayCanvas" />
-                                </Grid>
-                            </Viewbox>
-                            <TextBlock Text="未开启预览 —— 先绑定窗口，再点“开启实时预览”"
-                                       Visibility="{x:Bind ToReverseVisibility(ViewModel.IsPreviewRunning), Mode=OneWay}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="#FF808080" FontSize="14" TextAlignment="Center"
-                                       TextWrapping="Wrap" Margin="24" />
-                        </Grid>
+                    <!-- Freeze status, ROI readout, and PNG export actions -->
+                    <Border Grid.Row="1" Margin="0,0,0,6" Padding="8,6"
+                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="6">
+                        <StackPanel Spacing="4">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock x:Name="FreezeStatusText"
+                                           AutomationProperties.AutomationId="DevToolsFreezeStatus"
+                                           Text="{x:Bind ViewModel.FreezeStatusText, Mode=OneWay}"
+                                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock x:Name="RoiCoordinatesText"
+                                           AutomationProperties.AutomationId="DevToolsRoiText"
+                                           Text="{x:Bind ViewModel.RoiDisplayText, Mode=OneWay}"
+                                           FontFamily="Consolas" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="RoiCliText"
+                                           AutomationProperties.AutomationId="DevToolsRoiCliText"
+                                           Text="{x:Bind ViewModel.RoiCliArgument, Mode=OneWay}"
+                                           FontFamily="Consolas" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button x:Name="CopyRoiButton"
+                                        AutomationProperties.AutomationId="DevToolsCopyRoiButton"
+                                        Content="复制 --roi"
+                                        IsEnabled="{x:Bind ViewModel.CanCopyRoi, Mode=OneWay}"
+                                        Click="CopyRoi_Click" Padding="8,3" FontSize="12" />
+                                <Button x:Name="ClearRoiButton"
+                                        AutomationProperties.AutomationId="DevToolsClearRoiButton"
+                                        Content="清除选区"
+                                        Command="{x:Bind ViewModel.ClearRoiCommand}"
+                                        IsEnabled="{x:Bind ViewModel.CanClearRoi, Mode=OneWay}"
+                                        Padding="8,3" FontSize="12" />
+                                <Button x:Name="SaveFullFrameButton"
+                                        AutomationProperties.AutomationId="DevToolsSaveFrameButton"
+                                        Content="保存整帧"
+                                        IsEnabled="{x:Bind ViewModel.CanSaveFullFrame, Mode=OneWay}"
+                                        Click="SaveFullFrame_Click" Padding="8,3" FontSize="12" />
+                                <Button x:Name="ExportRoiButton"
+                                        AutomationProperties.AutomationId="DevToolsExportRoiButton"
+                                        Content="导出选区"
+                                        IsEnabled="{x:Bind ViewModel.CanExportRoi, Mode=OneWay}"
+                                        Click="ExportRoi_Click" Padding="8,3" FontSize="12" />
+                                <TextBlock x:Name="ExportStatusText"
+                                           AutomationProperties.AutomationId="DevToolsExportStatus"
+                                           Text="{x:Bind ViewModel.ExportStatusText, Mode=OneWay}"
+                                           VerticalAlignment="Center" FontSize="12"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{x:Bind ViewModel.ExportStatusText, Mode=OneWay}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Preview surface: Viewbox scales frame-space overlays with the image -->
+                    <Border Grid.Row="2" Background="#FF101010" CornerRadius="6" MinHeight="180">
+                        <controls:PreviewSurfaceControl
+                            x:Name="PreviewViewport"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            Background="Transparent"
+                            AutomationProperties.AutomationId="DevToolsPreviewSurface"
+                            AutomationProperties.Name="DevTools preview surface"
+                            AutomationProperties.AccessibilityView="Content"
+                            PointerPressed="PreviewViewport_PointerPressed"
+                            PointerMoved="PreviewViewport_PointerMoved"
+                            PointerReleased="PreviewViewport_PointerReleased"
+                            PointerCanceled="PreviewViewport_PointerCanceled"
+                            PointerCaptureLost="PreviewViewport_PointerCaptureLost">
+                            <controls:PreviewSurfaceControl.Template>
+                                <ControlTemplate TargetType="controls:PreviewSurfaceControl">
+                                    <Border Background="{TemplateBinding Background}">
+                                        <ContentPresenter Content="{TemplateBinding Content}"
+                                                          HorizontalAlignment="Stretch"
+                                                          VerticalAlignment="Stretch" />
+                                    </Border>
+                                </ControlTemplate>
+                            </controls:PreviewSurfaceControl.Template>
+                            <Grid Background="Transparent">
+                                <Viewbox Stretch="Uniform" IsHitTestVisible="False">
+                                    <Grid x:Name="PreviewRoot" Width="16" Height="9">
+                                        <Image x:Name="PreviewImage" Stretch="Fill" />
+                                        <Canvas x:Name="OverlayCanvas" />
+                                        <Canvas x:Name="RoiOverlayCanvas">
+                                            <Rectangle x:Name="RoiSelectionRect"
+                                                       Visibility="Collapsed"
+                                                       Stroke="#FF00E5FF"
+                                                       StrokeThickness="2"
+                                                       Fill="#3300E5FF" />
+                                        </Canvas>
+                                    </Grid>
+                                </Viewbox>
+                                <TextBlock Text="未开启预览 —— 先绑定窗口，再点“开启实时预览”"
+                                           Visibility="{x:Bind ToReverseVisibility(ViewModel.HasVisualFrame), Mode=OneWay}"
+                                           IsHitTestVisible="False"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="#FF808080" FontSize="14" TextAlignment="Center"
+                                           TextWrapping="Wrap" Margin="24" />
+                            </Grid>
+                        </controls:PreviewSurfaceControl>
                     </Border>
                 </Grid>
             </Border>
@@ -250,7 +354,7 @@
         </Grid>
 
         <!-- ============ Row 2: Simulated console log ============ -->
-        <Border Grid.Row="2" Height="220" Margin="0,12,0,0"
+        <Border Grid.Row="2" Height="116" Margin="0,8,0,0"
                 Background="#FF1E1E1E" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1" CornerRadius="8" Padding="0">
             <Grid RowDefinitions="Auto,*">

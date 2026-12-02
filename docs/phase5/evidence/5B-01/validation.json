@@ -1,0 +1,410 @@
+{
+    "schemaVersion":  1,
+    "task":  "5B-01",
+    "title":  "DevTools freeze-frame and physical-pixel ROI export",
+    "baseCommit":  "dfa75d172adebffa5d9cdd2a7ee9123ea7a12a3b",
+    "baseShortSha":  "dfa75d1",
+    "branch":  "codex/phase4-vlm-base",
+    "dotnetSdk":  "10.0.402",
+    "platform":  "x64",
+    "configurations":  [
+                           "Debug",
+                           "Release"
+                       ],
+    "hostEnvironment":  {
+                            "monitorCount":  1,
+                            "primaryMonitor":  "DISPLAY1 (0,0,3840x2160, workingArea 0,0,3840x2088)",
+                            "dpi":  144,
+                            "dpiPercent":  150,
+                            "crossMonitorNote":  "Tested on a single physical 4K monitor at 150% DPI (PerMonitorV2); multi-monitor cross-DPI drag was not exercised on hardware."
+                        },
+    "contract":  {
+                     "flow":  "Bind controlled window -\u003e Freeze displayed frame -\u003e Drag-select ROI -\u003e Save full frame \u0026 export ROI PNG -\u003e Verify with rug vision match",
+                     "coordinateSpace":  "original-image-physical-pixels",
+                     "roundingRule":  "Uniform Viewbox fit (min(cw/fw, ch/fh)) centered with letterbox/pillarbox offsets; clamp continuous endpoints to [0,fw]x[0,fh]; min/max normalize all 4 drag directions; MidpointRounding.AwayFromZero on each edge; zero-area returns null.",
+                     "cliRoiFormat":  "--roi x,y,width,height",
+                     "overlayExclusion":  "Selection box (RoiSelectionRect) and OCR boxes (OverlayCanvas) render strictly as XAML overlays; PNG export encodes directly from FrozenSnapshot.Frame.",
+                     "lifecycleFencing":  "Resume (with WGC restart for static windows), rebind, page unload, and host shutdown clear freeze/ROI state, bump preview \u0026 freeze generations, cancel active FreezeCts, and discard stale callbacks."
+                 },
+    "implementation":  {
+                           "taskDoc":  "docs/phase5/5B-01.md",
+                           "taskDocSha256":  "26f5c53f0712472045fa493d2ccdd8c288b0fb4a7048bb01ddca90580c95fec9",
+                           "files":  [
+                                         {
+                                             "path":  "Rug.UI.Core/Services/FramePngEncoder.cs",
+                                             "sizeBytes":  6150,
+                                             "sha256":  "28b0fed021cd2ba1f16546f61347f864e8fae2ac1c97e704283c6907173a4245"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Core/Services/AnomalyLogger.cs",
+                                             "sizeBytes":  5692,
+                                             "sha256":  "c90b0e143ff8b5f09e4e2f6f9421802389db60864f97c434ef42c24ab6ae2f5d"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Helpers/DevToolsFreezeRoi.cs",
+                                             "sizeBytes":  5170,
+                                             "sha256":  "025a40cf5c0ecee21aa044e5d85b05b39e38de79719e01b23d8a73b6df9b78f7"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Controls/PreviewSurfaceControl.cs",
+                                             "sizeBytes":  767,
+                                             "sha256":  "32b5510ef92b1dbf95a6bc05d9f9afeda3e4537b8b5008b05bb2b4f0c905b03b"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Models/DevTools.cs",
+                                             "sizeBytes":  2148,
+                                             "sha256":  "4c5c0b9ed918c575be856a3b713955f1125640b3fe4a374de9d0025942a32449"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/ViewModels/DevToolsViewModel.cs",
+                                             "sizeBytes":  45018,
+                                             "sha256":  "08c48cb553a4a3800e283d4cbefdc14f19dee50eac2cde857b9285f675dd709e"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Views/DevToolsPage.xaml",
+                                             "sizeBytes":  27932,
+                                             "sha256":  "842f3857cff6020064bdf8fd33df7029cc495deec742addb6dd4035868226220"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Views/DevToolsPage.xaml.cs",
+                                             "sizeBytes":  16711,
+                                             "sha256":  "392fac3ed5a328d5075ed81205c4bb1b231f53e0ccb99d5727694fb69dbb0389"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/MainWindow.xaml",
+                                             "sizeBytes":  7012,
+                                             "sha256":  "6b14aeb2a2f52f07b50b9387c57b972a460056a7fb0ce3c9de781034780015d0"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/MainWindow.xaml.cs",
+                                             "sizeBytes":  31356,
+                                             "sha256":  "093975a726b5a95266a39bf2522b1632935c307b076690192f217da054eace6d"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/VisionMatcher.cs",
+                                             "sizeBytes":  29131,
+                                             "sha256":  "9886c4f798c0af08071a0da6ca69f192a03f422f0caf9c7ac9c4f7ca1976ba4c"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/Rug.UI.Tests.csproj",
+                                             "sizeBytes":  1459,
+                                             "sha256":  "a948b9a29f566e63e058cec20155a51c20e448f40fd9fa1fea6dd549819d6bcd"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/Program.cs",
+                                             "sizeBytes":  7253,
+                                             "sha256":  "b540032dc021008b2e2681ba8bcb5cc821d76f4a942c8b28f6642dd344f30bc9"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/DevToolsFreezeRoiTests.cs",
+                                             "sizeBytes":  23327,
+                                             "sha256":  "8c7162d0d6cc71afb912347b2b51957ce04e6c636a78cb3789c9a8c57916aa1e"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/DevToolsFreezeRoiUi.ps1",
+                                             "sizeBytes":  42346,
+                                             "sha256":  "c32c59d438e5054653bb8724da6405c7576fdd71c7c32d924a21ba8740bdf7d4"
+                                         }
+                                     ],
+                           "documentation":  [
+                                                 {
+                                                     "path":  "AGENTS.md",
+                                                     "sizeBytes":  6353,
+                                                     "sha256":  "0cb51d324ef6b33e168bb69809726bdfb8086d549e6de5daf104ac4f30ee196a"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI/README.md",
+                                                     "sizeBytes":  21478,
+                                                     "sha256":  "19cec44162dfae4190f11d76311a833ad807ee222928113dcbbae5a0bee7991a"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI.Core/README.md",
+                                                     "sizeBytes":  42789,
+                                                     "sha256":  "aeed3db117c70d13e1f33a4323ecc1432b83b6974252dbfb501127a3ba059ad8"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI.Tests/README.md",
+                                                     "sizeBytes":  11706,
+                                                     "sha256":  "23b722f4ccdf451093cc297931eadb3f17b554caba3190cff5e927fd0f478958"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.Cli/README.md",
+                                                     "sizeBytes":  10918,
+                                                     "sha256":  "c120641b53829b761c7787270b7d65a30b322716588a9caff3b498f82696a156"
+                                                 },
+                                                 {
+                                                     "path":  "docs/phase5/5B-01.md",
+                                                     "sizeBytes":  9521,
+                                                     "sha256":  "26f5c53f0712472045fa493d2ccdd8c288b0fb4a7048bb01ddca90580c95fec9"
+                                                 }
+                                             ]
+                       },
+    "verification":  {
+                         "unitTests":  {
+                                           "rugUiTestsDebug":  "PASS",
+                                           "rugUiTestsRelease":  "PASS",
+                                           "rugCliTestsDebug":  "PASS (382/382)",
+                                           "rugCliTestsRelease":  "PASS (380/380)"
+                                       },
+                         "winUiAcceptance":  {
+                                                 "debug":  {
+                                                               "status":  "PASS",
+                                                               "capturedFrame":  {
+                                                                                     "height":  300,
+                                                                                     "width":  400
+                                                                                 },
+                                                               "knownMarker":  {
+                                                                                   "y":  80,
+                                                                                   "width":  64,
+                                                                                   "height":  48,
+                                                                                   "x":  120
+                                                                               },
+                                                               "previewSize1":  {
+                                                                                    "roi":  {
+                                                                                                "y":  80,
+                                                                                                "width":  64,
+                                                                                                "height":  48,
+                                                                                                "x":  120
+                                                                                            },
+                                                                                    "surfaceHeight":  613,
+                                                                                    "cliArgument":  "--roi 120,80,64,48",
+                                                                                    "surfaceWidth":  1021,
+                                                                                    "scale":  2.043333,
+                                                                                    "dragDirection":  "BR-\u003eTL"
+                                                                                },
+                                                               "previewSize2":  {
+                                                                                    "roi":  {
+                                                                                                "y":  80,
+                                                                                                "width":  64,
+                                                                                                "height":  48,
+                                                                                                "x":  120
+                                                                                            },
+                                                                                    "surfaceHeight":  372,
+                                                                                    "cliArgument":  "--roi 120,80,64,48",
+                                                                                    "surfaceWidth":  942,
+                                                                                    "scale":  1.24,
+                                                                                    "dragDirection":  "TL-\u003eBR"
+                                                                                },
+                                                               "clipboardCopiedArg":  "--roi 120,80,64,48",
+                                                               "cliFullHit":  {
+                                                                                  "x":  120,
+                                                                                  "y":  80,
+                                                                                  "width":  64,
+                                                                                  "height":  48,
+                                                                                  "score":  0.9999999403953552
+                                                                              },
+                                                               "cliEnclosingRoi":  "96,62,112,84",
+                                                               "cliRoiHit":  {
+                                                                                 "x":  120,
+                                                                                 "y":  80,
+                                                                                 "width":  64,
+                                                                                 "height":  48,
+                                                                                 "score":  1
+                                                                             },
+                                                               "lifecycle":  {
+                                                                                 "naturalCloseExitCode":  0,
+                                                                                 "frozenImmutableDuringTargetMutation":  true,
+                                                                                 "cancelSave":  true,
+                                                                                 "rebindClearedState":  true,
+                                                                                 "resumeClearedState":  true,
+                                                                                 "leavePageClearedState":  true
+                                                                             }
+                                                           },
+                                                 "release":  {
+                                                                 "status":  "PASS",
+                                                                 "capturedFrame":  {
+                                                                                       "height":  300,
+                                                                                       "width":  400
+                                                                                   },
+                                                                 "knownMarker":  {
+                                                                                     "y":  80,
+                                                                                     "width":  64,
+                                                                                     "height":  48,
+                                                                                     "x":  120
+                                                                                 },
+                                                                 "previewSize1":  {
+                                                                                      "roi":  {
+                                                                                                  "y":  80,
+                                                                                                  "width":  64,
+                                                                                                  "height":  48,
+                                                                                                  "x":  120
+                                                                                              },
+                                                                                      "surfaceHeight":  613,
+                                                                                      "cliArgument":  "--roi 120,80,64,48",
+                                                                                      "surfaceWidth":  1021,
+                                                                                      "scale":  2.043333,
+                                                                                      "dragDirection":  "BR-\u003eTL"
+                                                                                  },
+                                                                 "previewSize2":  {
+                                                                                      "roi":  {
+                                                                                                  "y":  80,
+                                                                                                  "width":  64,
+                                                                                                  "height":  48,
+                                                                                                  "x":  120
+                                                                                              },
+                                                                                      "surfaceHeight":  372,
+                                                                                      "cliArgument":  "--roi 120,80,64,48",
+                                                                                      "surfaceWidth":  942,
+                                                                                      "scale":  1.24,
+                                                                                      "dragDirection":  "TL-\u003eBR"
+                                                                                  },
+                                                                 "clipboardCopiedArg":  "--roi 120,80,64,48",
+                                                                 "cliFullHit":  {
+                                                                                    "x":  120,
+                                                                                    "y":  80,
+                                                                                    "width":  64,
+                                                                                    "height":  48,
+                                                                                    "score":  0.9999999403953552
+                                                                                },
+                                                                 "cliEnclosingRoi":  "96,62,112,84",
+                                                                 "cliRoiHit":  {
+                                                                                   "x":  120,
+                                                                                   "y":  80,
+                                                                                   "width":  64,
+                                                                                   "height":  48,
+                                                                                   "score":  1
+                                                                               },
+                                                                 "lifecycle":  {
+                                                                                   "naturalCloseExitCode":  0,
+                                                                                   "frozenImmutableDuringTargetMutation":  true,
+                                                                                   "cancelSave":  true,
+                                                                                   "rebindClearedState":  true,
+                                                                                   "resumeClearedState":  true,
+                                                                                   "leavePageClearedState":  true
+                                                                               }
+                                                             }
+                                             },
+                         "artifacts":  [
+                                           {
+                                               "path":  "artifacts/5b01-evidence/ui-tests-debug.log",
+                                               "sizeBytes":  1393,
+                                               "sha256":  "010b4e2fe60884682549c12329c68bf8d7c8e3b2564d192b952a9aefb1d76993"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/ui-tests-release.log",
+                                               "sizeBytes":  1393,
+                                               "sha256":  "010b4e2fe60884682549c12329c68bf8d7c8e3b2564d192b952a9aefb1d76993"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/cli-tests-debug.log",
+                                               "sizeBytes":  780,
+                                               "sha256":  "557cb3eeb162416ac89483da83706cffac5a4d7f5d94e969641bb8bee1d9a61f"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/cli-tests-release.log",
+                                               "sizeBytes":  780,
+                                               "sha256":  "71e994538ed23975db3576ec744e41c1358c09c368e92edd48fe3f496e63b34e"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/run.log",
+                                               "sizeBytes":  1766,
+                                               "sha256":  "47b0f13fcadc0b413f546512acdf22464d684f7877bc886e42d455a4de411dfb"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/acceptance-summary.json",
+                                               "sizeBytes":  11223,
+                                               "sha256":  "384192302a4b0c5966733b8317400773ea29ca4b6c8d0c0b36ba7818cf216be2"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/exported-full.png",
+                                               "sizeBytes":  363693,
+                                               "sha256":  "babab4af4b7d14867d3ef8c839d986203f5998df1b8a53c4f78407f47370db0c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/exported-roi.png",
+                                               "sizeBytes":  1238,
+                                               "sha256":  "880f5ac93aeb88654a30e95281dfe51ebeccdd1cd0c2c2b4632d46311c51eddd"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/cli-match-full.json",
+                                               "sizeBytes":  1085,
+                                               "sha256":  "f625d645f567dfbf4bc41d5783a31f8daa837e371bf455ff746cca0f8a9faf2c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/cli-match-roi.json",
+                                               "sizeBytes":  1146,
+                                               "sha256":  "ad20f1fd778cca00b460726635b09634058427d7b1794b45b47eb2b157c1021e"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/first-round-failure.log",
+                                               "sizeBytes":  688,
+                                               "sha256":  "5bcfd6d735242e4c2128a9861932a28d2541957be17cb41e9fb08f9de353cab1"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/first-round-desktop-nan.log",
+                                               "sizeBytes":  868,
+                                               "sha256":  "d0c397ca2b0c1521e99ddeba1275337c7163efbd0f5261852eb5dff9690a9811"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/second-round-dialog-close.log",
+                                               "sizeBytes":  1396,
+                                               "sha256":  "39d893419f6bce6d933a3c4b8c9fd7cddc5c3db0f11b90be59eb9f3c7ac076e0"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/third-round-opencv-stdout.log",
+                                               "sizeBytes":  2067,
+                                               "sha256":  "744c4d3b971e43e6f745459f2b9f258efe55245992d9a203f2e471d20f9dbae5"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/fourth-round-resume-static.log",
+                                               "sizeBytes":  2102,
+                                               "sha256":  "acd5454ee9e89edc91ea8d41e2727018b65fb3f45844bf00aedd64cb9a54a601"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Debug/fifth-round-winuiex-resize-race.log",
+                                               "sizeBytes":  1235,
+                                               "sha256":  "d52f643946c234fd7f259781adbdc9ae5efc00b723d72b6ff49a8e3fd5b2a98e"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/run.log",
+                                               "sizeBytes":  1785,
+                                               "sha256":  "cd43dcd6bf29dfa13ee0882d833994c7cb58cb8c1913059a10784f5b53b5e3fa"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/acceptance-summary.json",
+                                               "sizeBytes":  11241,
+                                               "sha256":  "eaa02904495f7bdb26807e183f50ceb298873e2363755e676e16cc5e20c37e93"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/exported-full.png",
+                                               "sizeBytes":  363693,
+                                               "sha256":  "babab4af4b7d14867d3ef8c839d986203f5998df1b8a53c4f78407f47370db0c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/exported-roi.png",
+                                               "sizeBytes":  1238,
+                                               "sha256":  "880f5ac93aeb88654a30e95281dfe51ebeccdd1cd0c2c2b4632d46311c51eddd"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/cli-match-full.json",
+                                               "sizeBytes":  1089,
+                                               "sha256":  "e302698dce7e27634be6da0e92ac6bcaa1a6479e82dece1004a25cc9a78643e0"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/cli-match-roi.json",
+                                               "sizeBytes":  1150,
+                                               "sha256":  "446700c34f9c1813389b6c5bcfe97970ecb48106af99cca4b1ee8ad1381fd955"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/first-round-desktop-nan.log",
+                                               "sizeBytes":  878,
+                                               "sha256":  "f8ff63e8be7f9c064ae34358c7690caced660a3393420d7eeebda55e0d15df64"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/second-round-dialog-close.log",
+                                               "sizeBytes":  1395,
+                                               "sha256":  "023a2716f7923c93b360746c97281074c45e99e2c69ce14e8cdc5eb5db7e75a7"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/third-round-result-field.log",
+                                               "sizeBytes":  4090,
+                                               "sha256":  "cce27b068ac2f831a5ad18700683bd5ee51755898892a9bd912097bb616ba7b3"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b01-evidence/Release/fourth-round-stdout-handle.log",
+                                               "sizeBytes":  4257,
+                                               "sha256":  "7054bea59e1aaab706e4f74db1ab1bc7f3eff885df7732cad0e3477037ea1173"
+                                           }
+                                       ]
+                     }
+}

@@ -17,7 +17,7 @@
         <NavigationView x:Name="PluginNavigation" Grid.Row="0" PaneTitle="插件" Header="Rug 自动化"
                         IsSettingsVisible="False" SelectionChanged="PluginNavigation_SelectionChanged">
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem Content="开发工具" Tag="__devtools">
+                <NavigationViewItem Content="开发工具" Tag="__devtools" AutomationProperties.AutomationId="HostDevTools">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Edit"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="设置" Tag="__settings" AutomationProperties.AutomationId="HostSettings">

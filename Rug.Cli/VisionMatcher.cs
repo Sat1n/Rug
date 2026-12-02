@@ -119,6 +119,9 @@ public sealed class VisionMatcher
             await NativeStderrGate.WaitAsync(token).ConfigureAwait(false);
             try
             {
+                // Silence OpenCV internal INFO/WARN console logs (OpenCV Debug writes INFO to stdout)
+                // before the native library initializes its logging subsystem.
+                Environment.SetEnvironmentVariable("OPENCV_LOG_LEVEL", "SILENT");
                 using var _ = NativeStderrScope.Enter();
                 nativeReport = await _matchBytes(
                     imageBytes, templateBytes, roi, threshold, token).ConfigureAwait(false);

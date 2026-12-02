@@ -8,6 +8,16 @@ tags: [host, winui, ui]
 
 # Rug.UI Index (L2)
 
+[5B-01](../docs/phase5/5B-01.md) extends [DevToolsPage](Views/DevToolsPage.xaml.cs#class:DevToolsPage)
+and [DevToolsViewModel](ViewModels/DevToolsViewModel.cs#class:DevToolsViewModel) with
+immutable displayed-frame freezing, any-direction physical-pixel ROI drag selection
+([DevToolsFreezeRoi](Helpers/DevToolsFreezeRoi.cs#class:DevToolsFreezeRoi), `--roi x,y,width,height`
+copy), overlay-free full-frame and cropped PNG export via `FileSavePicker` (reusing
+`FramePngEncoder` in `Rug.UI.Core`), a dedicated UIA-accessible preview host
+([PreviewSurfaceControl](Controls/PreviewSurfaceControl.cs#class:PreviewSurfaceControl)),
+and generation/CTS callback fencing across resume (with WGC refresh on static windows),
+window rebind, page unload and host shutdown. No direct P/Invoke is added to `Rug.UI`.
+
 [4B-02B](../docs/phase4/4B-02B.md) adds an explicit read-only MCP area in
 [Settings](Views/SettingsPage.xaml.cs#class:SettingsPage). The host-owned
 [connection manager](Services/McpConnections.cs#class:McpConnections) uses
@@ -115,11 +125,13 @@ The UI test suite executes the actual page handlers with controlled read/dispatc
 | Path | Responsibility |
 |---|---|
 | `Views/` | XAML pages (Main, DevTools, Settings, Shell) |
-| `Views/DevToolsPage.xaml(.cs)` | Dev sandbox UI: crosshair window picker (HWND/title/process/size/DPI/**monitor**), WriteableBitmap live preview + OCR box overlay, input-test buttons, a client-space coordinate picker for scripting, colored console log |
+| `Views/DevToolsPage.xaml(.cs)` | Dev sandbox UI: crosshair window picker (HWND/title/process/size/DPI/**monitor**), WriteableBitmap live preview + OCR/ROI box overlays, freeze/resume & on-demand PNG export (`FileSavePicker`), input-test buttons, client-space coordinate picker, colored console log |
+| `Controls/PreviewSurfaceControl.cs` | `ContentControl` wrapper for the DevTools preview viewport exposing a real UIA `FrameworkElementAutomationPeer` bounding rectangle without interfering with pointer capture |
 | `ViewModels/` | MVVM view-models (CommunityToolkit.Mvvm) |
-| `ViewModels/DevToolsViewModel.cs` | Orchestrates window binding, preview loop, input self-tests (client-space, confined to the bound window), coordinate picker (physical + logical DIP), stress run; emits `Logged`/`FrameReady` events |
+| `ViewModels/DevToolsViewModel.cs` | Orchestrates window binding, preview loop, immutable freeze-frame snapshots, physical-pixel ROI selection, fenced PNG export, input self-tests, coordinate picker, stress run; emits `Logged`/`FrameReady`/`FreezeStateCleared`/`SelectedRoiChanged` |
+| `Helpers/DevToolsFreezeRoi.cs` | Pure-managed uniform-scale/letterbox coordinate mapping, any-direction drag normalization (`MidpointRounding.AwayFromZero`, zero-area -> `null`) and `--roi` CLI formatting |
 | `Helpers/LogLevelToBrushConverter.cs` | `LogLevel` → console foreground brush |
-| `Models/DevTools.cs` | `LogLevel` / `LogEntry` / `PreviewFrame` UI-layer records |
+| `Models/DevTools.cs` | `LogLevel` / `LogEntry` / `PreviewFrame` / `FrozenFrameSnapshot` / `DevToolsExportOutcome` UI-layer records |
 | `Services/` | Activation, navigation, theming, local settings |
 | (consumes) `Rug.UI.Core` | `IOcrService` / `ITemplateMatchService` / `IInputService` / `ICaptureService` / `IWindowSpyService` plus shared `StateStore`/`ICommandBus` — no direct P/Invoke here |
 
