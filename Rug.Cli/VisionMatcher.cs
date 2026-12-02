@@ -37,6 +37,7 @@ public sealed class VisionMatcher
 
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     private static readonly uint[] Crc32Table = BuildCrc32Table();
+    private static readonly SemaphoreSlim NativeStderrGate = new(1, 1);
 
     private readonly MatchBytesDelegate _matchBytes;
     private readonly VisionImageLimits _limits;
@@ -114,8 +115,18 @@ public sealed class VisionMatcher
         {
             _beforeNativeMatch?.Invoke();
 
-            TemplateMatchFileReport nativeReport = await _matchBytes(
-                imageBytes, templateBytes, roi, threshold, token).ConfigureAwait(false);
+            TemplateMatchFileReport nativeReport;
+            await NativeStderrGate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                using var _ = NativeStderrScope.Enter();
+                nativeReport = await _matchBytes(
+                    imageBytes, templateBytes, roi, threshold, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                NativeStderrGate.Release();
+            }
 
             var finalImageDims = new VisionImageDimensions(nativeReport.ImageWidth, nativeReport.ImageHeight);
             var effectiveRoi = ToDto(nativeReport.EffectiveRoi);

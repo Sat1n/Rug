@@ -332,6 +332,32 @@ internal static class VisionMatchTests
                 Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.TemplateInvalid,
                     $"invalid-filter template code mismatch: {badFilterTmpl.StdOut}");
 
+            // Review P2 (01cf8da): Native stderr boundary — unknown critical chunk (ABCD -> exit 1) & invalid sRGB (exit 0 / Matched)
+            string unknownChunkPath = Path.Combine(workDir, "unknown-critical-chunk.png");
+            string badSrgbPath = Path.Combine(workDir, "invalid-srgb.png");
+            await File.WriteAllBytesAsync(unknownChunkPath, EncodePngBgraWithExtraChunk(valid8x8Bgra, 8, 8, "ABCD"u8, [1, 2, 3, 4]));
+            await File.WriteAllBytesAsync(badSrgbPath, EncodePngBgraWithExtraChunk(valid8x8Bgra, 8, 8, "sRGB"u8, [99]));
+
+            var unkImg = await RunCliAsync(null, "vision", "match", "--image", unknownChunkPath, "--template", valid8x8Path, "--json");
+            Check(unkImg.ExitCode == 1, $"unknown critical chunk target exit={unkImg.ExitCode}");
+            using (JsonDocument doc = ParseSingleJson(unkImg.StdOut, unkImg.StdErr, "unknown-chunk target"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.ImageInvalid,
+                    $"unknown-chunk target code mismatch: {unkImg.StdOut}");
+
+            var unkTmpl = await RunCliAsync(null, "vision", "match", "--image", valid8x8Path, "--template", unknownChunkPath, "--json");
+            Check(unkTmpl.ExitCode == 1, $"unknown critical chunk template exit={unkTmpl.ExitCode}");
+            using (JsonDocument doc = ParseSingleJson(unkTmpl.StdOut, unkTmpl.StdErr, "unknown-chunk template"))
+                Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.TemplateInvalid,
+                    $"unknown-chunk template code mismatch: {unkTmpl.StdOut}");
+
+            var srgbOk = await RunCliAsync(null, "vision", "match", "--image", badSrgbPath, "--template", badSrgbPath, "--json");
+            Check(srgbOk.ExitCode == 0, $"invalid sRGB match exit={srgbOk.ExitCode}, out={srgbOk.StdOut}");
+            using (JsonDocument doc = ParseSingleJson(srgbOk.StdOut, srgbOk.StdErr, "invalid-srgb"))
+                Check(doc.RootElement.GetProperty("result").GetString() == "Matched" &&
+                      doc.RootElement.GetProperty("matches")[0].GetProperty("x").GetInt32() == 0 &&
+                      doc.RootElement.GetProperty("matches")[0].GetProperty("y").GetInt32() == 0,
+                    $"invalid-srgb match payload mismatch: {srgbOk.StdOut}");
+
             // Review P2 #1: TOCTOU file replacement between pre-validation and native decode (both target and template)
             // Target swap: pre-validate 8x8 under maxDimension=8, swap file on disk to 240x180 before native decode ->
             // OpenCV must still decode the pre-validated 8x8 snapshot (Matched, image=8x8), NEVER the swapped 240x180 file!
@@ -499,7 +525,13 @@ internal static class VisionMatchTests
     private static byte[] EncodePngBgra(byte[] bgra, int width, int height) =>
         EncodePngBgraWithFilter(bgra, width, height, filterByte: 0);
 
-    private static byte[] EncodePngBgraWithFilter(byte[] bgra, int width, int height, byte filterByte)
+    private static byte[] EncodePngBgraWithFilter(byte[] bgra, int width, int height, byte filterByte) =>
+        EncodePngBgraCore(bgra, width, height, filterByte, extraChunkType: ReadOnlySpan<byte>.Empty, extraChunkData: ReadOnlySpan<byte>.Empty);
+
+    private static byte[] EncodePngBgraWithExtraChunk(byte[] bgra, int width, int height, ReadOnlySpan<byte> chunkType, ReadOnlySpan<byte> chunkData) =>
+        EncodePngBgraCore(bgra, width, height, filterByte: 0, extraChunkType: chunkType, extraChunkData: chunkData);
+
+    private static byte[] EncodePngBgraCore(byte[] bgra, int width, int height, byte filterByte, ReadOnlySpan<byte> extraChunkType, ReadOnlySpan<byte> extraChunkData)
     {
         using var raw = new MemoryStream(height * (1 + width * 3));
         for (int y = 0; y < height; y++)
@@ -526,6 +558,8 @@ internal static class VisionMatchTests
         ihdr[8] = 8; // bit depth
         ihdr[9] = 2; // RGB
         WriteChunk(output, "IHDR"u8, ihdr);
+        if (extraChunkType.Length == 4)
+            WriteChunk(output, extraChunkType, extraChunkData);
         WriteChunk(output, "IDAT"u8, compressed.ToArray());
         WriteChunk(output, "IEND"u8, []);
         return output.ToArray();

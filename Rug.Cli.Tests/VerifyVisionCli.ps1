@@ -164,7 +164,7 @@ function New-CorruptIdatPngBytes([int]$Width, [int]$Height) {
     return $ms.ToArray()
 }
 
-function New-FilterTestPngBytes([int]$Width, [int]$Height, [byte]$FilterByte) {
+function New-FilterTestPngBytes([int]$Width, [int]$Height, [byte]$FilterByte, [string]$ExtraChunkType = $null, [byte[]]$ExtraChunkData = $null) {
     # Build raw scanlines with valid textured RGB pixels and specified scanline filter byte (0=valid, 5=illegal)
     $rawMs = New-Object System.IO.MemoryStream
     for ($y = 0; $y -lt $Height; $y++) {
@@ -209,6 +209,9 @@ function New-FilterTestPngBytes([int]$Width, [int]$Height, [byte]$FilterByte) {
     $ihdr[8] = 8
     $ihdr[9] = 2
     Write-PngChunk $ms 'IHDR' $ihdr
+    if ($ExtraChunkType) {
+        Write-PngChunk $ms $ExtraChunkType ($ExtraChunkData)
+    }
     Write-PngChunk $ms 'IDAT' ($zlibMs.ToArray())
     Write-PngChunk $ms 'IEND' ([byte[]]@())
     return $ms.ToArray()
@@ -374,7 +377,34 @@ try {
     Assert-True ($badFilterTmplRes.ExitCode -eq 1) "bad-filter template exit=$($badFilterTmplRes.ExitCode)"
     Assert-True ([string]::IsNullOrEmpty($badFilterTmplRes.StdErr)) "bad-filter template leaked stderr: $($badFilterTmplRes.StdErr)"
     Assert-True ((Parse-JsonOutput $badFilterTmplRes 'bad-filter-tmpl').diagnostics[0].code -eq 'TEMPLATE_INVALID') 'bad-filter template code mismatch'
-    Write-Output "[PASS] Corrupt PNGs (header, IDAT, illegal scanline filter on target/template with empty stderr) & pixel-limit bomb rejected (exit 1)"
+
+    # Review P2 (01cf8da): Native stderr boundary — unknown critical chunk (ABCD -> exit 1) & invalid sRGB (exit 0 / Matched)
+    $unkChunkPng = Join-Path $workRoot 'unknown-critical-chunk.png'
+    $badSrgbPng = Join-Path $workRoot 'invalid-srgb.png'
+    [System.IO.File]::WriteAllBytes($unkChunkPng, (New-FilterTestPngBytes 8 8 0 'ABCD' ([byte[]](1, 2, 3, 4))))
+    [System.IO.File]::WriteAllBytes($badSrgbPng, (New-FilterTestPngBytes 8 8 0 'sRGB' ([byte[]](99))))
+
+    $unkImgRes = Invoke-Rug @('vision', 'match', '--image', $unkChunkPng, '--template', $validFilterPng, '--json')
+    Assert-True ($unkImgRes.ExitCode -eq 1) "unknown-chunk target exit=$($unkImgRes.ExitCode)"
+    Assert-True ([string]::IsNullOrEmpty($unkImgRes.StdErr)) "unknown-chunk target leaked native stderr: $($unkImgRes.StdErr)"
+    Assert-True ((Parse-JsonOutput $unkImgRes 'unknown-chunk-target').diagnostics[0].code -eq 'IMAGE_INVALID') 'unknown-chunk target code mismatch'
+
+    $unkTmplRes = Invoke-Rug @('vision', 'match', '--image', $validFilterPng, '--template', $unkChunkPng, '--json')
+    Assert-True ($unkTmplRes.ExitCode -eq 1) "unknown-chunk template exit=$($unkTmplRes.ExitCode)"
+    Assert-True ([string]::IsNullOrEmpty($unkTmplRes.StdErr)) "unknown-chunk template leaked native stderr: $($unkTmplRes.StdErr)"
+    Assert-True ((Parse-JsonOutput $unkTmplRes 'unknown-chunk-template').diagnostics[0].code -eq 'TEMPLATE_INVALID') 'unknown-chunk template code mismatch'
+
+    # Verify non-JSON human mode still restores CLI stderr cleanly without leaking raw libpng text
+    $unkHumanRes = Invoke-Rug @('vision', 'match', '--image', $unkChunkPng, '--template', $validFilterPng)
+    Assert-True ($unkHumanRes.ExitCode -eq 1 -and $unkHumanRes.StdErr -match 'FAIL \[IMAGE_INVALID\]' -and $unkHumanRes.StdErr -notmatch 'libpng') "human unknown-chunk stderr mismatch: $($unkHumanRes.StdErr)"
+
+    $srgbRes = Invoke-Rug @('vision', 'match', '--image', $badSrgbPng, '--template', $badSrgbPng, '--json')
+    Assert-True ($srgbRes.ExitCode -eq 0) "invalid-srgb exit=$($srgbRes.ExitCode)"
+    Assert-True ([string]::IsNullOrEmpty($srgbRes.StdErr)) "invalid-srgb leaked native stderr: $($srgbRes.StdErr)"
+    $srgbJson = Parse-JsonOutput $srgbRes 'invalid-srgb'
+    Assert-True ($srgbJson.result -eq 'Matched' -and $srgbJson.matches[0].x -eq 0 -and $srgbJson.matches[0].y -eq 0) 'invalid-srgb match mismatch'
+
+    Write-Output "[PASS] Corrupt PNGs (header, IDAT, illegal filter, unknown critical chunk ABCD) & invalid sRGB warning all preserve empty stderr under --json"
 
     # 10. Missing files (exit 3)
     $missImgRes = Invoke-Rug @('vision', 'match', '--image', (Join-Path $workRoot 'nope.png'), '--template', $tmplPath, '--json')

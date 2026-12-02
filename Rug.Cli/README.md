@@ -157,7 +157,8 @@ With `--json`, stdout emits exactly one UTF-8 (no BOM) JSON object (`schemaVersi
 | `CliApp.cs` | Argument parser, `--help`, human-readable & `--json` renderers for `plugin`, `trace`, and `vision` |
 | `PluginValidator.cs` | `PluginUpdatePipeline` adapter, exception-to-diagnostic & line/column resolver |
 | `TraceInspector.cs` | Read-only `TraceFileStore.Read` adapter and status/exit-code mapper |
-| `VisionMatcher.cs` | Managed PNG header/CRC/IDAT & budget validator, ROI check, and `TemplateMatchService` adapter |
+| `VisionMatcher.cs` | Managed PNG snapshot/header/CRC/IDAT/filter & budget validator, ROI check, and `TemplateMatchService` adapter |
+| `NativeStderrScope.cs` | CLI native-boundary guard redirecting Win32 `STD_ERROR_HANDLE` and loaded UCRT (`ucrtbase.dll`/`ucrtbased.dll`) fd 2 to `NUL` during native OpenCV/libpng calls, then flushing and restoring stderr cleanly |
 | `CliModels.cs` | Exit codes, stable error codes, JSON DTOs and serializer options |
 | `app.manifest` | Windows UTF-8 activeCodePage manifest for native OpenCV path handling |
 
