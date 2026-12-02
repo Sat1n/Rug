@@ -44,6 +44,7 @@ public partial class DevToolsViewModel : ObservableObject
     private Task? _previewTask;
     private readonly SemaphoreSlim _previewGate = new(1, 1);
     private volatile bool _previewDesired;
+    private long _previewLifecycleEpoch;
     private readonly object _freezeSync = new();
     private CancellationTokenSource? _freezeCts;
     private long _previewSessionGeneration;
@@ -60,6 +61,7 @@ public partial class DevToolsViewModel : ObservableObject
     {
         _closing = true;
         _previewDesired = false;
+        Interlocked.Increment(ref _previewLifecycleEpoch);
         Interlocked.Increment(ref _previewSessionGeneration);
         ClearFreezeState(reason: null, clearDisplayedFrame: true);
         return _shutdown.RunAsync(new (string, Func<Task>)[] {
@@ -517,6 +519,7 @@ public partial class DevToolsViewModel : ObservableObject
     public Task OnPageUnloadedAsync()
     {
         _previewDesired = false;
+        Interlocked.Increment(ref _previewLifecycleEpoch);
         Interlocked.Increment(ref _previewSessionGeneration);
         ClearFreezeState(reason: null, clearDisplayedFrame: true);
         return StopPreviewAsync();
@@ -700,10 +703,14 @@ public partial class DevToolsViewModel : ObservableObject
 
     public async Task StartPreviewAsync()
     {
+        long requestEpoch = Volatile.Read(ref _previewLifecycleEpoch);
         await _previewGate.WaitAsync();
         try
         {
-            if (_closing) return;
+            if (_closing || requestEpoch != Volatile.Read(ref _previewLifecycleEpoch))
+            {
+                return;
+            }
             if (IsPreviewRunning)
             {
                 return;
@@ -715,7 +722,7 @@ public partial class DevToolsViewModel : ObservableObject
             }
 
             _previewDesired = true;
-            await StartOrSwitchCaptureLockedAsync(isSwitch: false);
+            await StartOrSwitchCaptureLockedAsync(requestEpoch, isSwitch: false);
         }
         finally { _previewGate.Release(); }
     }
@@ -723,6 +730,7 @@ public partial class DevToolsViewModel : ObservableObject
     public async Task StopPreviewAsync()
     {
         _previewDesired = false;
+        Interlocked.Increment(ref _previewLifecycleEpoch);
         Interlocked.Increment(ref _previewSessionGeneration);
         await _previewGate.WaitAsync();
         try
@@ -750,10 +758,11 @@ public partial class DevToolsViewModel : ObservableObject
 
     private async Task RestartCaptureAsync()
     {
+        long requestEpoch = Volatile.Read(ref _previewLifecycleEpoch);
         await _previewGate.WaitAsync();
         try
         {
-            if (_closing || !_previewDesired)
+            if (_closing || !_previewDesired || requestEpoch != Volatile.Read(ref _previewLifecycleEpoch))
             {
                 if (_capture.IsCapturing)
                 {
@@ -785,19 +794,20 @@ public partial class DevToolsViewModel : ObservableObject
                 await _capture.StopAsync();
             }
 
-            if (_closing || !_previewDesired || BoundWindow is null || BoundWindow.Hwnd == 0)
+            if (_closing || !_previewDesired || requestEpoch != Volatile.Read(ref _previewLifecycleEpoch) ||
+                BoundWindow is null || BoundWindow.Hwnd == 0)
             {
                 return;
             }
 
-            await StartOrSwitchCaptureLockedAsync(isSwitch: true);
+            await StartOrSwitchCaptureLockedAsync(requestEpoch, isSwitch: true);
         }
         finally { _previewGate.Release(); }
     }
 
-    private async Task StartOrSwitchCaptureLockedAsync(bool isSwitch)
+    private async Task StartOrSwitchCaptureLockedAsync(long requestEpoch, bool isSwitch)
     {
-        while (!_closing && _previewDesired)
+        while (!_closing && _previewDesired && requestEpoch == Volatile.Read(ref _previewLifecycleEpoch))
         {
             WindowInfo? target = BoundWindow;
             if (target is null || target.Hwnd == 0)
@@ -818,7 +828,8 @@ public partial class DevToolsViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                if (!_closing && _previewDesired && BoundWindow is { Hwnd: not 0 } latest && latest.Hwnd != targetHwnd)
+                if (!_closing && _previewDesired && requestEpoch == Volatile.Read(ref _previewLifecycleEpoch) &&
+                    BoundWindow is { Hwnd: not 0 } latest && latest.Hwnd != targetHwnd)
                 {
                     Log(LogLevel.Warn, "Capture", $"旧目标 {target.HexHwnd} 启动失败，已切换到最新绑定目标: {ex.Message}");
                     continue;
@@ -831,8 +842,8 @@ public partial class DevToolsViewModel : ObservableObject
             }
 
             // Re-verify lifecycle and current binding AFTER StartAsync completes:
-            // never launch a preview loop for a closing/stopped host or a superseded target.
-            if (_closing || !_previewDesired)
+            // never launch a preview loop for a closing/stopped/unloaded host or a superseded target.
+            if (_closing || !_previewDesired || requestEpoch != Volatile.Read(ref _previewLifecycleEpoch))
             {
                 IsPreviewRunning = false;
                 await _capture.StopAsync();

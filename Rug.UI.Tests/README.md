@@ -153,6 +153,8 @@ and controlled pending-`StartAsync` rebind fencing (suspending A's capture start
 to B, releasing A, and asserting A frames never display/freeze/export while B's first frame
 displays, freezes, and exports cleanly), plus switch-drain unload cleanup (A mid-grab ->
 rebind B drain -> page unload -> release A -> asserting A stops cleanly once, B never starts,
-and zero stale frames publish).
+and zero stale frames publish), and queued-start unload invalidation (rebind B drain ->
+queued TogglePreview/StartPreview -> page unload -> release A -> asserting B starts zero
+times, A stops once, and re-entering the page can still explicitly start B).
 Interactive WinUI + `rug.exe` acceptance is driven by `DevToolsFreezeRoiUi.ps1` across
 Debug/Release x64; see [5B-01 evidence](../docs/phase5/5B-01.md).

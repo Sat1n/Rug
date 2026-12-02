@@ -18,7 +18,8 @@ internal static class DevToolsFreezeRoiTests
         await TestFreezeSnapshotExportAndLifecycleAsync();
         await TestRebindDuringPendingPreviewStartAsync();
         await TestUnloadDuringRebindDrainAsync();
-        Console.WriteLine("DevTools freeze-frame, ROI geometry, PNG export, startup-rebind fencing, switch-drain unload, and callback fencing tests passed.");
+        await TestQueuedStartInvalidatedByUnloadAsync();
+        Console.WriteLine("DevTools freeze-frame, ROI geometry, PNG export, startup-rebind fencing, switch-drain unload, queued-start unload, and callback fencing tests passed.");
     }
 
     private static void TestGeometryAndRounding()
@@ -461,6 +462,90 @@ internal static class DevToolsFreezeRoiTests
             $"B must not have been started after unload: starts={capture.Starts}");
         Check(Volatile.Read(ref publishedFrames) == 0 && !vm.HasDisplayedFrame && !vm.CanFreeze,
             $"stale A frame leaked during switch-drain unload: published={publishedFrames}");
+
+        IReadOnlyList<string> errors = await vm.ShutdownAsync();
+        Check(errors.Count == 0, $"shutdown errors: [{string.Join(", ", errors)}]");
+    }
+
+    private static async Task TestQueuedStartInvalidatedByUnloadAsync()
+    {
+        const nint hwndA = 0x1001;
+        const nint hwndB = 0x1002;
+        const byte blueA = 0xA1;
+        const byte blueB = 0xB2;
+
+        var capture = new GrabBarrierCaptureService(hwndA, blueA, hwndB, blueB);
+        var spy = new FakeWindowSpyService
+        {
+            CurrentWindow = new WindowInfo(hwndA, "Window-A", "appA.exe", 160, 120, 1.0, 160, 120, "DISPLAY1", 0, 0, 1920, 1080)
+        };
+        var vm = new DevToolsViewModel(
+            capture,
+            spy,
+            new FakeOcrService(),
+            DispatchProxy.Create<IInputService, ShutdownTests.Unused>(),
+            new InputArbiter(),
+            DispatchProxy.Create<IInputInterventionCoordinator, ShutdownTests.Unused>())
+        {
+            IsOcrOverlayEnabled = false,
+        };
+
+        var bFrameDisplayedAfterReenter = new TaskCompletionSource<PreviewFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int publishedBeforeReenter = 0;
+        bool reentered = false;
+        vm.FrameReady += (_, pf) =>
+        {
+            if (!Volatile.Read(ref reentered))
+            {
+                Interlocked.Increment(ref publishedBeforeReenter);
+                return;
+            }
+            if (vm.RecordDisplayedFrame(pf) && pf.TargetHwnd == hwndB)
+            {
+                bFrameDisplayedAfterReenter.TrySetResult(pf);
+            }
+        };
+
+        // 1. Bind A and start preview; wait until A is blocked mid-grab.
+        await vm.BindCurrentWindowCommand.ExecuteAsync(null);
+        await vm.StartPreviewAsync();
+        await capture.AGrabEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Check(vm.IsPreviewRunning && capture.Starts == 1 && capture.Stops == 0, "A should be grabbing");
+
+        // 2. Rebind to B -> RestartCaptureAsync sets IsPreviewRunning=false and waits for A's in-flight grab.
+        spy.CurrentWindow = new WindowInfo(hwndB, "Window-B", "appB.exe", 160, 120, 1.0, 160, 120, "DISPLAY1", 0, 0, 1920, 1080);
+        Task rebindTask = vm.BindCurrentWindowCommand.ExecuteAsync(null);
+        await capture.AGrabCanceled.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Check(!rebindTask.IsCompleted && !vm.IsPreviewRunning, "rebind should be draining A");
+
+        // 3. Click "开启实时预览" (TogglePreviewCommand) while rebind is draining -> queues StartPreviewAsync.
+        Task queuedStartTask = vm.TogglePreviewCommand.ExecuteAsync(null);
+        Check(!queuedStartTask.IsCompleted, "queued start should wait on preview gate");
+
+        // 4. Leave page before A finishes draining -> must invalidate the queued start request!
+        Task unloadTask = vm.OnPageUnloadedAsync();
+        Check(!unloadTask.IsCompleted, "unload should wait on preview gate");
+
+        // 5. Release A's in-flight grab -> A stops once, B starts zero times, zero frames published.
+        capture.ReleaseAGrab.SetResult();
+        await Task.WhenAll(rebindTask, queuedStartTask, unloadTask).WaitAsync(TimeSpan.FromSeconds(3));
+
+        Check(!vm.IsPreviewRunning && !capture.IsCapturing && capture.ActiveHwnd == 0,
+            $"unexpected active preview/capture after queued-start unload: running={vm.IsPreviewRunning} capturing={capture.IsCapturing} active=0x{capture.ActiveHwnd:X}");
+        Check(capture.Stops == 1, $"expected A stopped once, got {capture.Stops}");
+        Check(capture.Starts == 1 && !capture.StartedHwnds.Contains(hwndB),
+            $"B must start zero times after queued-start unload: starts={capture.Starts}");
+        Check(Volatile.Read(ref publishedBeforeReenter) == 0,
+            $"stale frame published before re-enter: {publishedBeforeReenter}");
+
+        // 6. Re-enter DevTools page and explicitly start preview -> B starts cleanly and renders/freezes.
+        Volatile.Write(ref reentered, true);
+        await vm.TogglePreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(3));
+        PreviewFrame bFrame = await bFrameDisplayedAfterReenter.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Check(vm.IsPreviewRunning && capture.IsCapturing && capture.ActiveHwnd == hwndB && capture.Starts == 2,
+            $"re-enter start preview did not activate B: running={vm.IsPreviewRunning} active=0x{capture.ActiveHwnd:X} starts={capture.Starts}");
+        Check(bFrame.Frame.Pixels[0] == blueB && vm.CanFreeze && vm.FreezeDisplayedFrame(),
+            "re-enter B first frame was not displayable/freezable");
 
         IReadOnlyList<string> errors = await vm.ShutdownAsync();
         Check(errors.Count == 0, $"shutdown errors: [{string.Join(", ", errors)}]");
