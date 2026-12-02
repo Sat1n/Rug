@@ -44,7 +44,8 @@ public sealed class LogEntry
 public sealed record PreviewFrame(
     CapturedFrame Frame,
     IReadOnlyList<OcrTextBlock> Boxes,
-    long SessionGeneration = 0);
+    long SessionGeneration = 0,
+    nint TargetHwnd = 0);
 
 /// <summary>
 /// Immutable snapshot captured when freezing the currently displayed DevTools preview frame.

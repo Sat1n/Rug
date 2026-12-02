@@ -43,6 +43,7 @@ public partial class DevToolsViewModel : ObservableObject
     private CancellationTokenSource? _previewCts;
     private Task? _previewTask;
     private readonly SemaphoreSlim _previewGate = new(1, 1);
+    private volatile bool _previewDesired;
     private readonly object _freezeSync = new();
     private CancellationTokenSource? _freezeCts;
     private long _previewSessionGeneration;
@@ -58,6 +59,7 @@ public partial class DevToolsViewModel : ObservableObject
     public Task<IReadOnlyList<string>> ShutdownAsync()
     {
         _closing = true;
+        _previewDesired = false;
         Interlocked.Increment(ref _previewSessionGeneration);
         ClearFreezeState(reason: null, clearDisplayedFrame: true);
         return _shutdown.RunAsync(new (string, Func<Task>)[] {
@@ -303,7 +305,7 @@ public partial class DevToolsViewModel : ObservableObject
         // Keep a running preview pointed at the newly bound window.
         if (IsPreviewRunning)
         {
-            await RestartCaptureAsync(info.Hwnd);
+            await RestartCaptureAsync();
         }
     }
 
@@ -367,6 +369,10 @@ public partial class DevToolsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(frame);
         if (_closing || IsFrozen || frame.SessionGeneration != PreviewSessionGeneration)
+        {
+            return false;
+        }
+        if (frame.TargetHwnd != 0 && BoundWindow?.Hwnd != frame.TargetHwnd)
         {
             return false;
         }
@@ -442,7 +448,8 @@ public partial class DevToolsViewModel : ObservableObject
         {
             if (IsPreviewRunning)
             {
-                await RestartCaptureAsync(BoundWindow.Hwnd);
+                _previewDesired = true;
+                await RestartCaptureAsync();
             }
             else
             {
@@ -509,6 +516,7 @@ public partial class DevToolsViewModel : ObservableObject
 
     public Task OnPageUnloadedAsync()
     {
+        _previewDesired = false;
         Interlocked.Increment(ref _previewSessionGeneration);
         ClearFreezeState(reason: null, clearDisplayedFrame: true);
         return StopPreviewAsync();
@@ -693,69 +701,61 @@ public partial class DevToolsViewModel : ObservableObject
     public async Task StartPreviewAsync()
     {
         await _previewGate.WaitAsync();
-        try {
-        if (_closing) return;
-        if (IsPreviewRunning)
-        {
-            return;
-        }
-        if (BoundWindow is null)
-        {
-            Log(LogLevel.Warn, "Capture", "请先用准星绑定一个窗口再开启预览。");
-            return;
-        }
-
         try
         {
-            Interlocked.Increment(ref _previewSessionGeneration);
-            _displayedFrame = null;
-            HasDisplayedFrame = false;
-            await _capture.StartAsync(BoundWindow.Hwnd);
-            if (_closing) { await _capture.StopAsync(); return; }
-            _previewCts = new CancellationTokenSource();
-            IsPreviewRunning = true;
-            Log(LogLevel.Success, "Capture", $"开始实时预览 {BoundWindow.HexHwnd}（OCR 叠加 {(IsOcrOverlayEnabled ? "开" : "关")}）");
-            var token = _previewCts.Token;
-            _previewTask = Task.Run(() => RunPreviewLoopAsync(token));
+            if (_closing) return;
+            if (IsPreviewRunning)
+            {
+                return;
+            }
+            if (BoundWindow is null)
+            {
+                Log(LogLevel.Warn, "Capture", "请先用准星绑定一个窗口再开启预览。");
+                return;
+            }
+
+            _previewDesired = true;
+            await StartOrSwitchCaptureLockedAsync(isSwitch: false);
         }
-        catch (Exception ex)
-        {
-            Log(LogLevel.Error, "Capture", $"启动预览失败: {ex.Message}");
-        }
-        } finally { _previewGate.Release(); }
+        finally { _previewGate.Release(); }
     }
 
     public async Task StopPreviewAsync()
     {
-        await _previewGate.WaitAsync();
-        try {
+        _previewDesired = false;
         Interlocked.Increment(ref _previewSessionGeneration);
-        if (_previewCts is not null)
+        await _previewGate.WaitAsync();
+        try
         {
-            _previewCts.Cancel();
-        }
-        if (IsPreviewRunning || _previewTask is not null)
-        {
-            IsPreviewRunning = false;
-            try { if (_previewTask is not null) await _previewTask; }
-            finally { await _capture.StopAsync(); _previewTask = null; _previewCts?.Dispose(); _previewCts = null; }
-            if (!IsFrozen)
+            Interlocked.Increment(ref _previewSessionGeneration);
+            if (_previewCts is not null)
             {
-                _displayedFrame = null;
-                HasDisplayedFrame = false;
+                _previewCts.Cancel();
             }
-            Log(LogLevel.Info, "Capture", "已暂停实时预览。");
+            if (IsPreviewRunning || _previewTask is not null)
+            {
+                IsPreviewRunning = false;
+                try { if (_previewTask is not null) await _previewTask; }
+                finally { await _capture.StopAsync(); _previewTask = null; _previewCts?.Dispose(); _previewCts = null; }
+                if (!IsFrozen)
+                {
+                    _displayedFrame = null;
+                    HasDisplayedFrame = false;
+                }
+                Log(LogLevel.Info, "Capture", "已暂停实时预览。");
+            }
         }
-        } finally { _previewGate.Release(); }
+        finally { _previewGate.Release(); }
     }
 
-    private async Task RestartCaptureAsync(nint hwnd)
+    private async Task RestartCaptureAsync()
     {
         await _previewGate.WaitAsync();
         try
         {
-            if (_closing) return;
+            if (_closing || !_previewDesired) return;
             Interlocked.Increment(ref _previewSessionGeneration);
+            IsPreviewRunning = false;
             if (_previewCts is not null)
             {
                 _previewCts.Cancel();
@@ -766,24 +766,84 @@ public partial class DevToolsViewModel : ObservableObject
                 finally { _previewTask = null; _previewCts?.Dispose(); _previewCts = null; }
             }
 
-            await _capture.StartAsync(hwnd);
-            if (_closing) { await _capture.StopAsync(); return; }
-            Interlocked.Increment(ref _previewSessionGeneration);
-            _previewCts = new CancellationTokenSource();
-            IsPreviewRunning = true;
-            var token = _previewCts.Token;
-            _previewTask = Task.Run(() => RunPreviewLoopAsync(token));
-            Log(LogLevel.Info, "Capture", $"预览已切换到 {hwnd:X}");
-        }
-        catch (Exception ex)
-        {
-            IsPreviewRunning = false;
-            Log(LogLevel.Error, "Capture", $"切换捕获窗口失败: {ex.Message}");
+            if (BoundWindow is null || BoundWindow.Hwnd == 0)
+            {
+                await _capture.StopAsync();
+                return;
+            }
+
+            await StartOrSwitchCaptureLockedAsync(isSwitch: true);
         }
         finally { _previewGate.Release(); }
     }
 
-    private async Task RunPreviewLoopAsync(CancellationToken ct)
+    private async Task StartOrSwitchCaptureLockedAsync(bool isSwitch)
+    {
+        while (!_closing && _previewDesired)
+        {
+            WindowInfo? target = BoundWindow;
+            if (target is null || target.Hwnd == 0)
+            {
+                IsPreviewRunning = false;
+                _previewDesired = false;
+                return;
+            }
+
+            nint targetHwnd = target.Hwnd;
+            long sessionGen = Interlocked.Increment(ref _previewSessionGeneration);
+            _displayedFrame = null;
+            HasDisplayedFrame = false;
+
+            try
+            {
+                await _capture.StartAsync(targetHwnd);
+            }
+            catch (Exception ex)
+            {
+                if (!_closing && _previewDesired && BoundWindow is { Hwnd: not 0 } latest && latest.Hwnd != targetHwnd)
+                {
+                    Log(LogLevel.Warn, "Capture", $"旧目标 {target.HexHwnd} 启动失败，已切换到最新绑定目标: {ex.Message}");
+                    continue;
+                }
+
+                IsPreviewRunning = false;
+                _previewDesired = false;
+                Log(LogLevel.Error, "Capture", isSwitch ? $"切换捕获窗口失败: {ex.Message}" : $"启动预览失败: {ex.Message}");
+                return;
+            }
+
+            // Re-verify lifecycle and current binding AFTER StartAsync completes:
+            // never launch a preview loop for a closing/stopped host or a superseded target.
+            if (_closing || !_previewDesired)
+            {
+                IsPreviewRunning = false;
+                await _capture.StopAsync();
+                return;
+            }
+
+            if (sessionGen != PreviewSessionGeneration || BoundWindow?.Hwnd != targetHwnd)
+            {
+                IsPreviewRunning = false;
+                await _capture.StopAsync();
+                isSwitch = true;
+                continue;
+            }
+
+            _previewCts = new CancellationTokenSource();
+            IsPreviewRunning = true;
+            Log(isSwitch ? LogLevel.Info : LogLevel.Success, "Capture",
+                isSwitch
+                    ? $"预览已切换到 {targetHwnd:X}"
+                    : $"开始实时预览 {target.HexHwnd}（OCR 叠加 {(IsOcrOverlayEnabled ? "开" : "关")}）");
+            CancellationToken token = _previewCts.Token;
+            _previewTask = Task.Run(() => RunPreviewLoopAsync(token, sessionGen, targetHwnd));
+            return;
+        }
+
+        IsPreviewRunning = false;
+    }
+
+    private async Task RunPreviewLoopAsync(CancellationToken ct, long sessionGen, nint targetHwnd)
     {
         Stopwatch sw = Stopwatch.StartNew();
         long lastOcrMs = -10_000;
@@ -793,9 +853,15 @@ public partial class DevToolsViewModel : ObservableObject
         {
             while (!ct.IsCancellationRequested)
             {
-                long sessionGen = PreviewSessionGeneration;
+                if (_closing || sessionGen != PreviewSessionGeneration || BoundWindow?.Hwnd != targetHwnd)
+                {
+                    break;
+                }
+
                 CapturedFrame? frame = await _capture.GrabFrameAsync(ct);
-                if (frame is not null && !IsFrozen && sessionGen == PreviewSessionGeneration)
+                if (frame is not null && !IsFrozen &&
+                    sessionGen == PreviewSessionGeneration &&
+                    BoundWindow?.Hwnd == targetHwnd)
                 {
                     if (!IsOcrOverlayEnabled)
                     {
@@ -816,9 +882,11 @@ public partial class DevToolsViewModel : ObservableObject
                         }
                     }
 
-                    if (!ct.IsCancellationRequested && !_closing && !IsFrozen && sessionGen == PreviewSessionGeneration)
+                    if (!ct.IsCancellationRequested && !_closing && !IsFrozen &&
+                        sessionGen == PreviewSessionGeneration &&
+                        BoundWindow?.Hwnd == targetHwnd)
                     {
-                        FrameReady?.Invoke(this, new PreviewFrame(frame, cached, sessionGen));
+                        FrameReady?.Invoke(this, new PreviewFrame(frame, cached, sessionGen, targetHwnd));
                     }
                 }
 

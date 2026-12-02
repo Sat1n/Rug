@@ -16,7 +16,8 @@ internal static class DevToolsFreezeRoiTests
         TestGeometryAndRounding();
         await TestPngEncodingAndCroppingAsync();
         await TestFreezeSnapshotExportAndLifecycleAsync();
-        Console.WriteLine("DevTools freeze-frame, ROI geometry, PNG export, and callback fencing tests passed.");
+        await TestRebindDuringPendingPreviewStartAsync();
+        Console.WriteLine("DevTools freeze-frame, ROI geometry, PNG export, startup-rebind fencing, and callback fencing tests passed.");
     }
 
     private static void TestGeometryAndRounding()
@@ -289,6 +290,134 @@ internal static class DevToolsFreezeRoiTests
         }
     }
 
+    private static async Task TestRebindDuringPendingPreviewStartAsync()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "rug-5b01-rebind-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            const nint hwndA = 0x1001;
+            const nint hwndB = 0x1002;
+            const byte blueA = 0xA1;
+            const byte blueB = 0xB2;
+
+            var capture = new BarrierTargetCaptureService(hwndA, blueA, hwndB, blueB);
+            var spy = new FakeWindowSpyService
+            {
+                CurrentWindow = new WindowInfo(hwndA, "Window-A", "appA.exe", 160, 120, 1.0, 160, 120, "DISPLAY1", 0, 0, 1920, 1080)
+            };
+            var vm = new DevToolsViewModel(
+                capture,
+                spy,
+                new FakeOcrService(),
+                DispatchProxy.Create<IInputService, ShutdownTests.Unused>(),
+                new InputArbiter(),
+                DispatchProxy.Create<IInputInterventionCoordinator, ShutdownTests.Unused>())
+            {
+                IsOcrOverlayEnabled = false,
+            };
+
+            var bFirstDisplayed = new TaskCompletionSource<PreviewFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int staleAFramesPublished = 0;
+            vm.FrameReady += (_, pf) =>
+            {
+                if (pf.TargetHwnd == hwndA || (pf.Frame.Pixels.Length >= 4 && pf.Frame.Pixels[0] == blueA))
+                {
+                    Interlocked.Increment(ref staleAFramesPublished);
+                }
+
+                if (vm.RecordDisplayedFrame(pf) && pf.TargetHwnd == hwndB)
+                {
+                    bFirstDisplayed.TrySetResult(pf);
+                }
+            };
+
+            // 1. Bind A and start preview; StartAsync(A) suspends on barrier.
+            await vm.BindCurrentWindowCommand.ExecuteAsync(null);
+            Check(vm.BoundWindow?.Hwnd == hwndA, "bound window A");
+            Task startATask = vm.StartPreviewAsync();
+            await capture.AStartEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Check(!startATask.IsCompleted && !vm.IsPreviewRunning, "start A should still be pending");
+
+            // 2. While A's StartAsync is pending, rebind to B (must return immediately without deadlock).
+            spy.CurrentWindow = new WindowInfo(hwndB, "Window-B", "appB.exe", 160, 120, 1.0, 160, 120, "DISPLAY1", 0, 0, 1920, 1080);
+            await vm.BindCurrentWindowCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(3));
+            Check(!startATask.IsCompleted && vm.BoundWindow?.Hwnd == hwndB,
+                "rebind B must complete while A start is pending and update BoundWindow");
+
+            // Direct stale frame tagged with A cannot enter display, freeze, or export even at current generation.
+            CapturedFrame syntheticA = CreateSolidFrame(32, 24, blue: blueA, green: 0x20, red: 0x30);
+            Check(!vm.RecordDisplayedFrame(new PreviewFrame(syntheticA, Array.Empty<OcrTextBlock>(), vm.PreviewSessionGeneration, hwndA)),
+                "stale frame with TargetHwnd A must be rejected while bound to B");
+            Check(!vm.FreezeDisplayedFrame(), "freeze must fail when only stale A was attempted");
+
+            // 3. Release A's StartAsync: A must be stopped without publishing/displaying any A frame,
+            //    and capture must switch to B so B's first frame arrives, freezes, and exports cleanly.
+            capture.ReleaseAStart.SetResult();
+            await startATask.WaitAsync(TimeSpan.FromSeconds(3));
+            PreviewFrame bFrame = await bFirstDisplayed.Task.WaitAsync(TimeSpan.FromSeconds(3));
+
+            Check(Volatile.Read(ref staleAFramesPublished) == 0,
+                $"stale A frames leaked into FrameReady: {staleAFramesPublished}");
+            Check(capture.ActiveHwnd == hwndB && capture.Stops >= 1,
+                $"capture did not stop A and switch to B: active=0x{capture.ActiveHwnd:X} stops={capture.Stops}");
+            Check(bFrame.TargetHwnd == hwndB && bFrame.Frame.Pixels[0] == blueB,
+                "displayed first frame did not belong to window B");
+            Check(vm.CanFreeze && vm.FreezeDisplayedFrame(), "B frame must be freezable");
+            Check(vm.FrozenSnapshot is not null && vm.FrozenSnapshot.Frame.Pixels[0] == blueB,
+                "frozen snapshot did not contain B pixels");
+
+            var roi = new Rect(4, 4, 16, 12);
+            Check(vm.SetSelectedRoi(roi), "select ROI on B snapshot");
+            string fullOut = Path.Combine(tempDir, "rebind-b-full.png");
+            string roiOut = Path.Combine(tempDir, "rebind-b-roi.png");
+            DevToolsExportOutcome fullRes = await vm.ExportFullFrameAsync(_ => Task.FromResult<string?>(fullOut));
+            DevToolsExportOutcome roiRes = await vm.ExportSelectedRoiAsync(_ => Task.FromResult<string?>(roiOut));
+            Check(fullRes.Status == DevToolsExportStatus.Succeeded && roiRes.Status == DevToolsExportStatus.Succeeded,
+                $"B export failed: full={fullRes} roi={roiRes}");
+
+            var (_, _, fullRgba) = DecodeRgbaPng(await File.ReadAllBytesAsync(fullOut));
+            var (_, _, roiRgba) = DecodeRgbaPng(await File.ReadAllBytesAsync(roiOut));
+            // RGBA index 2 is Blue channel
+            Check(fullRgba[2] == blueB && roiRgba[2] == blueB,
+                $"exported PNGs did not contain window B blue channel (0x{blueB:X2}): full=0x{fullRgba[2]:X2} roi=0x{roiRgba[2]:X2}");
+
+            // 4. Also verify leaving page while StartAsync is pending stops capture and emits zero frames.
+            await vm.StopPreviewAsync();
+            capture.ResetAStartBarrier();
+            spy.CurrentWindow = new WindowInfo(hwndA, "Window-A", "appA.exe", 160, 120, 1.0, 160, 120, "DISPLAY1", 0, 0, 1920, 1080);
+            await vm.BindCurrentWindowCommand.ExecuteAsync(null);
+            Task startAgain = vm.StartPreviewAsync();
+            await capture.AStartEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Task unloadTask = vm.OnPageUnloadedAsync();
+            capture.ReleaseAStart.SetResult();
+            await Task.WhenAll(startAgain, unloadTask).WaitAsync(TimeSpan.FromSeconds(3));
+            Check(!vm.IsPreviewRunning && !capture.IsCapturing && Volatile.Read(ref staleAFramesPublished) == 0,
+                "pending start after leave-page must stop capture without publishing stale frames");
+
+            IReadOnlyList<string> errors = await vm.ShutdownAsync();
+            Check(errors.Count == 0, $"shutdown errors: [{string.Join(", ", errors)}]");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    private static CapturedFrame CreateSolidFrame(int width, int height, byte blue, byte green, byte red)
+    {
+        int stride = width * 4;
+        byte[] pixels = new byte[stride * height];
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i + 0] = blue;
+            pixels[i + 1] = green;
+            pixels[i + 2] = red;
+            pixels[i + 3] = 255;
+        }
+        return new CapturedFrame(pixels, width, height, stride);
+    }
+
     private static CapturedFrame CreatePatternFrame(int width, int height, int stridePadding, int seed)
     {
         int stride = width * 4 + stridePadding;
@@ -379,6 +508,52 @@ internal static class DevToolsFreezeRoiTests
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new Exception("DevToolsFreezeRoiTests failed: " + message);
+    }
+
+    private sealed class BarrierTargetCaptureService(nint hwndA, byte blueA, nint hwndB, byte blueB) : ICaptureService
+    {
+        public TaskCompletionSource AStartEntered { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseAStart { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool IsCapturing { get; private set; }
+        public nint ActiveHwnd { get; private set; }
+        public int Stops { get; private set; }
+
+        public void ResetAStartBarrier()
+        {
+            AStartEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            ReleaseAStart = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public async Task StartAsync(nint hwnd, CancellationToken ct = default)
+        {
+            ActiveHwnd = hwnd;
+            IsCapturing = true;
+            if (hwnd == hwndA)
+            {
+                AStartEntered.TrySetResult();
+                await ReleaseAStart.Task;
+            }
+        }
+
+        public Task<CapturedFrame?> GrabFrameAsync(CancellationToken ct = default)
+        {
+            if (!IsCapturing) return Task.FromResult<CapturedFrame?>(null);
+            if (ActiveHwnd == hwndA)
+                return Task.FromResult<CapturedFrame?>(CreateSolidFrame(32, 24, blueA, 0x20, 0x30));
+            if (ActiveHwnd == hwndB)
+                return Task.FromResult<CapturedFrame?>(CreateSolidFrame(32, 24, blueB, 0x40, 0x50));
+            return Task.FromResult<CapturedFrame?>(null);
+        }
+
+        public Task StopAsync()
+        {
+            Stops++;
+            IsCapturing = false;
+            ActiveHwnd = 0;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class FakeCaptureService : ICaptureService

@@ -16,7 +16,9 @@ copy), overlay-free full-frame and cropped PNG export via `FileSavePicker` (reus
 `FramePngEncoder` in `Rug.UI.Core`), a dedicated UIA-accessible preview host
 ([PreviewSurfaceControl](Controls/PreviewSurfaceControl.cs#class:PreviewSurfaceControl)),
 and generation/CTS callback fencing across resume (with WGC refresh on static windows),
-window rebind, page unload and host shutdown. No direct P/Invoke is added to `Rug.UI`.
+window rebind (including pinning each capture session to its start-time target HWND and
+generation and verifying current binding after `StartAsync` completes), page unload and
+host shutdown. No direct P/Invoke is added to `Rug.UI`.
 
 [4B-02B](../docs/phase4/4B-02B.md) adds an explicit read-only MCP area in
 [Settings](Views/SettingsPage.xaml.cs#class:SettingsPage). The host-owned

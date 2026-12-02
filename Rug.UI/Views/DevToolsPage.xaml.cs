@@ -416,7 +416,8 @@ public sealed partial class DevToolsPage : Page
     private void OnFrameReady(object? sender, PreviewFrame pf)
     {
         if (!_attached || ViewModel.IsClosing || ViewModel.IsFrozen ||
-            pf.SessionGeneration != ViewModel.PreviewSessionGeneration)
+            pf.SessionGeneration != ViewModel.PreviewSessionGeneration ||
+            (pf.TargetHwnd != 0 && ViewModel.BoundWindow?.Hwnd != pf.TargetHwnd))
         {
             return;
         }
@@ -424,7 +425,8 @@ public sealed partial class DevToolsPage : Page
         _dispatcher.TryEnqueue(() =>
         {
             if (!_attached || ViewModel.IsClosing || ViewModel.IsFrozen ||
-                pf.SessionGeneration != ViewModel.PreviewSessionGeneration)
+                pf.SessionGeneration != ViewModel.PreviewSessionGeneration ||
+                (pf.TargetHwnd != 0 && ViewModel.BoundWindow?.Hwnd != pf.TargetHwnd))
             {
                 return;
             }

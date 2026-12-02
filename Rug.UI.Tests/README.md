@@ -148,6 +148,9 @@ The default suite compiles the actual `DevToolsFreezeRoi` helper and `DevToolsVi
 in `DevToolsFreezeRoiTests.cs`, covering uniform-scale/letterbox/pillarbox mapping, all
 four drag directions, multi-size invariance, zero-area rejection, `MidpointRounding.AwayFromZero`,
 lossless PNG encoding/cropping pixel equality, frozen snapshot immutability, cancel/failure
-status, and generation/CTS callback fencing across resume, rebind, leave-page, and shutdown.
+status, generation/CTS callback fencing across resume, rebind, leave-page, and shutdown,
+and controlled pending-`StartAsync` rebind fencing (suspending A's capture start, rebinding
+to B, releasing A, and asserting A frames never display/freeze/export while B's first frame
+displays, freezes, and exports cleanly).
 Interactive WinUI + `rug.exe` acceptance is driven by `DevToolsFreezeRoiUi.ps1` across
 Debug/Release x64; see [5B-01 evidence](../docs/phase5/5B-01.md).
