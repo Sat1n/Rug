@@ -17,7 +17,8 @@ internal static class DevToolsFreezeRoiTests
         await TestPngEncodingAndCroppingAsync();
         await TestFreezeSnapshotExportAndLifecycleAsync();
         await TestRebindDuringPendingPreviewStartAsync();
-        Console.WriteLine("DevTools freeze-frame, ROI geometry, PNG export, startup-rebind fencing, and callback fencing tests passed.");
+        await TestUnloadDuringRebindDrainAsync();
+        Console.WriteLine("DevTools freeze-frame, ROI geometry, PNG export, startup-rebind fencing, switch-drain unload, and callback fencing tests passed.");
     }
 
     private static void TestGeometryAndRounding()
@@ -404,6 +405,67 @@ internal static class DevToolsFreezeRoiTests
         }
     }
 
+    private static async Task TestUnloadDuringRebindDrainAsync()
+    {
+        const nint hwndA = 0x1001;
+        const nint hwndB = 0x1002;
+        const byte blueA = 0xA1;
+        const byte blueB = 0xB2;
+
+        var capture = new GrabBarrierCaptureService(hwndA, blueA, hwndB, blueB);
+        var spy = new FakeWindowSpyService
+        {
+            CurrentWindow = new WindowInfo(hwndA, "Window-A", "appA.exe", 160, 120, 1.0, 160, 120, "DISPLAY1", 0, 0, 1920, 1080)
+        };
+        var vm = new DevToolsViewModel(
+            capture,
+            spy,
+            new FakeOcrService(),
+            DispatchProxy.Create<IInputService, ShutdownTests.Unused>(),
+            new InputArbiter(),
+            DispatchProxy.Create<IInputInterventionCoordinator, ShutdownTests.Unused>())
+        {
+            IsOcrOverlayEnabled = false,
+        };
+
+        int publishedFrames = 0;
+        vm.FrameReady += (_, _) => Interlocked.Increment(ref publishedFrames);
+
+        // 1. Bind A and start preview; wait until A is blocked inside GrabFrameAsync.
+        await vm.BindCurrentWindowCommand.ExecuteAsync(null);
+        await vm.StartPreviewAsync();
+        await capture.AGrabEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Check(vm.IsPreviewRunning && capture.IsCapturing && capture.Starts == 1 && capture.Stops == 0,
+            "A should be actively grabbing");
+
+        // 2. Rebind to B while A is mid-grab -> RestartCaptureAsync cancels A's CTS and waits on _previewTask.
+        spy.CurrentWindow = new WindowInfo(hwndB, "Window-B", "appB.exe", 160, 120, 1.0, 160, 120, "DISPLAY1", 0, 0, 1920, 1080);
+        Task rebindTask = vm.BindCurrentWindowCommand.ExecuteAsync(null);
+        await capture.AGrabCanceled.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Check(!rebindTask.IsCompleted && !vm.IsPreviewRunning,
+            "rebind should be draining A's in-flight GrabFrameAsync with IsPreviewRunning=false");
+
+        // 3. Leave page while rebind is still waiting for A's in-flight grab to return.
+        Task unloadTask = vm.OnPageUnloadedAsync();
+        Check(!unloadTask.IsCompleted, "unload should wait for preview drain gate");
+
+        // 4. Release A's in-flight grab -> A must be stopped, B must NOT be started, no frame published.
+        capture.ReleaseAGrab.SetResult();
+        await Task.WhenAll(rebindTask, unloadTask).WaitAsync(TimeSpan.FromSeconds(3));
+
+        Check(!vm.IsPreviewRunning, "preview must remain stopped after unload");
+        Check(!capture.IsCapturing && capture.ActiveHwnd == 0,
+            $"A capture leaked after unload during switch drain: active=0x{capture.ActiveHwnd:X} isCapturing={capture.IsCapturing}");
+        Check(capture.Stops == 1, $"expected StopAsync once for A, got {capture.Stops}");
+        Check(capture.Starts == 1 && !capture.StartedHwnds.Contains(hwndB),
+            $"B must not have been started after unload: starts={capture.Starts}");
+        Check(Volatile.Read(ref publishedFrames) == 0 && !vm.HasDisplayedFrame && !vm.CanFreeze,
+            $"stale A frame leaked during switch-drain unload: published={publishedFrames}");
+
+        IReadOnlyList<string> errors = await vm.ShutdownAsync();
+        Check(errors.Count == 0, $"shutdown errors: [{string.Join(", ", errors)}]");
+    }
+
     private static CapturedFrame CreateSolidFrame(int width, int height, byte blue, byte green, byte red)
     {
         int stride = width * 4;
@@ -508,6 +570,55 @@ internal static class DevToolsFreezeRoiTests
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new Exception("DevToolsFreezeRoiTests failed: " + message);
+    }
+
+    private sealed class GrabBarrierCaptureService(nint hwndA, byte blueA, nint hwndB, byte blueB) : ICaptureService
+    {
+        public TaskCompletionSource AGrabEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource AGrabCanceled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseAGrab { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<nint> StartedHwnds { get; } = [];
+        public bool IsCapturing { get; private set; }
+        public nint ActiveHwnd { get; private set; }
+        public int Starts { get; private set; }
+        public int Stops { get; private set; }
+
+        public Task StartAsync(nint hwnd, CancellationToken ct = default)
+        {
+            Starts++;
+            StartedHwnds.Add(hwnd);
+            ActiveHwnd = hwnd;
+            IsCapturing = true;
+            return Task.CompletedTask;
+        }
+
+        public async Task<CapturedFrame?> GrabFrameAsync(CancellationToken ct = default)
+        {
+            if (!IsCapturing) return null;
+            if (ActiveHwnd == hwndA)
+            {
+                using var reg = ct.Register(() => AGrabCanceled.TrySetResult());
+                AGrabEntered.TrySetResult();
+                // Simulate a native WGC grab that ignores cancellation until the frame call returns.
+                await ReleaseAGrab.Task;
+                return CreateSolidFrame(32, 24, blueA, 0x20, 0x30);
+            }
+            if (ActiveHwnd == hwndB)
+            {
+                return CreateSolidFrame(32, 24, blueB, 0x40, 0x50);
+            }
+            return null;
+        }
+
+        public Task StopAsync()
+        {
+            Stops++;
+            IsCapturing = false;
+            ActiveHwnd = 0;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class BarrierTargetCaptureService(nint hwndA, byte blueA, nint hwndB, byte blueB) : ICaptureService

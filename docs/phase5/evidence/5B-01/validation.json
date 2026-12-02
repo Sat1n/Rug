@@ -28,7 +28,7 @@
                  },
     "implementation":  {
                            "taskDoc":  "docs/phase5/5B-01.md",
-                           "taskDocSha256":  "fa125ec9e2ad4af5c2a326ee77726c5b04e2fe39249855c41c5666fd67b73e41",
+                           "taskDocSha256":  "46ecfa08c14a50224eb9fa0404f5c4cd136511126c70daaaf2831fdc9ce9cb81",
                            "files":  [
                                          {
                                              "path":  "Rug.UI.Core/Services/FramePngEncoder.cs",
@@ -57,8 +57,8 @@
                                          },
                                          {
                                              "path":  "Rug.UI/ViewModels/DevToolsViewModel.cs",
-                                             "sizeBytes":  47371,
-                                             "sha256":  "f94972f78447a019dfd22dd393530963756e5411fa5fc758c9f93e870e479cf8"
+                                             "sizeBytes":  47873,
+                                             "sha256":  "bd162a86908bcd1f2681789caa75bc7fe29af12d7e97476937f1bb9a348ecc57"
                                          },
                                          {
                                              "path":  "Rug.UI/Views/DevToolsPage.xaml",
@@ -97,8 +97,8 @@
                                          },
                                          {
                                              "path":  "Rug.UI.Tests/DevToolsFreezeRoiTests.cs",
-                                             "sizeBytes":  32443,
-                                             "sha256":  "4cb93026a57225078490af184cb86ca35c4abb3180458db4da246a30bcf9c4bc"
+                                             "sizeBytes":  37736,
+                                             "sha256":  "e1e803ff43b9e0753d2d167712dc1857da4efce4c78c5fec7dc2d706e839463b"
                                          },
                                          {
                                              "path":  "Rug.UI.Tests/DevToolsFreezeRoiUi.ps1",
@@ -124,8 +124,8 @@
                                                  },
                                                  {
                                                      "path":  "Rug.UI.Tests/README.md",
-                                                     "sizeBytes":  11927,
-                                                     "sha256":  "2a62c55b8a6f2257c8725f934a82fd616a948b80ab458f45f2da991e803125aa"
+                                                     "sizeBytes":  12101,
+                                                     "sha256":  "ec9cdced7fd47898988a7eaebef69303220a2f435eab5aaff97c0a8236a6f579"
                                                  },
                                                  {
                                                      "path":  "Rug.Cli/README.md",
@@ -134,8 +134,8 @@
                                                  },
                                                  {
                                                      "path":  "docs/phase5/5B-01.md",
-                                                     "sizeBytes":  10998,
-                                                     "sha256":  "fa125ec9e2ad4af5c2a326ee77726c5b04e2fe39249855c41c5666fd67b73e41"
+                                                     "sizeBytes":  11634,
+                                                     "sha256":  "46ecfa08c14a50224eb9fa0404f5c4cd136511126c70daaaf2831fdc9ce9cb81"
                                                  }
                                              ]
                        },
@@ -277,13 +277,13 @@
                          "artifacts":  [
                                            {
                                                "path":  "artifacts/5b01-evidence/ui-tests-debug.log",
-                                               "sizeBytes":  1608,
-                                               "sha256":  "00742e3db4ac1dea2e4778afedc8e52d573eac249f51c6ff8fe65bbdd226fee6"
+                                               "sizeBytes":  1820,
+                                               "sha256":  "1ee41f6612c1c04850d13109f85c0bad5fdb2e50e22527f025c9e354de6731b6"
                                            },
                                            {
                                                "path":  "artifacts/5b01-evidence/ui-tests-release.log",
-                                               "sizeBytes":  1608,
-                                               "sha256":  "00742e3db4ac1dea2e4778afedc8e52d573eac249f51c6ff8fe65bbdd226fee6"
+                                               "sizeBytes":  1820,
+                                               "sha256":  "1ee41f6612c1c04850d13109f85c0bad5fdb2e50e22527f025c9e354de6731b6"
                                            },
                                            {
                                                "path":  "artifacts/5b01-evidence/cli-tests-debug.log",

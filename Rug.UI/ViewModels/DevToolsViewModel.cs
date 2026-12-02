@@ -732,7 +732,7 @@ public partial class DevToolsViewModel : ObservableObject
             {
                 _previewCts.Cancel();
             }
-            if (IsPreviewRunning || _previewTask is not null)
+            if (IsPreviewRunning || _previewTask is not null || _capture.IsCapturing)
             {
                 IsPreviewRunning = false;
                 try { if (_previewTask is not null) await _previewTask; }
@@ -753,7 +753,16 @@ public partial class DevToolsViewModel : ObservableObject
         await _previewGate.WaitAsync();
         try
         {
-            if (_closing || !_previewDesired) return;
+            if (_closing || !_previewDesired)
+            {
+                if (_capture.IsCapturing)
+                {
+                    IsPreviewRunning = false;
+                    await _capture.StopAsync();
+                }
+                return;
+            }
+
             Interlocked.Increment(ref _previewSessionGeneration);
             IsPreviewRunning = false;
             if (_previewCts is not null)
@@ -763,12 +772,21 @@ public partial class DevToolsViewModel : ObservableObject
             if (_previewTask is not null)
             {
                 try { await _previewTask; }
-                finally { _previewTask = null; _previewCts?.Dispose(); _previewCts = null; }
+                finally
+                {
+                    _previewTask = null;
+                    _previewCts?.Dispose();
+                    _previewCts = null;
+                    await _capture.StopAsync();
+                }
             }
-
-            if (BoundWindow is null || BoundWindow.Hwnd == 0)
+            else if (_capture.IsCapturing)
             {
                 await _capture.StopAsync();
+            }
+
+            if (_closing || !_previewDesired || BoundWindow is null || BoundWindow.Hwnd == 0)
+            {
                 return;
             }
 
