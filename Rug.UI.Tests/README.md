@@ -158,3 +158,14 @@ queued TogglePreview/StartPreview -> page unload -> release A -> asserting B sta
 times, A stops once, and re-entering the page can still explicitly start B).
 Interactive WinUI + `rug.exe` acceptance is driven by `DevToolsFreezeRoiUi.ps1` across
 Debug/Release x64; see [5B-01 evidence](../docs/phase5/5B-01.md).
+
+## 5B-02 DevTools frozen-frame template matching tests
+
+The default suite compiles `DevToolsTemplateMatchTests.cs` against the real `DevToolsViewModel`,
+`DevToolsFreezeRoi`, and `PngSnapshotValidator`, covering threshold parsing, invalid/corrupt/oversized/too-large-for-ROI
+templates, `NoMatch`, `Matched` with single-offset ROI coordinates, 64-result capacity warning,
+native dependency failure (`DllNotFoundException`), immediate result clearing on condition edits,
+single-concurrency native serialization (`maxConcurrent == 1`) with stale discard and subsequent
+request success, and pending-match invalidation + cleanup across resume, rebind, leave page, and
+host shutdown (`match-drain`). Interactive WinUI + `rug.exe` acceptance is driven by
+`DevToolsTemplateMatchUi.ps1` across Debug/Release x64; see [5B-02 evidence](../docs/phase5/5B-02.md).

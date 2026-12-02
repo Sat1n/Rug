@@ -241,6 +241,7 @@
                                                        StrokeThickness="2"
                                                        Fill="#3300E5FF" />
                                         </Canvas>
+                                        <Canvas x:Name="MatchOverlayCanvas" />
                                     </Grid>
                                 </Viewbox>
                                 <TextBlock Text="未开启预览 —— 先绑定窗口，再点“开启实时预览”"
@@ -255,13 +256,88 @@
                 </Grid>
             </Border>
 
-            <!-- Input test panel -->
-            <Border Grid.Column="1" Width="300"
+            <!-- Right panel: Template matching (frozen frame) + Input tests -->
+            <Border Grid.Column="1" Width="340"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16">
+                    BorderThickness="1" CornerRadius="8" Padding="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="12">
+                <StackPanel Spacing="10">
+                    <!-- Frozen-frame template matching card (5B-02) -->
+                    <Border Padding="10"
+                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="6">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="冻结帧模板匹配" FontWeight="SemiBold" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBox x:Name="MatchTemplatePathBox"
+                                         Grid.Column="0"
+                                         AutomationProperties.AutomationId="DevToolsMatchTemplatePath"
+                                         AutomationProperties.Name="Template PNG path"
+                                         PlaceholderText="选择本地 PNG 模板路径"
+                                         Text="{x:Bind ViewModel.MatchTemplatePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button x:Name="BrowseTemplateButton"
+                                        Grid.Column="1"
+                                        AutomationProperties.AutomationId="DevToolsBrowseTemplateButton"
+                                        Content="选择模板"
+                                        IsEnabled="{x:Bind ViewModel.CanBrowseTemplate, Mode=OneWay}"
+                                        Click="BrowseTemplate_Click" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <CheckBox x:Name="MatchUseRoiCheckBox"
+                                          Grid.Column="0"
+                                          AutomationProperties.AutomationId="DevToolsMatchUseRoiCheck"
+                                          Content="仅匹配当前 ROI"
+                                          VerticalAlignment="Center"
+                                          IsChecked="{x:Bind ViewModel.MatchUseSelectedRoi, Mode=TwoWay}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock Text="阈值" VerticalAlignment="Center" FontSize="12" />
+                                    <TextBox x:Name="MatchThresholdBox"
+                                             Width="74"
+                                             AutomationProperties.AutomationId="DevToolsMatchThresholdBox"
+                                             AutomationProperties.Name="Match threshold"
+                                             Text="{x:Bind ViewModel.MatchThresholdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+                            <Button x:Name="RunMatchButton"
+                                    HorizontalAlignment="Stretch"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    AutomationProperties.AutomationId="DevToolsRunMatchButton"
+                                    Command="{x:Bind ViewModel.RunMatchCommand}"
+                                    IsEnabled="{x:Bind ViewModel.CanRunMatch, Mode=OneWay}"
+                                    Content="运行匹配" />
+                            <TextBlock x:Name="MatchStatusText"
+                                       AutomationProperties.AutomationId="DevToolsMatchStatus"
+                                       Text="{x:Bind ViewModel.MatchStatusText, Mode=OneWay}"
+                                       FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="MatchLimitWarningText"
+                                       AutomationProperties.AutomationId="DevToolsMatchLimitWarning"
+                                       Text="{x:Bind ViewModel.MatchLimitWarningText, Mode=OneWay}"
+                                       Visibility="{x:Bind ToNonEmptyVisibility(ViewModel.MatchLimitWarningText), Mode=OneWay}"
+                                       FontSize="12" TextWrapping="Wrap"
+                                       Foreground="#FFFFB900" />
+                            <TextBlock x:Name="MatchSummaryText"
+                                       AutomationProperties.AutomationId="DevToolsMatchSummary"
+                                       Text="{x:Bind ViewModel.MatchResultSummaryText, Mode=OneWay}"
+                                       Visibility="{x:Bind ToNonEmptyVisibility(ViewModel.MatchResultSummaryText), Mode=OneWay}"
+                                       FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="#FF00E676" />
+                            <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.MatchResults}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Summary}"
+                                                       FontFamily="Consolas" FontSize="11.5"
+                                                       TextWrapping="NoWrap" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="输入测试控制台" Style="{StaticResource SubtitleTextBlockStyle}" />
                     <TextBlock TextWrapping="Wrap" FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"

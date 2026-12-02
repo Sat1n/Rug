@@ -495,6 +495,52 @@ internal static class VisionMatchTests
                 Check(doc.RootElement.GetProperty("diagnostics")[0].GetProperty("code").GetString() == CliErrorCodes.NativeDependencyMissing,
                     $"native missing code mismatch for {simulated.GetType().Name}: {natRes.StdOut}");
             }
+
+            // 5B-02 parity: real OpenCV TemplateMatchService.MatchFrameWithTemplateBytesAsync (in-memory frozen BGRA8
+            // target + pre-validated template PNG bytes) must match CLI full-image and non-zero ROI hits identically
+            // (exact rect, score within 1e-5) and clean up its temporary template directory.
+            {
+                var realSvc = new Rug.UI.Core.Services.TemplateMatchService();
+                var sceneFrame = new Rug.UI.Core.Models.CapturedFrame(sceneBgra, SceneW, SceneH, SceneW * 4);
+                byte[] tmplBytes = await File.ReadAllBytesAsync(templatePath);
+                int beforeTmplDirs = Directory.GetDirectories(Path.GetTempPath(), "rug-vision-tmpl-*").Length;
+
+                var cliFull = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", templatePath, "--json");
+                Check(cliFull.ExitCode == 0, $"5B-02 parity CLI full failed: exit={cliFull.ExitCode}");
+                double cliFullScore;
+                using (JsonDocument doc = ParseSingleJson(cliFull.StdOut, cliFull.StdErr, "5B-02 parity CLI full"))
+                    cliFullScore = doc.RootElement.GetProperty("matches")[0].GetProperty("score").GetDouble();
+
+                var fullFrameReport = await realSvc.MatchFrameWithTemplateBytesAsync(sceneFrame, tmplBytes, roi: null, threshold: 0.8f);
+                Check(fullFrameReport.Matches.Count >= 1 &&
+                      fullFrameReport.Matches[0].X == TargetX &&
+                      fullFrameReport.Matches[0].Y == TargetY &&
+                      fullFrameReport.Matches[0].Width == TargetW &&
+                      fullFrameReport.Matches[0].Height == TargetH &&
+                      Math.Abs(fullFrameReport.Matches[0].Score - cliFullScore) <= 1e-5,
+                    $"MatchFrameWithTemplateBytesAsync full-frame parity failed: count={fullFrameReport.Matches.Count}, uiScore={fullFrameReport.Matches.FirstOrDefault()?.Score}, cliScore={cliFullScore}");
+
+                var roiRect = new Rug.UI.Core.Models.Rect(60, 40, 120, 90);
+                var cliRoi = await RunCliAsync(null, "vision", "match", "--image", scenePath, "--template", templatePath, "--roi", "60,40,120,90", "--json");
+                Check(cliRoi.ExitCode == 0, $"5B-02 parity CLI ROI failed: exit={cliRoi.ExitCode}");
+                double cliRoiScore;
+                using (JsonDocument doc = ParseSingleJson(cliRoi.StdOut, cliRoi.StdErr, "5B-02 parity CLI ROI"))
+                    cliRoiScore = doc.RootElement.GetProperty("matches")[0].GetProperty("score").GetDouble();
+
+                var roiFrameReport = await realSvc.MatchFrameWithTemplateBytesAsync(sceneFrame, tmplBytes, roi: roiRect, threshold: 0.8f);
+                Check(roiFrameReport.EffectiveRoi == roiRect &&
+                      roiFrameReport.Matches.Count >= 1 &&
+                      roiFrameReport.Matches[0].X == TargetX &&
+                      roiFrameReport.Matches[0].Y == TargetY &&
+                      roiFrameReport.Matches[0].Width == TargetW &&
+                      roiFrameReport.Matches[0].Height == TargetH &&
+                      Math.Abs(roiFrameReport.Matches[0].Score - cliRoiScore) <= 1e-5,
+                    $"MatchFrameWithTemplateBytesAsync ROI parity failed: count={roiFrameReport.Matches.Count}, uiScore={roiFrameReport.Matches.FirstOrDefault()?.Score}, cliScore={cliRoiScore}");
+
+                int afterTmplDirs = Directory.GetDirectories(Path.GetTempPath(), "rug-vision-tmpl-*").Length;
+                Check(afterTmplDirs <= beforeTmplDirs,
+                    $"MatchFrameWithTemplateBytesAsync leaked temp dirs: before={beforeTmplDirs} after={afterTmplDirs}");
+            }
         }
 
         return checks;

@@ -1,6 +1,4 @@
 #nullable enable
-using System.Buffers.Binary;
-using System.IO.Compression;
 using Rug.UI.Core.Contracts.Services;
 using Rug.UI.Core.Models;
 using Rug.UI.Core.Native;
@@ -35,8 +33,6 @@ public sealed class VisionMatcher
         float threshold,
         CancellationToken cancellationToken);
 
-    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-    private static readonly uint[] Crc32Table = BuildCrc32Table();
     private static readonly SemaphoreSlim NativeStderrGate = new(1, 1);
 
     private readonly MatchBytesDelegate _matchBytes;
@@ -263,77 +259,29 @@ public sealed class VisionMatcher
         string tooLargeCode = isTemplate ? CliErrorCodes.TemplateFileTooLarge : CliErrorCodes.ImageFileTooLarge;
         string pixelsCode = isTemplate ? CliErrorCodes.TemplatePixelsExceeded : CliErrorCodes.ImagePixelsExceeded;
 
-        if (Directory.Exists(fullPath))
-            return new(null, null, new(CliExitCodes.EnvironmentError, notFileCode, "read", $"{label} image path points to a directory, not a PNG file."));
+        var coreLimits = new PngValidationLimits(
+            limits.MaxFileBytes,
+            limits.MaxDimension,
+            limits.MaxDecodedPixels,
+            limits.MaxDecodedFrameBytes);
+        PngSnapshotResult snapshot = PngSnapshotValidator.ReadAndValidate(fullPath, label, coreLimits);
+        VisionImageDimensions? dims = snapshot.Width > 0 && snapshot.Height > 0
+            ? new VisionImageDimensions(snapshot.Width, snapshot.Height)
+            : null;
 
-        if (!File.Exists(fullPath))
-            return new(null, null, new(CliExitCodes.EnvironmentError, notFoundCode, "read", $"{label} image file does not exist."));
+        if (snapshot.IsValid)
+            return new(snapshot.PngBytes, dims, null);
 
-        byte[] pngBytes;
-        try
+        string message = snapshot.ErrorMessage ?? $"{label} PNG validation failed.";
+        return snapshot.ErrorKind switch
         {
-            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (stream.CanSeek && stream.Length > limits.MaxFileBytes)
-            {
-                return new(null, null, new(CliExitCodes.PluginInvalid, tooLargeCode, stage,
-                    $"{label} PNG file size ({stream.Length} bytes) exceeds limit ({limits.MaxFileBytes} bytes)."));
-            }
-
-            // Read the file ONCE into a bounded memory snapshot so pre-validation and native decode
-            // always operate on identical bytes and concurrent file growth cannot bypass MaxFileBytes.
-            using var ms = new MemoryStream();
-            byte[] buffer = new byte[16384];
-            long totalRead = 0;
-            int read;
-            while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                totalRead += read;
-                if (totalRead > limits.MaxFileBytes)
-                {
-                    return new(null, null, new(CliExitCodes.PluginInvalid, tooLargeCode, stage,
-                        $"{label} PNG file size exceeds limit ({limits.MaxFileBytes} bytes)."));
-                }
-                ms.Write(buffer, 0, read);
-            }
-
-            if (totalRead == 0)
-                return new(null, null, new(CliExitCodes.PluginInvalid, invalidCode, stage, $"{label} PNG file is empty."));
-
-            pngBytes = ms.ToArray();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return new(null, null, new(CliExitCodes.EnvironmentError, CliErrorCodes.VisionIoReadFailed, "read",
-                $"Failed to read {label.ToLowerInvariant()} PNG file: {ex.Message}"));
-        }
-
-        string? reason = null;
-        if (pngBytes.Length < 33 || !TryParsePngIhdr(pngBytes.AsSpan(0, 33), out int width, out int height,
-            out byte bitDepth, out byte colorType, out byte interlace, out reason))
-        {
-            return new(null, null, new(CliExitCodes.PluginInvalid, invalidCode, stage,
-                $"{label} file is not a valid PNG: {reason ?? "truncated header"}."));
-        }
-
-        var dims = new VisionImageDimensions(width, height);
-        long pixels = (long)width * height;
-        long bgraBytes = pixels * 4L;
-        if (width > limits.MaxDimension || height > limits.MaxDimension ||
-            pixels > limits.MaxDecodedPixels || bgraBytes > limits.MaxDecodedFrameBytes)
-        {
-            return new(null, dims, new(CliExitCodes.PluginInvalid, pixelsCode, stage,
-                $"{label} PNG dimensions ({width}x{height} = {pixels} pixels, {bgraBytes} BGRA bytes) exceed limits (maxDimension={limits.MaxDimension}, maxDecodedPixels={limits.MaxDecodedPixels}, maxDecodedFrameBytes={limits.MaxDecodedFrameBytes})."));
-        }
-
-        // Validate remaining PNG chunks (ordering, CRC-32, PLTE/tRNS/IEND) and IDAT zlib stream
-        // including every scanline filter byte (0..4) in managed code before native OpenCV/libpng.
-        if (!TryValidatePngPayload(pngBytes, width, height, bitDepth, colorType, interlace, out string? payloadReason))
-        {
-            return new(null, dims, new(CliExitCodes.PluginInvalid, invalidCode, stage,
-                $"{label} PNG payload is corrupt: {payloadReason}."));
-        }
-
-        return new(pngBytes, dims, null);
+            PngSnapshotErrorKind.PathIsDirectory => new(null, null, new(CliExitCodes.EnvironmentError, notFileCode, "read", message)),
+            PngSnapshotErrorKind.FileNotFound => new(null, null, new(CliExitCodes.EnvironmentError, notFoundCode, "read", message)),
+            PngSnapshotErrorKind.IoReadFailed or PngSnapshotErrorKind.InvalidPath => new(null, null, new(CliExitCodes.EnvironmentError, CliErrorCodes.VisionIoReadFailed, "read", message)),
+            PngSnapshotErrorKind.FileTooLarge => new(null, dims, new(CliExitCodes.PluginInvalid, tooLargeCode, stage, message)),
+            PngSnapshotErrorKind.PixelsExceeded => new(null, dims, new(CliExitCodes.PluginInvalid, pixelsCode, stage, message)),
+            _ => new(null, dims, new(CliExitCodes.PluginInvalid, invalidCode, stage, message)),
+        };
     }
 
     internal static bool TryParsePngIhdr(
@@ -344,349 +292,7 @@ public sealed class VisionMatcher
         out byte colorType,
         out byte interlace,
         out string? error)
-    {
-        width = 0;
-        height = 0;
-        bitDepth = 0;
-        colorType = 0;
-        interlace = 0;
-        error = null;
-
-        if (header.Length < 33)
-        {
-            error = "file is shorter than 33-byte PNG signature + IHDR";
-            return false;
-        }
-        if (!header[..8].SequenceEqual(PngSignature))
-        {
-            error = "invalid PNG signature";
-            return false;
-        }
-
-        uint ihdrLen = BinaryPrimitives.ReadUInt32BigEndian(header.Slice(8, 4));
-        if (ihdrLen != 13)
-        {
-            error = $"unexpected IHDR length {ihdrLen}";
-            return false;
-        }
-        if (header[12] != (byte)'I' || header[13] != (byte)'H' || header[14] != (byte)'D' || header[15] != (byte)'R')
-        {
-            error = "first chunk is not IHDR";
-            return false;
-        }
-
-        uint expectedCrc = BinaryPrimitives.ReadUInt32BigEndian(header.Slice(29, 4));
-        uint actualCrc = ComputeCrc32(header.Slice(12, 17));
-        if (actualCrc != expectedCrc)
-        {
-            error = "IHDR CRC-32 mismatch";
-            return false;
-        }
-
-        uint rawW = BinaryPrimitives.ReadUInt32BigEndian(header.Slice(16, 4));
-        uint rawH = BinaryPrimitives.ReadUInt32BigEndian(header.Slice(20, 4));
-        if (rawW == 0 || rawW > int.MaxValue || rawH == 0 || rawH > int.MaxValue)
-        {
-            error = $"invalid IHDR dimensions {rawW}x{rawH}";
-            return false;
-        }
-
-        bitDepth = header[24];
-        colorType = header[25];
-        byte compression = header[26];
-        byte filter = header[27];
-        interlace = header[28];
-
-        bool validColorDepth = colorType switch
-        {
-            0 => bitDepth is 1 or 2 or 4 or 8 or 16,
-            2 => bitDepth is 8 or 16,
-            3 => bitDepth is 1 or 2 or 4 or 8,
-            4 => bitDepth is 8 or 16,
-            6 => bitDepth is 8 or 16,
-            _ => false
-        };
-        if (!validColorDepth || compression != 0 || filter != 0 || interlace is not (0 or 1))
-        {
-            error = $"unsupported or corrupt IHDR fields (bitDepth={bitDepth}, colorType={colorType}, compression={compression}, filter={filter}, interlace={interlace})";
-            return false;
-        }
-
-        width = (int)rawW;
-        height = (int)rawH;
-        return true;
-    }
-
-    private static bool TryValidatePngPayload(
-        byte[] pngBytes,
-        int width,
-        int height,
-        byte bitDepth,
-        byte colorType,
-        byte interlace,
-        out string? error)
-    {
-        error = null;
-        using var idat = new MemoryStream();
-        int offset = 33;
-        bool sawIend = false;
-        bool sawPlte = false;
-        bool sawTrns = false;
-        bool sawIdat = false;
-        bool prevWasIdat = false;
-        int paletteEntries = 0;
-
-        while (offset < pngBytes.Length)
-        {
-            if (pngBytes.Length - offset < 12)
-            {
-                error = "truncated PNG chunk header";
-                return false;
-            }
-
-            uint len = BinaryPrimitives.ReadUInt32BigEndian(pngBytes.AsSpan(offset, 4));
-            if (len > int.MaxValue || (long)len > pngBytes.Length - offset - 12)
-            {
-                error = "PNG chunk length exceeds file bounds";
-                return false;
-            }
-
-            ReadOnlySpan<byte> chunkType = pngBytes.AsSpan(offset + 4, 4);
-            for (int i = 0; i < 4; i++)
-            {
-                byte c = chunkType[i];
-                if (!((c >= (byte)'A' && c <= (byte)'Z') || (c >= (byte)'a' && c <= (byte)'z')))
-                {
-                    error = "invalid non-ASCII PNG chunk type";
-                    return false;
-                }
-            }
-
-            int dataOffset = offset + 8;
-            int dataLen = (int)len;
-            uint expectedCrc = BinaryPrimitives.ReadUInt32BigEndian(pngBytes.AsSpan(dataOffset + dataLen, 4));
-            uint actualCrc = ComputeCrc32(pngBytes.AsSpan(offset + 4, 4 + dataLen));
-            if (actualCrc != expectedCrc)
-            {
-                error = "PNG chunk CRC-32 mismatch";
-                return false;
-            }
-
-            bool isIhdr = chunkType.SequenceEqual("IHDR"u8);
-            bool isPlte = chunkType.SequenceEqual("PLTE"u8);
-            bool isTrns = chunkType.SequenceEqual("tRNS"u8);
-            bool isIdat = chunkType.SequenceEqual("IDAT"u8);
-            bool isIend = chunkType.SequenceEqual("IEND"u8);
-
-            if (isIhdr)
-            {
-                error = "duplicate IHDR chunk";
-                return false;
-            }
-
-            if (isPlte)
-            {
-                if (sawPlte || sawIdat || colorType is 0 or 4)
-                {
-                    error = "misplaced or duplicate PLTE chunk";
-                    return false;
-                }
-                if (dataLen == 0 || dataLen > 768 || (dataLen % 3) != 0)
-                {
-                    error = $"invalid PLTE chunk length {dataLen}";
-                    return false;
-                }
-                sawPlte = true;
-                paletteEntries = dataLen / 3;
-            }
-
-            if (isTrns)
-            {
-                if (sawTrns || sawIdat || colorType is 4 or 6)
-                {
-                    error = "misplaced or duplicate tRNS chunk";
-                    return false;
-                }
-                bool validTrns = colorType switch
-                {
-                    0 => dataLen == 2,
-                    2 => dataLen == 6,
-                    3 => sawPlte && dataLen > 0 && dataLen <= paletteEntries,
-                    _ => false
-                };
-                if (!validTrns)
-                {
-                    error = $"invalid tRNS chunk length {dataLen} for colorType {colorType}";
-                    return false;
-                }
-                sawTrns = true;
-            }
-
-            if (isIdat)
-            {
-                if (sawIdat && !prevWasIdat)
-                {
-                    error = "non-consecutive IDAT chunks";
-                    return false;
-                }
-                sawIdat = true;
-                prevWasIdat = true;
-                if (dataLen > 0)
-                    idat.Write(pngBytes, dataOffset, dataLen);
-            }
-            else
-            {
-                prevWasIdat = false;
-            }
-
-            offset = dataOffset + dataLen + 4;
-
-            if (isIend)
-            {
-                if (dataLen != 0)
-                {
-                    error = "non-empty IEND chunk";
-                    return false;
-                }
-                sawIend = true;
-                break;
-            }
-        }
-
-        if (!sawIend)
-        {
-            error = "missing IEND chunk";
-            return false;
-        }
-        if (colorType == 3 && !sawPlte)
-        {
-            error = "indexed-color PNG missing PLTE chunk";
-            return false;
-        }
-        if (idat.Length == 0)
-        {
-            error = "missing IDAT image data";
-            return false;
-        }
-
-        var passes = BuildScanlinePasses(width, height, bitDepth, colorType, interlace, out long expectedRawBytes);
-        idat.Position = 0;
-        byte[] scratch = new byte[8192];
-        try
-        {
-            using var zlib = new ZLibStream(idat, CompressionMode.Decompress, leaveOpen: true);
-            long decompressed = 0;
-            int passIdx = 0;
-            int passRow = 0;
-            long posInRow = 0;
-            int read;
-            while ((read = zlib.Read(scratch, 0, scratch.Length)) > 0)
-            {
-                decompressed += read;
-                if (decompressed > expectedRawBytes)
-                {
-                    error = $"IDAT decompressed stream exceeds expected {expectedRawBytes} bytes";
-                    return false;
-                }
-
-                int idx = 0;
-                while (idx < read)
-                {
-                    if (passIdx >= passes.Count)
-                    {
-                        error = "unexpected trailing scanline bytes";
-                        return false;
-                    }
-
-                    (long rowStride, int rowCount) = passes[passIdx];
-                    if (posInRow == 0)
-                    {
-                        byte filterType = scratch[idx];
-                        if (filterType > 4)
-                        {
-                            error = $"invalid PNG scanline filter type {filterType} at pass {passIdx + 1} row {passRow}";
-                            return false;
-                        }
-                        posInRow = 1;
-                        idx++;
-                    }
-                    else
-                    {
-                        long remainingInRow = rowStride - posInRow;
-                        int step = (int)Math.Min(remainingInRow, read - idx);
-                        posInRow += step;
-                        idx += step;
-                    }
-
-                    if (posInRow == rowStride)
-                    {
-                        posInRow = 0;
-                        passRow++;
-                        if (passRow == rowCount)
-                        {
-                            passRow = 0;
-                            passIdx++;
-                        }
-                    }
-                }
-            }
-
-            if (decompressed != expectedRawBytes)
-            {
-                error = $"IDAT decompressed length ({decompressed} bytes) does not match expected scanline bytes ({expectedRawBytes})";
-                return false;
-            }
-        }
-        catch (InvalidDataException ex)
-        {
-            error = $"invalid IDAT zlib stream ({ex.Message})";
-            return false;
-        }
-
-        return true;
-    }
-
-    private static List<(long RowStride, int RowCount)> BuildScanlinePasses(
-        int width, int height, byte bitDepth, byte colorType, byte interlace, out long totalBytes)
-    {
-        int channels = colorType switch
-        {
-            0 => 1,
-            2 => 3,
-            3 => 1,
-            4 => 2,
-            6 => 4,
-            _ => 4
-        };
-        int bitsPerPixel = channels * bitDepth;
-        var passes = new List<(long, int)>(interlace == 0 ? 1 : 7);
-        totalBytes = 0;
-
-        if (interlace == 0)
-        {
-            long rowStride = 1 + ((long)width * bitsPerPixel + 7) / 8;
-            passes.Add((rowStride, height));
-            totalBytes = height * rowStride;
-            return passes;
-        }
-
-        int[] startX = [0, 4, 0, 2, 0, 1, 0];
-        int[] startY = [0, 0, 4, 0, 2, 0, 1];
-        int[] stepX = [8, 8, 4, 4, 2, 2, 1];
-        int[] stepY = [8, 8, 8, 4, 4, 2, 2];
-        for (int p = 0; p < 7; p++)
-        {
-            int pw = width > startX[p] ? (width - startX[p] + stepX[p] - 1) / stepX[p] : 0;
-            int ph = height > startY[p] ? (height - startY[p] + stepY[p] - 1) / stepY[p] : 0;
-            if (pw > 0 && ph > 0)
-            {
-                long rowStride = 1 + ((long)pw * bitsPerPixel + 7) / 8;
-                passes.Add((rowStride, ph));
-                totalBytes += ph * rowStride;
-            }
-        }
-        return passes;
-    }
+        => PngSnapshotValidator.TryParsePngIhdr(header, out width, out height, out bitDepth, out colorType, out interlace, out error);
 
     private static VisionRectDto ToDto(Rect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
 
@@ -718,25 +324,4 @@ public sealed class VisionMatcher
             Limits: _limits,
             Matches: [],
             Diagnostics: [new CliDiagnostic("error", code, stage, file, null, null, message)]);
-
-    private static uint[] BuildCrc32Table()
-    {
-        var table = new uint[256];
-        for (uint n = 0; n < 256; n++)
-        {
-            uint c = n;
-            for (int k = 0; k < 8; k++)
-                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            table[n] = c;
-        }
-        return table;
-    }
-
-    private static uint ComputeCrc32(ReadOnlySpan<byte> data)
-    {
-        uint crc = 0xFFFFFFFFu;
-        foreach (byte b in data)
-            crc = Crc32Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
-        return crc ^ 0xFFFFFFFFu;
-    }
 }

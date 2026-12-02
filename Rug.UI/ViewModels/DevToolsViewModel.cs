@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,6 +9,7 @@ using Rug.UI.Core.Contracts.Services;
 using Rug.UI.Core.Abstractions;
 using Rug.UI.Core.Helpers;
 using Rug.UI.Core.Models;
+using Rug.UI.Core.Native;
 using Rug.UI.Core.Services;
 using Rug.UI.Helpers;
 using Rug.UI.Models;
@@ -34,6 +36,8 @@ public partial class DevToolsViewModel : ObservableObject
     private readonly IInputService _input;
     private readonly IInputArbiter _arbiter;
     private readonly IInputInterventionCoordinator _intervention;
+    private readonly ITemplateMatchService? _templateMatcher;
+    internal PngValidationLimits TemplateValidationLimits { get; set; } = PngValidationLimits.Default;
     private readonly InputOwner _owner = InputOwner.ForDevTools("host.devtools");
     private InputTarget? _inputTarget;
     public InputTarget? BoundInputTarget => _inputTarget;
@@ -52,10 +56,17 @@ public partial class DevToolsViewModel : ObservableObject
     private long _activeExportId;
     private PreviewFrame? _displayedFrame;
     private readonly List<Task> _inflightExports = new();
+    private readonly SemaphoreSlim _matchNativeGate = new(1, 1);
+    private readonly object _matchSync = new();
+    private CancellationTokenSource? _matchCts;
+    private long _matchGeneration;
+    private readonly List<Task> _inflightMatches = new();
+    private IReadOnlyList<TemplateMatchResult> _currentMatchHits = Array.Empty<TemplateMatchResult>();
     private volatile bool _closing;
     public bool IsClosing => _closing;
     public long PreviewSessionGeneration => Volatile.Read(ref _previewSessionGeneration);
     public long FreezeGeneration => Volatile.Read(ref _freezeGeneration);
+    public long MatchGeneration => Volatile.Read(ref _matchGeneration);
     private readonly Rug.UI.Helpers.HostShutdownSequence _shutdown = new();
     public Task<IReadOnlyList<string>> ShutdownAsync()
     {
@@ -67,6 +78,7 @@ public partial class DevToolsViewModel : ObservableObject
         return _shutdown.RunAsync(new (string, Func<Task>)[] {
             ("preview-drain", StopPreviewAsync),
             ("exports-drain", DrainExportsAsync),
+            ("match-drain", DrainMatchesAsync),
             ("commands-drain", async () => {
                 var tasks = new[] {
                     TestMouseCommand.ExecutionTask,
@@ -75,6 +87,7 @@ public partial class DevToolsViewModel : ObservableObject
                     TogglePreviewCommand.ExecutionTask,
                     BindCurrentWindowCommand.ExecutionTask,
                     ResumePreviewCommand.ExecutionTask,
+                    RunMatchCommand.ExecutionTask,
                 };
                 await Task.WhenAll(tasks.Where(t => t is not null).Cast<Task>());
             }) }, Console.WriteLine);
@@ -90,9 +103,19 @@ public partial class DevToolsViewModel : ObservableObject
         return snapshot.Length == 0 ? Task.CompletedTask : Task.WhenAll(snapshot);
     }
 
+    private Task DrainMatchesAsync()
+    {
+        Task[] snapshot;
+        lock (_matchSync)
+        {
+            snapshot = _inflightMatches.ToArray();
+        }
+        return snapshot.Length == 0 ? Task.CompletedTask : Task.WhenAll(snapshot);
+    }
+
     public DevToolsViewModel(
         ICaptureService capture, IWindowSpyService windowSpy, IOcrService ocr, IInputService input, IInputArbiter arbiter,
-        IInputInterventionCoordinator intervention)
+        IInputInterventionCoordinator intervention, ITemplateMatchService? templateMatcher = null)
     {
         _capture = capture;
         _windowSpy = windowSpy;
@@ -100,6 +123,7 @@ public partial class DevToolsViewModel : ObservableObject
         _input = input;
         _arbiter = arbiter;
         _intervention = intervention;
+        _templateMatcher = templateMatcher;
 
         try
         {
@@ -130,7 +154,14 @@ public partial class DevToolsViewModel : ObservableObject
     /// <summary>Raised whenever the committed physical-pixel ROI selection changes.</summary>
     public event EventHandler<Rect?>? SelectedRoiChanged;
 
+    /// <summary>Raised whenever frozen-frame template match overlay results change or are cleared.</summary>
+    public event EventHandler<IReadOnlyList<TemplateMatchResult>>? MatchResultsChanged;
+
     public ObservableCollection<string> PaddleModelIds { get; } = new();
+
+    public ObservableCollection<DevToolsMatchHitItem> MatchResults { get; } = new();
+
+    public IReadOnlyList<TemplateMatchResult> CurrentMatchHits => _currentMatchHits;
 
     public IReadOnlyList<OcrEngineType> OcrEngines { get; } = new[] { OcrEngineType.WinRt, OcrEngineType.Paddle };
 
@@ -174,6 +205,8 @@ public partial class DevToolsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanClearRoi))]
     [NotifyPropertyChangedFor(nameof(CanSaveFullFrame))]
     [NotifyPropertyChangedFor(nameof(CanExportRoi))]
+    [NotifyPropertyChangedFor(nameof(CanRunMatch))]
+    [NotifyPropertyChangedFor(nameof(CanBrowseTemplate))]
     [NotifyPropertyChangedFor(nameof(FreezeStatusText))]
     [NotifyPropertyChangedFor(nameof(RoiDisplayText))]
     [NotifyPropertyChangedFor(nameof(RoiCliArgument))]
@@ -185,6 +218,7 @@ public partial class DevToolsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanClearRoi))]
     [NotifyPropertyChangedFor(nameof(CanSaveFullFrame))]
     [NotifyPropertyChangedFor(nameof(CanExportRoi))]
+    [NotifyPropertyChangedFor(nameof(CanRunMatch))]
     [NotifyPropertyChangedFor(nameof(FreezeStatusText))]
     private FrozenFrameSnapshot? frozenSnapshot;
 
@@ -204,6 +238,31 @@ public partial class DevToolsViewModel : ObservableObject
 
     [ObservableProperty]
     private string exportStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string matchTemplatePath = string.Empty;
+
+    [ObservableProperty]
+    private bool matchUseSelectedRoi;
+
+    [ObservableProperty]
+    private string matchThresholdText = "0.8";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRunMatch))]
+    private bool isMatching;
+
+    [ObservableProperty]
+    private DevToolsMatchOutcomeKind matchOutcomeKind = DevToolsMatchOutcomeKind.None;
+
+    [ObservableProperty]
+    private string matchStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string matchLimitWarningText = string.Empty;
+
+    [ObservableProperty]
+    private string matchResultSummaryText = string.Empty;
 
     [ObservableProperty]
     private bool isOcrOverlayEnabled = true;
@@ -237,6 +296,8 @@ public partial class DevToolsViewModel : ObservableObject
     public bool CanClearRoi => HasSelectedRoi;
     public bool CanSaveFullFrame => !_closing && !IsExporting && IsFrozen && FrozenSnapshot is not null;
     public bool CanExportRoi => !_closing && !IsExporting && IsFrozen && FrozenSnapshot is not null && SelectedRoi is not null;
+    public bool CanRunMatch => !_closing && !IsMatching && IsFrozen && FrozenSnapshot is not null;
+    public bool CanBrowseTemplate => !_closing && IsFrozen;
 
     public string FreezeStatusText
     {
@@ -262,7 +323,20 @@ public partial class DevToolsViewModel : ObservableObject
         ? DevToolsFreezeRoi.FormatCliRoiArgument(r)
         : string.Empty;
 
-    partial void OnSelectedRoiChanged(Rect? value) => SelectedRoiChanged?.Invoke(this, value);
+    partial void OnSelectedRoiChanged(Rect? value)
+    {
+        SelectedRoiChanged?.Invoke(this, value);
+        if (MatchUseSelectedRoi)
+        {
+            InvalidateMatchResults();
+        }
+    }
+
+    partial void OnMatchTemplatePathChanged(string value) => InvalidateMatchResults();
+
+    partial void OnMatchUseSelectedRoiChanged(bool value) => InvalidateMatchResults();
+
+    partial void OnMatchThresholdTextChanged(string value) => InvalidateMatchResults();
 
     /// <summary>Called by the view once it has subscribed to <see cref="Logged"/>.</summary>
     public void OnViewReady()
@@ -422,6 +496,7 @@ public partial class DevToolsViewModel : ObservableObject
         FrozenSnapshot = new FrozenFrameSnapshot(gen, cloned, boxesCopy);
         SelectedRoi = null;
         ExportStatusText = string.Empty;
+        InvalidateMatchResults();
         IsFrozen = true;
 
         Log(LogLevel.Success, "Freeze",
@@ -504,6 +579,7 @@ public partial class DevToolsViewModel : ObservableObject
         }
 
         IsExporting = false;
+        InvalidateMatchResults();
         FrozenSnapshot = null;
         SelectedRoi = null;
         IsFrozen = false;
@@ -514,6 +590,319 @@ public partial class DevToolsViewModel : ObservableObject
         }
         ExportStatusText = reason ?? string.Empty;
         FreezeStateCleared?.Invoke(this, EventArgs.Empty);
+    }
+
+    // --- Frozen-frame template matching (5B-02) -------------------------------
+
+    /// <summary>
+    /// Cancels any active match generation and clears previous match overlays and results.
+    /// Called whenever match inputs (template, threshold, scope/ROI) change or when freeze state clears.
+    /// </summary>
+    public void InvalidateMatchResults()
+    {
+        lock (_matchSync)
+        {
+            CancelMatchCtsNoLock();
+            Interlocked.Increment(ref _matchGeneration);
+        }
+
+        IsMatching = false;
+        ClearDisplayedMatchResults();
+    }
+
+    private void ClearDisplayedMatchResults()
+    {
+        _currentMatchHits = Array.Empty<TemplateMatchResult>();
+        if (MatchResults.Count > 0)
+        {
+            MatchResults.Clear();
+        }
+        MatchOutcomeKind = DevToolsMatchOutcomeKind.None;
+        MatchStatusText = string.Empty;
+        MatchLimitWarningText = string.Empty;
+        MatchResultSummaryText = string.Empty;
+        MatchResultsChanged?.Invoke(this, _currentMatchHits);
+    }
+
+    [RelayCommand]
+    private Task RunMatchAsync() => RunTemplateMatchAsync();
+
+    /// <summary>
+    /// Runs bounded OpenCV template matching on the immutable frozen snapshot using a single-read
+    /// validated template PNG byte snapshot. Pins snapshot, template path, search scope, ROI, and
+    /// threshold at invocation time, serializes native execution (at most one active match at a time),
+    /// and discards stale results if inputs or lifecycle state change while running.
+    /// </summary>
+    public Task<DevToolsMatchOutcome> RunTemplateMatchAsync(CancellationToken cancellationToken = default)
+    {
+        Task<DevToolsMatchOutcome> task = RunTemplateMatchCoreAsync(cancellationToken);
+        lock (_matchSync)
+        {
+            _inflightMatches.Add(task);
+        }
+        _ = task.ContinueWith(t =>
+        {
+            lock (_matchSync)
+            {
+                _inflightMatches.Remove(t);
+            }
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, System.Threading.Tasks.TaskScheduler.Default);
+        return task;
+    }
+
+    private async Task<DevToolsMatchOutcome> RunTemplateMatchCoreAsync(CancellationToken cancellationToken)
+    {
+        if (_closing || !IsFrozen || FrozenSnapshot is not { } snapshot)
+        {
+            const string msg = "输入无效：请先冻结当前帧后再运行模板匹配。";
+            if (!_closing)
+            {
+                ClearDisplayedMatchResults();
+                MatchOutcomeKind = DevToolsMatchOutcomeKind.InvalidInput;
+                MatchStatusText = msg;
+            }
+            return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.InvalidInput, msg);
+        }
+
+        if (IsMatching)
+        {
+            return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.Stale, "正在执行匹配，请稍候。");
+        }
+
+        // Pin all parameters at the exact moment "Run Match" is triggered.
+        long expectedFreezeGen = snapshot.Generation;
+        string templatePath = MatchTemplatePath?.Trim() ?? string.Empty;
+        bool useRoi = MatchUseSelectedRoi;
+        Rect? pinnedRoi = SelectedRoi;
+        string thresholdRaw = MatchThresholdText;
+
+        long expectedMatchGen;
+        CancellationToken matchToken;
+        lock (_matchSync)
+        {
+            CancelMatchCtsNoLock();
+            _matchCts = new CancellationTokenSource();
+            matchToken = _matchCts.Token;
+            expectedMatchGen = Interlocked.Increment(ref _matchGeneration);
+        }
+
+        ClearDisplayedMatchResults();
+
+        // Synchronous input validation (template presence, threshold [0,1], ROI mode bounds).
+        if (string.IsNullOrEmpty(templatePath))
+        {
+            const string msg = "输入无效：请先选择本地 PNG 模板文件。";
+            ApplyMatchTerminalStatus(DevToolsMatchOutcomeKind.InvalidInput, msg);
+            return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.InvalidInput, msg);
+        }
+
+        if (!DevToolsFreezeRoi.TryParseThreshold(thresholdRaw, out float threshold, out string? thresholdErr))
+        {
+            string msg = $"输入无效：{thresholdErr}";
+            ApplyMatchTerminalStatus(DevToolsMatchOutcomeKind.InvalidInput, msg);
+            return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.InvalidInput, msg);
+        }
+
+        Rect? requestedRoi = null;
+        if (useRoi)
+        {
+            if (pinnedRoi is not { } r ||
+                r.Width <= 0 || r.Height <= 0 ||
+                r.X < 0 || r.Y < 0 ||
+                (long)r.X + r.Width > snapshot.Frame.Width ||
+                (long)r.Y + r.Height > snapshot.Frame.Height)
+            {
+                const string msg = "输入无效：选区模式需要先在冻结画面上框选有效的 ROI。";
+                ApplyMatchTerminalStatus(DevToolsMatchOutcomeKind.InvalidInput, msg);
+                return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.InvalidInput, msg);
+            }
+            requestedRoi = r;
+        }
+
+        Rect effectiveRoi = requestedRoi ?? new Rect(0, 0, snapshot.Frame.Width, snapshot.Frame.Height);
+        string scopeDesc = requestedRoi is { } sr
+            ? $"ROI({DevToolsFreezeRoi.FormatRoiValue(sr)})"
+            : $"全帧({snapshot.Frame.Width}×{snapshot.Frame.Height})";
+
+        if (_templateMatcher is null)
+        {
+            const string msg = "匹配失败：模板匹配服务不可用。";
+            ApplyMatchTerminalStatus(DevToolsMatchOutcomeKind.Failed, msg);
+            Log(LogLevel.Error, "Match", msg);
+            return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.Failed, msg, effectiveRoi);
+        }
+
+        IsMatching = true;
+        MatchStatusText = "正在校验模板并执行匹配…";
+
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, matchToken);
+        CancellationToken token = linkedCts.Token;
+        bool acquiredGate = false;
+
+        try
+        {
+            // 1. Bounded single-read + structural PNG validation on background thread.
+            PngValidationLimits limits = TemplateValidationLimits;
+            PngSnapshotResult templateSnapshot = await Task.Run(
+                () => PngSnapshotValidator.ReadAndValidate(templatePath, "Template", limits, token),
+                token);
+
+            if (!IsMatchStillValid(expectedFreezeGen, snapshot, expectedMatchGen))
+            {
+                return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.Stale, "匹配条件或冻结状态已变更，已忽略过期结果。");
+            }
+
+            if (!templateSnapshot.IsValid)
+            {
+                bool isInvalidInput = templateSnapshot.ErrorKind is
+                    PngSnapshotErrorKind.InvalidPath or
+                    PngSnapshotErrorKind.FileTooLarge or
+                    PngSnapshotErrorKind.InvalidPng or
+                    PngSnapshotErrorKind.PixelsExceeded;
+                DevToolsMatchOutcomeKind kind = isInvalidInput
+                    ? DevToolsMatchOutcomeKind.InvalidInput
+                    : DevToolsMatchOutcomeKind.Failed;
+                string prefix = isInvalidInput ? "输入无效" : "匹配失败";
+                string msg = $"{prefix}：{templateSnapshot.ErrorMessage}";
+                ApplyMatchTerminalStatus(kind, msg);
+                Log(isInvalidInput ? LogLevel.Warn : LogLevel.Error, "Match", msg);
+                return new DevToolsMatchOutcome(kind, msg, effectiveRoi);
+            }
+
+            if (templateSnapshot.Width > effectiveRoi.Width || templateSnapshot.Height > effectiveRoi.Height)
+            {
+                string msg = $"输入无效：模板尺寸（{templateSnapshot.Width}×{templateSnapshot.Height}）大于搜索范围（{effectiveRoi.Width}×{effectiveRoi.Height}）。";
+                ApplyMatchTerminalStatus(DevToolsMatchOutcomeKind.InvalidInput, msg);
+                Log(LogLevel.Warn, "Match", msg);
+                return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.InvalidInput, msg, effectiveRoi);
+            }
+
+            // 2. Serialize native matching so strictly one actual match runs at a time.
+            await _matchNativeGate.WaitAsync(token);
+            acquiredGate = true;
+
+            if (!IsMatchStillValid(expectedFreezeGen, snapshot, expectedMatchGen))
+            {
+                return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.Stale, "匹配条件或冻结状态已变更，已忽略过期结果。");
+            }
+
+            TemplateMatchFileReport report = await _templateMatcher.MatchFrameWithTemplateBytesAsync(
+                snapshot.Frame,
+                templateSnapshot.PngBytes!,
+                requestedRoi,
+                threshold,
+                token);
+
+            if (!IsMatchStillValid(expectedFreezeGen, snapshot, expectedMatchGen))
+            {
+                return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.Stale, "匹配条件或冻结状态已变更，已忽略过期结果。");
+            }
+
+            IReadOnlyList<TemplateMatchResult> hits = report.Matches ?? Array.Empty<TemplateMatchResult>();
+            bool reachedLimit = report.ReachedResultLimit || hits.Count >= ITemplateMatchService.ResultCapacity;
+
+            _currentMatchHits = hits;
+            MatchResults.Clear();
+            for (int i = 0; i < hits.Count; i++)
+            {
+                TemplateMatchResult h = hits[i];
+                MatchResults.Add(new DevToolsMatchHitItem(i + 1, h.X, h.Y, h.Width, h.Height, h.Score));
+            }
+            MatchResultsChanged?.Invoke(this, _currentMatchHits);
+
+            if (hits.Count == 0)
+            {
+                string msg = string.Create(CultureInfo.InvariantCulture, $"未命中（0 处；范围 {scopeDesc}，阈值 {threshold:0.###}）");
+                MatchOutcomeKind = DevToolsMatchOutcomeKind.NoMatch;
+                MatchStatusText = msg;
+                MatchLimitWarningText = string.Empty;
+                MatchResultSummaryText = "无命中";
+                Log(LogLevel.Info, "Match", msg);
+                return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.NoMatch, msg, report.EffectiveRoi, hits, false);
+            }
+
+            string warning = reachedLimit
+                ? $"已达到 {ITemplateMatchService.ResultCapacity} 条结果上限，实际命中可能未全部列出。"
+                : string.Empty;
+            string statusMsg = reachedLimit
+                ? string.Create(CultureInfo.InvariantCulture, $"命中 {hits.Count} 处（已达 {ITemplateMatchService.ResultCapacity} 条上限，结果可能不完整；范围 {scopeDesc}，阈值 {threshold:0.###}）")
+                : string.Create(CultureInfo.InvariantCulture, $"命中 {hits.Count} 处（范围 {scopeDesc}，阈值 {threshold:0.###}）");
+            string summary = DevToolsFreezeRoi.FormatMatchHitLine(1, hits[0]);
+            if (hits.Count > 1)
+            {
+                summary += $"（共 {hits.Count} 处）";
+            }
+
+            MatchOutcomeKind = DevToolsMatchOutcomeKind.Matched;
+            MatchStatusText = statusMsg;
+            MatchLimitWarningText = warning;
+            MatchResultSummaryText = summary;
+            Log(reachedLimit ? LogLevel.Warn : LogLevel.Success, "Match", $"{statusMsg} · 首命中 {DevToolsFreezeRoi.FormatMatchHitLine(1, hits[0])}");
+            return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.Matched, statusMsg, report.EffectiveRoi, hits, reachedLimit);
+        }
+        catch (OperationCanceledException) when (!IsMatchStillValid(expectedFreezeGen, snapshot, expectedMatchGen))
+        {
+            return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.Stale, "匹配条件或冻结状态已变更，已取消旧匹配。");
+        }
+        catch (Exception ex)
+        {
+            if (!IsMatchStillValid(expectedFreezeGen, snapshot, expectedMatchGen))
+            {
+                return new DevToolsMatchOutcome(DevToolsMatchOutcomeKind.Stale, "匹配条件或冻结状态已变更，已忽略过期失败。");
+            }
+
+            string msg = ex switch
+            {
+                DllNotFoundException or BadImageFormatException => $"匹配失败：缺少原生匹配依赖（Rug.Core / OpenCV）：{ex.Message}",
+                RugNativeException rne when rne.Status == RugStatus.ErrUnsupported => $"匹配失败：原生匹配引擎不可用（{rne.Function} 返回 {rne.Status}）。",
+                RugNativeException rne when rne.Status == RugStatus.ErrInvalidParam => $"输入无效：模板 PNG 无法被 OpenCV 解码（{rne.Message}）。",
+                ArgumentOutOfRangeException => $"输入无效：{ex.Message}",
+                _ => $"匹配失败：{ex.Message}",
+            };
+            DevToolsMatchOutcomeKind kind = msg.StartsWith("输入无效", StringComparison.Ordinal)
+                ? DevToolsMatchOutcomeKind.InvalidInput
+                : DevToolsMatchOutcomeKind.Failed;
+            ApplyMatchTerminalStatus(kind, msg);
+            Log(kind == DevToolsMatchOutcomeKind.InvalidInput ? LogLevel.Warn : LogLevel.Error, "Match", msg);
+            return new DevToolsMatchOutcome(kind, msg, effectiveRoi);
+        }
+        finally
+        {
+            if (acquiredGate)
+            {
+                _matchNativeGate.Release();
+            }
+            if (Volatile.Read(ref _matchGeneration) == expectedMatchGen)
+            {
+                IsMatching = false;
+            }
+        }
+    }
+
+    private void ApplyMatchTerminalStatus(DevToolsMatchOutcomeKind kind, string message)
+    {
+        MatchOutcomeKind = kind;
+        MatchStatusText = message;
+        MatchLimitWarningText = string.Empty;
+        MatchResultSummaryText = string.Empty;
+    }
+
+    private bool IsMatchStillValid(long expectedFreezeGen, FrozenFrameSnapshot snapshot, long expectedMatchGen)
+        => !_closing &&
+           IsFrozen &&
+           FreezeGeneration == expectedFreezeGen &&
+           ReferenceEquals(FrozenSnapshot, snapshot) &&
+           Volatile.Read(ref _matchGeneration) == expectedMatchGen;
+
+    private void CancelMatchCtsNoLock()
+    {
+        if (_matchCts is not null)
+        {
+            try { _matchCts.Cancel(); }
+            catch { /* already disposed/canceled */ }
+            _matchCts.Dispose();
+            _matchCts = null;
+        }
     }
 
     public Task OnPageUnloadedAsync()

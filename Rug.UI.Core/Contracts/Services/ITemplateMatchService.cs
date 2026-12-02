@@ -23,4 +23,17 @@ public interface ITemplateMatchService
         string templateImagePath,
         float threshold = 0.8f,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Match an immutable pre-validated template PNG byte snapshot directly against an in-memory
+    /// BGRA8 frame (optionally restricted to physical-pixel <paramref name="roi"/>), translating
+    /// hits back into full-frame physical pixel coordinates exactly once.
+    /// </summary>
+    Task<TemplateMatchFileReport> MatchFrameWithTemplateBytesAsync(
+        CapturedFrame frame,
+        ReadOnlyMemory<byte> templateImagePng,
+        Rect? roi = null,
+        float threshold = 0.8f,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("MatchFrameWithTemplateBytesAsync is not implemented by this service.");
 }

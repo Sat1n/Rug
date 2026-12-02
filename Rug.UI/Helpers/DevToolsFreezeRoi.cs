@@ -125,4 +125,35 @@ public static class DevToolsFreezeRoi
 
     public static string BuildSuggestedRoiFileName(Rect roi)
         => string.Create(CultureInfo.InvariantCulture, $"rug-roi-{roi.X}_{roi.Y}_{roi.Width}x{roi.Height}");
+
+    /// <summary>
+    /// Parse a template-matching threshold string strictly as a finite float within [0, 1].
+    /// </summary>
+    public static bool TryParseThreshold(string? text, out float threshold, out string? error)
+    {
+        threshold = 0.8f;
+        error = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            error = "阈值不能为空，请输入 [0, 1] 内的有限数值（默认 0.8）。";
+            return false;
+        }
+
+        string trimmed = text.Trim();
+        if (!float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
+            !float.IsFinite(parsed) ||
+            parsed < 0f || parsed > 1f)
+        {
+            error = $"阈值 \"{trimmed}\" 无效，必须是 [0, 1] 内的有限数值。";
+            return false;
+        }
+
+        threshold = parsed;
+        return true;
+    }
+
+    public static string FormatMatchHitLine(int oneBasedIndex, TemplateMatchResult hit)
+        => string.Create(
+            CultureInfo.InvariantCulture,
+            $"#{oneBasedIndex} x={hit.X}, y={hit.Y}, width={hit.Width}, height={hit.Height}, score={hit.Score:F4}");
 }

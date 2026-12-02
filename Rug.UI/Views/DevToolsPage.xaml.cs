@@ -70,13 +70,16 @@ public sealed partial class DevToolsPage : Page
         ViewModel.FrameReady -= OnFrameReady;
         ViewModel.FreezeStateCleared -= OnFreezeStateCleared;
         ViewModel.SelectedRoiChanged -= OnSelectedRoiChanged;
+        ViewModel.MatchResultsChanged -= OnMatchResultsChanged;
 
         ViewModel.Logged += OnLogged;
         ViewModel.FrameReady += OnFrameReady;
         ViewModel.FreezeStateCleared += OnFreezeStateCleared;
         ViewModel.SelectedRoiChanged += OnSelectedRoiChanged;
+        ViewModel.MatchResultsChanged += OnMatchResultsChanged;
 
         UpdateRoiOverlay(ViewModel.SelectedRoi);
+        DrawMatchOverlay(ViewModel.CurrentMatchHits);
 
         if (!_welcomed)
         {
@@ -93,6 +96,7 @@ public sealed partial class DevToolsPage : Page
         ViewModel.FrameReady -= OnFrameReady;
         ViewModel.FreezeStateCleared -= OnFreezeStateCleared;
         ViewModel.SelectedRoiChanged -= OnSelectedRoiChanged;
+        ViewModel.MatchResultsChanged -= OnMatchResultsChanged;
 
         ClearPreviewVisuals();
         _ = ViewModel.OnPageUnloadedAsync();
@@ -319,6 +323,34 @@ public sealed partial class DevToolsPage : Page
         await ViewModel.ExportSelectedRoiAsync(PickPngSavePathAsync);
     }
 
+    private async void BrowseTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_attached || ViewModel.IsClosing || !ViewModel.IsFrozen)
+        {
+            return;
+        }
+
+        long expectedFreezeGen = ViewModel.FreezeGeneration;
+        var picker = new FileOpenPicker
+        {
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+            ViewMode = PickerViewMode.Thumbnail,
+        };
+        picker.FileTypeFilter.Add(".png");
+
+        nint hwnd = WindowNative.GetWindowHandle(App.MainWindow);
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        StorageFile? file = await picker.PickSingleFileAsync();
+        if (!_attached || ViewModel.IsClosing || !ViewModel.IsFrozen ||
+            ViewModel.FreezeGeneration != expectedFreezeGen || file is null)
+        {
+            return;
+        }
+
+        ViewModel.MatchTemplatePath = file.Path;
+    }
+
     private async Task<string?> PickPngSavePathAsync(string suggestedFileName)
     {
         if (!_attached || ViewModel.IsClosing)
@@ -351,6 +383,7 @@ public sealed partial class DevToolsPage : Page
             }
             CancelRoiDrag();
             UpdateRoiOverlay(null);
+            DrawMatchOverlay(Array.Empty<TemplateMatchResult>());
             if (!ViewModel.IsPreviewRunning && !ViewModel.IsFrozen)
             {
                 ClearPreviewVisuals();
@@ -403,9 +436,83 @@ public sealed partial class DevToolsPage : Page
         RoiSelectionRect.Visibility = Visibility.Visible;
     }
 
+    private void OnMatchResultsChanged(object? sender, IReadOnlyList<TemplateMatchResult> hits)
+    {
+        void Apply()
+        {
+            if (_attached)
+            {
+                DrawMatchOverlay(hits);
+            }
+        }
+
+        if (_dispatcher.HasThreadAccess)
+        {
+            Apply();
+        }
+        else
+        {
+            _dispatcher.TryEnqueue(Apply);
+        }
+    }
+
+    private void DrawMatchOverlay(IReadOnlyList<TemplateMatchResult> hits)
+    {
+        MatchOverlayCanvas.Children.Clear();
+        if (!ViewModel.IsFrozen || hits.Count == 0)
+        {
+            return;
+        }
+
+        var stroke = new SolidColorBrush(Color.FromArgb(0xFF, 0x00, 0xE6, 0x76)); // Lime Green (distinct from Gold OCR & Cyan ROI)
+        var fill = new SolidColorBrush(Color.FromArgb(0x28, 0x00, 0xE6, 0x76));
+        var badgeBg = new SolidColorBrush(Color.FromArgb(0xCC, 0x10, 0x10, 0x10));
+
+        for (int i = 0; i < hits.Count; i++)
+        {
+            TemplateMatchResult hit = hits[i];
+            int w = Math.Max(1, hit.Width);
+            int h = Math.Max(1, hit.Height);
+            var rect = new Rectangle
+            {
+                Width = w,
+                Height = h,
+                Stroke = stroke,
+                StrokeThickness = Math.Max(1.0, Math.Min(2.0, Math.Min(w, h))),
+                Fill = fill,
+            };
+            Canvas.SetLeft(rect, hit.X);
+            Canvas.SetTop(rect, hit.Y);
+            MatchOverlayCanvas.Children.Add(rect);
+
+            string badgeText = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"#{i + 1} ({hit.X},{hit.Y},{hit.Width}×{hit.Height}) {hit.Score:F4}");
+            var label = new TextBlock
+            {
+                Text = badgeText,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11,
+                Foreground = stroke,
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(label, $"DevToolsMatchOverlayLabel{i + 1}");
+            var badge = new Border
+            {
+                Background = badgeBg,
+                Padding = new Thickness(3, 1, 3, 1),
+                CornerRadius = new CornerRadius(2),
+                Child = label,
+            };
+            Canvas.SetLeft(badge, Math.Max(0, hit.X));
+            Canvas.SetTop(badge, hit.Y >= 18 ? hit.Y - 18 : hit.Y + 2);
+            MatchOverlayCanvas.Children.Add(badge);
+        }
+    }
+
     private void ClearPreviewVisuals()
     {
         RoiSelectionRect.Visibility = Visibility.Collapsed;
+        MatchOverlayCanvas.Children.Clear();
         OverlayCanvas.Children.Clear();
         _bitmap = null;
         PreviewImage.Source = null;
@@ -549,6 +656,9 @@ public sealed partial class DevToolsPage : Page
 
     private Visibility ToReverseVisibility(bool hasFrame)
         => hasFrame ? Visibility.Collapsed : Visibility.Visible;
+
+    private Visibility ToNonEmptyVisibility(string? text)
+        => string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
 
     private static string Truncate(string s, int max)
         => string.IsNullOrEmpty(s) || s.Length <= max ? s : s[..max] + "…";

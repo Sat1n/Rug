@@ -21,6 +21,7 @@ Console.WriteLine("Trace presentation passed: unknown outcome, memory window and
 await Rug.UI.Views.TraceViewerPage.RunSelectionRegressionAsync();
 await ShutdownTests.RunAsync();
 await DevToolsFreezeRoiTests.RunAsync();
+await DevToolsTemplateMatchTests.RunAsync();
 
 var parser = new SchemaParser();
 string file = Path.Combine(AppContext.BaseDirectory, "ui.json");

@@ -8,6 +8,18 @@ tags: [host, winui, ui]
 
 # Rug.UI Index (L2)
 
+[5B-02](../docs/phase5/5B-02.md) extends [DevToolsPage](Views/DevToolsPage.xaml.cs#class:DevToolsPage)
+and [DevToolsViewModel](ViewModels/DevToolsViewModel.cs#class:DevToolsViewModel) with
+frozen-frame local PNG template matching (`FileOpenPicker` or path entry, full-frame default or
+selected ROI scope, finite `[0, 1]` threshold defaulting to `0.8`), reusing `Rug.UI.Core`'s
+`PngSnapshotValidator` and `TemplateMatchService.MatchFrameWithTemplateBytesAsync` over the frozen
+snapshot's original physical pixels. Hit boxes (`x, y, width, height, score`) render on
+`MatchOverlayCanvas` in Lime Green (`#FF00E676`) inside `PreviewRoot` (`Viewbox`), staying aligned
+across resizes without contaminating exported PNGs. Distinct status reporting covers `Matched`
+(with explicit 64-result cap warning), `NoMatch`, `InvalidInput`, and `Failed`; editing inputs or
+leaving/resuming/rebinding/closing immediately invalidates stale results, while `_matchNativeGate`
+serializes native matches and `ShutdownAsync` drains active work (`match-drain`).
+
 [5B-01](../docs/phase5/5B-01.md) extends [DevToolsPage](Views/DevToolsPage.xaml.cs#class:DevToolsPage)
 and [DevToolsViewModel](ViewModels/DevToolsViewModel.cs#class:DevToolsViewModel) with
 immutable displayed-frame freezing, any-direction physical-pixel ROI drag selection
