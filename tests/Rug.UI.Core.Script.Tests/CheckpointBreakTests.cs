@@ -560,11 +560,16 @@ internal static partial class CheckpointTests
                 var prepareTask = Task.Run(() => PrepareFreezeAsync(f));
                 await Bound(observerEntered.Task);
 
-                // If NotifyLifecycle had run under RuntimeUpdateCoordinator._gate, querying ActivePlanCount / Query from another thread would deadlock.
+                // If NotifyLifecycle had run under RuntimeUpdateCoordinator._gate or while holding the plugin reload lease,
+                // querying coordinator state or acquiring the same plugin's startup/reload lease would deadlock until releaseObserver.
                 int activePlans = await Task.Run(() => f.Scheduler.RuntimeUpdates.ActivePlanCount).WaitAsync(TimeSpan.FromSeconds(3));
                 var view = await Task.Run(() => FreezeView(f, a)).WaitAsync(TimeSpan.FromSeconds(3));
                 Check(activePlans == 1 && view.Stage == RuntimeUpdateStage.WaitingCheckpoint && view.Instances.Count == 2,
                     $"update plan not fully admitted outside coordinator lock: plans={activePlans}, stage={view.Stage}, count={view.Instances.Count}");
+                await using (var peerLease = await f.Scheduler.AcquirePluginReloadAsync("probe").WaitAsync(TimeSpan.FromSeconds(3)))
+                {
+                    Check(!prepareTask.IsCompleted, "observer should still be held while same-plugin reload lease is acquired");
+                }
 
                 releaseObserver.TrySetResult();
                 var plan = await prepareTask.WaitAsync(TimeSpan.FromSeconds(5));
@@ -587,7 +592,7 @@ internal static partial class CheckpointTests
             await Bound(f.Scheduler.StopTaskAsync(b.InstanceId));
         }
 
-        Console.WriteLine("Checkpoint break multi-instance rollback & lock-order PASS: failed prepare retains A wait (after_count=0 on hit); committed prepare notifies outside coordinator lock");
+        Console.WriteLine("Checkpoint break multi-instance rollback & lock-order PASS: failed prepare retains A wait (after_count=0 on hit); committed prepare notifies outside coordinator lock and plugin reload lease");
     }
 
     private static async Task BreakUnsupportedInstanceRejectedAsync()

@@ -88,10 +88,11 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
     /// @shape runs: complete active set from scheduler; originals: unlinked caller cancellation.
     /// @source runs: TaskScheduler.cs#function:StartTaskWithReadyAsync</summary>
     internal RuntimeUpdateSnapshot Prepare(PluginInstallation installation, TaskExecutionContext[] runs,
-        DateTimeOffset deadline, CancellationToken original, CancellationToken execution)
+        DateTimeOffset deadline, CancellationToken original, CancellationToken execution,
+        out IReadOnlyList<TaskExecutionContext>? clearedBreaks, out Action notifyPrepared)
     {
         RuntimeUpdateSnapshot snapshot;
-        List<TaskExecutionContext>? clearedBreaks = null;
+        List<TaskExecutionContext>? cleared = null;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -113,9 +114,9 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
                     throw Reject(OperationError.UpdateUnavailable);
                 }
             }
-            // Cancel any unhit debug checkpoint wait only after the whole plan is admitted; never notify under _gate.
+            // Cancel any unhit debug checkpoint wait only after the whole plan is admitted; never notify under _gate or the plugin reload lease.
             foreach (var run in runs)
-                if (run.ClearCheckpointBreakForUpdate(plan.Id)) (clearedBreaks ??= []).Add(run);
+                if (run.ClearCheckpointBreakForUpdate(plan.Id)) (cleared ??= []).Add(run);
             plan.Handler = (_, args) =>
             {
                 if (args.Snapshot.HasFailure || args.Snapshot.Status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted or AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman)
@@ -128,12 +129,13 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
             _ = monitor.ContinueWith(t => { _ = t.Exception; lock (_gate) _monitors.Remove(t); }, CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously, System.Threading.Tasks.TaskScheduler.Default);
         }
-        if (clearedBreaks is not null)
-            foreach (var run in clearedBreaks) run.NotifyLifecycle();
         // Recheck missed transitions between arming and subscription, outside locks.
         foreach (var run in runs) if (run.IsBusinessClosed || run.LastError is not null)
             End(installation, snapshot.UpdateId!.Value, RuntimeUpdateStage.Failed, OperationError.InvalidLifecycleState, "Source run closed");
-        Notify(Query(installation)!); return Query(installation)!;
+        clearedBreaks = cleared;
+        var current = Query(installation)!;
+        notifyPrepared = () => Notify(Query(installation) ?? current);
+        return current;
     }
     private async Task MonitorAsync(PluginInstallation installation, Plan plan)
     {

@@ -14,17 +14,19 @@ tags: [host, logic, interop, vision, lua, plugins]
 [LifecycleSnapshot.cs](Models/LifecycleSnapshot.cs#record:LifecycleSnapshot),
 [ITaskScheduler.cs](Abstractions/ITaskScheduler.cs#interface:ITaskScheduler),
 [TaskScheduler.cs](Services/TaskScheduler.cs#class:TaskScheduler),
-[RuntimeUpdateCoordinator.cs](Services/RuntimeUpdateCoordinator.cs#class:RuntimeUpdateCoordinator)):
+[RuntimeUpdateCoordinator.cs](Services/RuntimeUpdateCoordinator.cs#class:RuntimeUpdateCoordinator),
+[RuntimeUpdateControl.cs](Services/RuntimeUpdateControl.cs#class:TaskScheduler)):
 `SupportsCheckpointPause`, `ArmPauseAtNextCheckpoint`, and `CancelPauseAtNextCheckpoint` bind full
 `RunIdentity`, stamp `BreakId` onto post-arm `CheckpointUpdateAttempt`s so historical, pre-arm
 in-flight, and validation-rejected submissions never hit, transition `WaitingCheckpoint` →
 `Pausing` → `PausedAtNode` on `CheckpointPublished` + `WaitIfPausedAsync` drain before Lua
 consumes the checkpoint result, resume the original coroutine via existing `ResumeTask` with locals
 and config snapshot intact, and preserve Stop/revocation/takeover/ordinary-Pause/Runtime-Update
-control precedence (with `RuntimeUpdateCoordinator.Prepare` clearing unhit waiting breaks only
-after whole-plan admission and notifying lifecycle subscribers outside all locks so rolled-back
-multi-instance update preparations retain existing waits). Isolated trusted fixture:
-`CheckpointSamples.BreakNode` (`plugins/checkpoint_break_probe`).
+control precedence (with `RuntimeUpdateCoordinator.Prepare` / `ControlRuntimeUpdateAsync` clearing
+unhit waiting breaks only after whole-plan admission and notifying lifecycle/update subscribers only
+after releasing both coordinator locks and the per-plugin startup/reload lease so rolled-back
+multi-instance update preparations retain existing waits and observers never block same-plugin
+leases). Isolated trusted fixture: `CheckpointSamples.BreakNode` (`plugins/checkpoint_break_probe`).
 
 5B-02 extracts 5A-03's single-read bounded PNG validator (`16 MiB` file cap, `8,192` max edge,
 `16,777,216` decoded pixels, CRC-32/chunk/zlib/scanline-filter checks) into
