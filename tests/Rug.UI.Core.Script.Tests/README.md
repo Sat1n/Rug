@@ -8,6 +8,16 @@ tags: [lua, tests, input]
 
 # Lua coroutine bridge tests
 
+5C-01 adds `--checkpoint-break-tests` (also executed inside `--checkpoint-tests`,
+`CheckpointBreakTests.cs`), `--lifecycle-tests`, and real WinUI/Lua desktop acceptance
+`--checkpoint-break-ui <outputDir>` (`CheckpointBreakUiAcceptance.cs` + `CheckpointBreakUi.ps1`).
+Controlled race regressions cover one-shot host arming, pause before Lua consumes `CheckpointResult`,
+local/config/`on_init=1`/single-delivery preservation, historical and pre-arm in-flight submissions,
+validation rejection, wait cancel/timeout before and after pause confirmation, dual-instance isolation
+and wrong `RunGeneration` rejection, Stop/revocation/`CloseHostAdmission` priority, repeated `Resume`
+idempotency, ordinary `Pause` contention, 3-way Runtime Update contention, and unsupported plugins.
+See [5C-01 evidence](../../docs/phase5/5C-01.md).
+
 5B-03 `--trace-operation-replay-acceptance <outputDir>` runs the controlled visual sample's
 `stable` (confirmed `RoiConsistent`, `1/1` clicks) and `changed` (rejected `SceneChanged`, `0/0`
 clicks) scenes while keeping each live `CaptureGeometryDiagnosticWindow` open across real WinUI

@@ -71,6 +71,19 @@
                     <Button x:Name="StopInstanceButton" Content="停止" AutomationProperties.Name="Stop instance"
                             IsEnabled="False" Click="StopInstance_Click"/>
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button x:Name="PauseAtCheckpointButton" Content="在下一个检查点暂停"
+                            AutomationProperties.Name="Pause at next checkpoint"
+                            AutomationProperties.AutomationId="HostPauseAtCheckpointButton"
+                            IsEnabled="False" Click="PauseAtCheckpoint_Click"/>
+                    <Button x:Name="CancelCheckpointPauseButton" Content="取消等待检查点"
+                            AutomationProperties.Name="Cancel checkpoint pause"
+                            AutomationProperties.AutomationId="HostCancelCheckpointPauseButton"
+                            IsEnabled="False" Click="CancelCheckpointPause_Click"/>
+                    <TextBlock x:Name="CheckpointBreakStatus" Text="未设置检查点暂停"
+                               AutomationProperties.AutomationId="HostCheckpointBreakStatus"
+                               VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </StackPanel>
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                     <Button x:Name="RefreshCheckpointsButton" Content="查看检查点" AutomationProperties.Name="Refresh checkpoints" Click="RefreshCheckpoints_Click"/>
                     <ComboBox x:Name="CheckpointPicker" Grid.Column="1" MinWidth="240" HorizontalAlignment="Stretch" AutomationProperties.Name="Checkpoint selection"/>

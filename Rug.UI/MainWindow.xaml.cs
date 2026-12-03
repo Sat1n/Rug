@@ -25,6 +25,8 @@ public sealed partial class MainWindow : WindowEx
     private IDisposable? _pauseSubscription;
     private IDisposable? _resumeSubscription;
     private Guid? _selectedInstanceId;
+    private RunIdentity? _checkpointBreakNoteIdentity;
+    private string? _checkpointBreakNote;
     private bool _updatingInstancePicker;
     private int _lifecycleRefreshQueued;
     private bool _initialized;
@@ -417,6 +419,7 @@ public sealed partial class MainWindow : WindowEx
 
     private void RefreshLifecycle()
     {
+        if (_closingInput) return;
         LifecycleSnapshot? snapshot = _selectedInstanceId is { } id ? _scheduler?.GetLifecycle(id) : null;
         if (snapshot is not null && !string.Equals(snapshot.Identity.PluginId, _activePlugin, StringComparison.OrdinalIgnoreCase))
             snapshot = null;
@@ -428,6 +431,54 @@ public sealed partial class MainWindow : WindowEx
             Status: AutomationTaskStatus.Starting or AutomationTaskStatus.Running };
         ResumeInstanceButton.IsEnabled = snapshot is { Status: AutomationTaskStatus.Paused, ResumeRequested: false };
         StopInstanceButton.IsEnabled = snapshot is { Status: AutomationTaskStatus.Starting or AutomationTaskStatus.Running or AutomationTaskStatus.Paused or AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman };
+        bool supportsCheckpointPause = snapshot is not null && _scheduler?.SupportsCheckpointPause(snapshot.Identity) == true;
+        if (snapshot?.Identity != _checkpointBreakNoteIdentity || snapshot?.CheckpointBreak is not null)
+        { _checkpointBreakNoteIdentity = null; _checkpointBreakNote = null; }
+        bool updateBlocksBreak = _updateView is { Stage: RuntimeUpdateStage.WaitingCheckpoint or RuntimeUpdateStage.Frozen or
+            RuntimeUpdateStage.PreparingSwitch or RuntimeUpdateStage.StoppingSources or RuntimeUpdateStage.ValidatingStopped or RuntimeUpdateStage.Committed } &&
+            snapshot is not null && string.Equals(_updateView.Installation.PluginId, snapshot.Identity.PluginId, StringComparison.OrdinalIgnoreCase);
+        PauseAtCheckpointButton.IsEnabled = supportsCheckpointPause && !updateBlocksBreak &&
+            snapshot is { Status: AutomationTaskStatus.Running, PauseRequested: false, CheckpointBreak: null };
+        CancelCheckpointPauseButton.IsEnabled = snapshot is { CheckpointBreak.Stage: CheckpointBreakStage.WaitingCheckpoint };
+        string breakText = Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(snapshot, supportsCheckpointPause);
+        if (_checkpointBreakNote is not null && snapshot?.Identity == _checkpointBreakNoteIdentity)
+            breakText = _checkpointBreakNote;
+        CheckpointBreakStatus.Text = breakText;
+    }
+
+    private void PauseAtCheckpoint_Click(object sender, RoutedEventArgs args)
+    {
+        if (_closingInput || _scheduler is null || _selectedInstanceId is not { } id) return;
+        var snapshot = _scheduler.GetLifecycle(id);
+        if (snapshot is null || !string.Equals(snapshot.Identity.PluginId, _activePlugin, StringComparison.OrdinalIgnoreCase)) return;
+        var outcome = _scheduler.ArmPauseAtNextCheckpoint(snapshot.Identity, TimeSpan.FromSeconds(60));
+        if (outcome.Status is not (CheckpointBreakRequestStatus.Accepted or CheckpointBreakRequestStatus.AlreadyWaiting))
+        {
+            _checkpointBreakNoteIdentity = snapshot.Identity;
+            _checkpointBreakNote = outcome.Status switch
+            {
+                CheckpointBreakRequestStatus.Unavailable => "当前实例不支持已验证检查点暂停",
+                CheckpointBreakRequestStatus.Busy => "当前实例正处于更新或暂停流程中，无法设置检查点暂停",
+                CheckpointBreakRequestStatus.NotFound => "所选实例已失效，无法设置检查点暂停",
+                _ => "仅运行中实例可设置检查点暂停"
+            };
+        }
+        else { _checkpointBreakNoteIdentity = null; _checkpointBreakNote = null; }
+        RefreshLifecycle();
+    }
+
+    private void CancelCheckpointPause_Click(object sender, RoutedEventArgs args)
+    {
+        if (_closingInput || _scheduler is null || _selectedInstanceId is not { } id) return;
+        var snapshot = _scheduler.GetLifecycle(id);
+        if (snapshot is null || !string.Equals(snapshot.Identity.PluginId, _activePlugin, StringComparison.OrdinalIgnoreCase)) return;
+        bool cancelled = _scheduler.CancelPauseAtNextCheckpoint(snapshot.Identity, snapshot.CheckpointBreak?.BreakId);
+        if (cancelled)
+        {
+            _checkpointBreakNoteIdentity = snapshot.Identity;
+            _checkpointBreakNote = "已取消等待检查点";
+        }
+        RefreshLifecycle();
     }
 
     private async void VerifyRecovery_Click(object sender, RoutedEventArgs args)

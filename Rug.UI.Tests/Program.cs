@@ -13,6 +13,15 @@ foreach (var (status, expectedCaption) in new[] {
     Check(Rug.UI.Helpers.LifecyclePresentation.Caption(validatingSnapshot with { Status = status }) == expectedCaption,
         "retained verification phase hid authoritative lifecycle status: " + status);
 Console.WriteLine("UI lifecycle presentation passed: terminal/Stopping status overrides retained validation phase");
+var cpBreakId = Guid.NewGuid();
+Check(Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(null, false) == "未设置检查点暂停", "null break caption");
+Check(Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(new LifecycleSnapshot(displayIdentity, AutomationTaskStatus.Running, false, false, 1, false), false) == "当前实例不支持已验证检查点暂停", "unsupported break caption");
+Check(Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(new LifecycleSnapshot(displayIdentity, AutomationTaskStatus.Running, false, false, 1, false, CheckpointBreak: new(cpBreakId, CheckpointBreakStage.WaitingCheckpoint)), true) == "等待检查点", "waiting break caption");
+Check(Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(new LifecycleSnapshot(displayIdentity, AutomationTaskStatus.Running, true, false, 2, false, CheckpointBreak: new(cpBreakId, CheckpointBreakStage.Pausing, "panel-ready", 3)), true) == "正在暂停 · panel-ready · 提交 #3", "pausing break caption");
+Check(Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(new LifecycleSnapshot(displayIdentity, AutomationTaskStatus.Paused, true, false, 3, false, CheckpointBreak: new(cpBreakId, CheckpointBreakStage.PausedAtNode, "panel-ready", 3)), true) == "已暂停于节点 panel-ready · 提交 #3", "paused-at-node break caption");
+foreach (var terminal in new[] { AutomationTaskStatus.Stopping, AutomationTaskStatus.Stopped, AutomationTaskStatus.Faulted })
+    Check(Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(new LifecycleSnapshot(displayIdentity, terminal, false, false, 4, false, CheckpointBreak: new(cpBreakId, CheckpointBreakStage.PausedAtNode, "panel-ready", 3)), true) == "未设置检查点暂停", "terminal status did not override checkpoint break caption: " + terminal);
+Console.WriteLine("UI checkpoint-break presentation passed: waiting/pausing/paused-at-node and terminal override");
 Check(Rug.UI.Helpers.TracePresentation.Boolean(null)=="未知"&&Rug.UI.Helpers.TracePresentation.Boolean(false)=="false","unknown outcome displayed as false");
 foreach(var integrity in Enum.GetValues<TraceReadStatus>())
     Check(Rug.UI.Helpers.TracePresentation.Integrity(new(integrity,[],null,null,true)).Contains(integrity.ToString()),"offline integrity hidden: "+integrity);

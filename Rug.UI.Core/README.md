@@ -8,6 +8,20 @@ tags: [host, logic, interop, vision, lua, plugins]
 
 # Rug.UI.Core Index (L2)
 
+5C-01 adds a host-only one-shot **pause at next verified checkpoint** state machine
+([TaskExecutionContext.CheckpointBreak.cs](Models/TaskExecutionContext.CheckpointBreak.cs#class:TaskExecutionContext),
+[CheckpointModels.cs](Models/CheckpointModels.cs#enum:CheckpointBreakStage),
+[LifecycleSnapshot.cs](Models/LifecycleSnapshot.cs#record:LifecycleSnapshot),
+[ITaskScheduler.cs](Abstractions/ITaskScheduler.cs#interface:ITaskScheduler),
+[TaskScheduler.cs](Services/TaskScheduler.cs#class:TaskScheduler)):
+`SupportsCheckpointPause`, `ArmPauseAtNextCheckpoint`, and `CancelPauseAtNextCheckpoint` bind full
+`RunIdentity`, stamp `BreakId` onto post-arm `CheckpointUpdateAttempt`s so historical, pre-arm
+in-flight, and validation-rejected submissions never hit, transition `WaitingCheckpoint` →
+`Pausing` → `PausedAtNode` on `CheckpointPublished` + `WaitIfPausedAsync` drain before Lua
+consumes the checkpoint result, resume the original coroutine via existing `ResumeTask` with locals
+and config snapshot intact, and preserve Stop/revocation/takeover/ordinary-Pause/Runtime-Update
+control precedence. Isolated trusted fixture: `CheckpointSamples.BreakNode` (`plugins/checkpoint_break_probe`).
+
 5B-02 extracts 5A-03's single-read bounded PNG validator (`16 MiB` file cap, `8,192` max edge,
 `16,777,216` decoded pixels, CRC-32/chunk/zlib/scanline-filter checks) into
 [PngSnapshotValidator](Services/PngSnapshotValidator.cs#class:PngSnapshotValidator) (shared by

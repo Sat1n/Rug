@@ -16,6 +16,15 @@ public static class CheckpointSamples
     }
     public static CheckpointNode Node(PluginInstallation installation) => new(installation, "1.1.0", Code().ContentHash,
         "panel-ready", 1, Array.AsReadOnly(new[] { "panel-ready" }));
+    public static LoadedScriptContent BreakCode()
+    {
+        using var stream = typeof(CheckpointSamples).Assembly.GetManifestResourceStream("Rug.CheckpointBreakProbe.lua")
+            ?? throw new InvalidOperationException("Checkpoint break sample source is missing.");
+        using var reader = new StreamReader(stream);
+        return CheckpointJson.Loaded("main.lua", reader.ReadToEnd());
+    }
+    public static CheckpointNode BreakNode(PluginInstallation installation) => new(installation, "1.0.0", BreakCode().ContentHash,
+        "panel-ready", 1, Array.AsReadOnly(new[] { "panel-ready" }));
     public sealed class GreenRestoreValidator : ICheckpointRestoreValidator
     {
         public Task<bool> ValidateAsync(CheckpointObservation observation, CheckpointRecord checkpoint, CancellationToken token) =>

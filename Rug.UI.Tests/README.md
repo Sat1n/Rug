@@ -8,6 +8,15 @@ tags: [ui, tests]
 
 # Rug.UI.Tests
 
+5C-01 adds `LifecyclePresentation.CheckpointBreakCaption` assertions (waiting, pausing, paused-at-node,
+unsupported, and terminal-status override) to the default `Rug.UI.Tests` suite, plus UTF-8-BOM UI
+Automation script `CheckpointBreakUi.ps1` invoked by `Rug.UI.Core.Script.Tests --checkpoint-break-ui`
+to drive real WinUI (`Rug.UI.exe`) + real WGC + `plugins/checkpoint_break_probe`: bind green target,
+arm **「在下一个检查点暂停」**, verify **「等待检查点」** → **「已暂停于节点 panel-ready · 提交 #1」**,
+handshake live paused counts (`before=1, after=0`), resume via existing **「恢复」**, verify preserved
+Lua locals and single `on_init`, and verify clean Stop and natural exit code `0`. See
+[5C-01 evidence](../docs/phase5/5C-01.md).
+
 08C-02 `ControlledRecoveryUi.ps1` uses an owned host/target and production recovery
 controls: actual consent, planned wait, return-only, red rejection, green explicit
 verification, AFTER/new-frame confirmation, Stop and real incident-to-trace jump.

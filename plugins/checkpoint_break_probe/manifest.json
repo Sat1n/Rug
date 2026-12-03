@@ -1,0 +1,1 @@
+{"id":"checkpoint_break_probe","name":"Checkpoint break probe","version":"1.0.0","entry":"main.lua","targetProcess":"controlled-target","permissions":["timer","vision.capture","checkpoint"]}

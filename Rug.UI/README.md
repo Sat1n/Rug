@@ -8,6 +8,16 @@ tags: [host, winui, ui]
 
 # Rug.UI Index (L2)
 
+[5C-01](../docs/phase5/5C-01.md) extends [MainWindow](MainWindow.xaml.cs#class:MainWindow) and
+[LifecyclePresentation](Helpers/LifecyclePresentation.cs#class:LifecyclePresentation) with trusted
+host controls **「在下一个检查点暂停」** (`HostPauseAtCheckpointButton`), **「取消等待检查点」**
+(`HostCancelCheckpointPauseButton`), and status readout (`HostCheckpointBreakStatus`), clearly
+distinguishing **「等待检查点」**, **「正在暂停」**, and **「已暂停于节点 `<NodeId>` · 提交
+`#<SubmissionSequence>`」** while reusing the existing **「恢复」** button to continue the same
+Lua coroutine. Selection switches re-query by active plugin and `InstanceId` without stale callback
+overwrite, and [App.xaml.cs](App.xaml.cs#class:App) registers the embedded exact-hash
+`checkpoint_break_probe` sample node.
+
 [5B-03](../docs/phase5/5B-03.md) extends [TraceViewerPage](Views/TraceViewerPage.xaml.cs#class:TraceViewerPage)
 and [TracePresentation](Helpers/TracePresentation.cs#class:TracePresentation) with read-only
 one-click operation replay (**「查看本次操作」**, reusing active `hostSessionId` and `traceId`):

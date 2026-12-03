@@ -130,6 +130,8 @@ public partial class App : Application
                     new CheckpointSamples.GreenRestoreValidator());
                 registry.Register(RuntimeUpdateSamples.Node(new PluginInstallation("update_probe", Path.Combine(PluginsRoot,"update_probe"))),
                     new CheckpointSamples.GreenPanelValidator());
+                registry.Register(CheckpointSamples.BreakNode(new PluginInstallation("checkpoint_break_probe", Path.Combine(PluginsRoot,"checkpoint_break_probe"))),
+                    new CheckpointSamples.GreenPanelValidator());
                 return registry;
             });
             services.AddSingleton<ICheckpointCoordinator, CheckpointCoordinator>();

@@ -105,7 +105,7 @@ public sealed partial class TaskExecutionContext
     internal HostBusinessAdmission? HostAdmission { get; init; }
 
     private LifecycleSnapshot SnapshotLocked() => new(Identity, _status, _pauseRequested,
-        _resumeRequested, _revision, LastError is not null, _recovery);
+        _resumeRequested, _revision, LastError is not null, _recovery, _checkpointBreak);
 
     internal void SetStatus(AutomationTaskStatus status)
     {
@@ -126,7 +126,7 @@ public sealed partial class TaskExecutionContext
             if (!legal) return;
             _status = status; _revision++;
             if (status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted)
-            { SwitchGroup?.Interrupt(); _stopping.TrySetResult(); _preservedForHuman = false; _pauseRequested = _resumeRequested = false; _resume.TrySetResult(); _pauseSignal.TrySetResult(); PulseActivation(); }
+            { ClearCheckpointBreakLocked(); SwitchGroup?.Interrupt(); _stopping.TrySetResult(); _preservedForHuman = false; _pauseRequested = _resumeRequested = false; _resume.TrySetResult(); _pauseSignal.TrySetResult(); PulseActivation(); }
         }
         Notify();
     }
@@ -138,6 +138,7 @@ public sealed partial class TaskExecutionContext
         {
             if (HostAdmission?.IsClosed==true || _status is not (AutomationTaskStatus.Starting or AutomationTaskStatus.Running or AutomationTaskStatus.Paused) || Cancellation.IsCancellationRequested) return false;
             if (_pauseRequested || _status == AutomationTaskStatus.Paused) return true;
+            ClearCheckpointBreakLocked(onlyWaiting: true);
             _beforePause = _status; _pauseRequested = true; _revision++;
             _resume = Signal(); _pauseSignal.TrySetResult();
         }
@@ -191,6 +192,8 @@ public sealed partial class TaskExecutionContext
             token.ThrowIfCancellationRequested();
             if (!_pauseRequested || _status is not (AutomationTaskStatus.Starting or AutomationTaskStatus.Running or AutomationTaskStatus.Paused)) return;
             if (_status != AutomationTaskStatus.Paused) { _status = AutomationTaskStatus.Paused; _revision++; }
+            if (_checkpointBreak is { Stage: CheckpointBreakStage.Pausing } pausing)
+            { _checkpointBreak = pausing with { Stage = CheckpointBreakStage.PausedAtNode }; _revision++; }
             resume = _resume.Task;
         }
         Notify();
@@ -209,6 +212,7 @@ public sealed partial class TaskExecutionContext
             token.ThrowIfCancellationRequested();
             if (_status != AutomationTaskStatus.Paused || !_resumeRequested) return;
             _pauseRequested = _resumeRequested = false;
+            ClearCheckpointBreakLocked();
             _pauseSignal = Signal(); _status = _beforePause; _revision++; PulseActivation();
         }
         Runtime.Resume(); // Flag update only; Lua resumes in the existing serial driver.
@@ -340,6 +344,7 @@ public sealed partial class TaskExecutionContext
             snapshot = _recovery = new(id, ++_recoveryGeneration, RecoveryPhase.Freezing, reason,
                 new(RecoveryStatus.NeedsHuman, id, reason));
             _status = AutomationTaskStatus.Recovering; _pauseRequested = _resumeRequested = false;
+            ClearCheckpointBreakLocked();
             _resume.TrySetResult(); _revision++;
         }
         Notify(); return snapshot;
@@ -515,6 +520,7 @@ public sealed partial class TaskExecutionContext
             {
                 if (version != _inputVersion || _preservedForHuman || IsTerminalLocked()) return;
                 // Close lifetime admission atomically with the epoch/version test.
+                ClearCheckpointBreakLocked();
                 _status = AutomationTaskStatus.Stopping; _stopping.TrySetResult();
                 _pauseRequested = _resumeRequested = false; _resume.TrySetResult(); _pauseSignal.TrySetResult(); PulseActivation(); _revision++;
             }

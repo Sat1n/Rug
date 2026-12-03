@@ -50,6 +50,7 @@ internal static partial class CheckpointTests
         await InputFreezeAsync();
         await ConcurrentSourceAsync();
         await RunRestoreAsync();
+        await RunCheckpointBreakAsync();
         Console.WriteLine("Checkpoint PASS: actual Lua, trusted fresh observation, real files/reopen/child, isolated sources, Stop/IO boundaries, corruption/compatibility/limits/JSON");
     }
     private static CheckpointAddress Address(TaskExecutionContext c) => new(c.CheckpointMetadata?.InstallationId??CheckpointJson.InstallationId(c.RecoveryAuthorization!.Installation),c.PluginId,c.InstanceId,c.RunGeneration);

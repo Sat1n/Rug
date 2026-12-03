@@ -20,4 +20,29 @@ internal static class LifecyclePresentation
         { Status: AutomationTaskStatus.Running } => "运行中",
         _ => "无运行实例"
     };
+
+    internal static string CheckpointBreakCaption(LifecycleSnapshot? snapshot, bool supported)
+    {
+        if (snapshot is null) return "未设置检查点暂停";
+        if (snapshot.Status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted)
+            return "未设置检查点暂停";
+        if (snapshot.Status is AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman)
+            return "异常恢复中，检查点暂停不可用";
+        if (snapshot.CheckpointBreak is { } cp)
+        {
+            return cp.Stage switch
+            {
+                CheckpointBreakStage.WaitingCheckpoint => "等待检查点",
+                CheckpointBreakStage.Pausing => cp.NodeId is not null && cp.SubmissionSequence is { } seq
+                    ? $"正在暂停 · {cp.NodeId} · 提交 #{seq}"
+                    : "正在暂停",
+                CheckpointBreakStage.PausedAtNode => cp.NodeId is not null && cp.SubmissionSequence is { } seq
+                    ? $"已暂停于节点 {cp.NodeId} · 提交 #{seq}"
+                    : "已暂停于节点",
+                _ => "未设置检查点暂停"
+            };
+        }
+        if (!supported) return "当前实例不支持已验证检查点暂停";
+        return snapshot.Status == AutomationTaskStatus.Running ? "可在下一个已验证检查点暂停" : "实例运行中后可设置检查点暂停";
+    }
 }
