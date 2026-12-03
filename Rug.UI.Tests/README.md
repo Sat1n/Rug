@@ -175,7 +175,9 @@ host shutdown (`match-drain`). Interactive WinUI + `rug.exe` acceptance is drive
 ## 5B-03 Trace viewer operation replay tests
 
 `TraceViewerPageRegression.cs` extends the linked production `TraceViewerPage.xaml.cs` and
-`TracePresentation.cs` regressions with interleaved dual-operation isolation, cross-page step-through
+`TracePresentation.cs` regressions with interleaved dual-operation isolation, blocking initial-page
+load (old list cleared so stepping cannot enter another operation), blocking append-page load
+(intra-operation Prev/Next preserves the in-flight append query), cross-page step-through
 (`TracePageLimit=3`, 「继续翻页」 + 「上一条」/「下一条」 across page boundaries), delayed async
 `Filter_Changed` echo resilience, `Incomplete` / missing frame & coordinate presentation (`未采集`/`未知`),
 controlled barrier rapid operation switching + stale callback rejection, closed-viewer rejection,

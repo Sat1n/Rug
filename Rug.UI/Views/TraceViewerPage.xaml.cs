@@ -155,7 +155,10 @@ public sealed partial class TraceViewerPage : Page
         {
             if (_operationReplayId is { } opId)
             {
-                RequestOperationPage(opId, n, append: true);
+                if (!_operationCapReached && !IsOperationInitialLoadPending && !IsOperationAppendPending)
+                {
+                    RequestOperationPage(opId, n, append: true);
+                }
             }
             else
             {
@@ -175,6 +178,7 @@ public sealed partial class TraceViewerPage : Page
 
     private void PrevStep_Click(object sender, RoutedEventArgs e)
     {
+        if (IsOperationInitialLoadPending) return;
         int idx = Events.SelectedIndex;
         if (idx > 0)
         {
@@ -184,6 +188,7 @@ public sealed partial class TraceViewerPage : Page
 
     private void NextStep_Click(object sender, RoutedEventArgs e)
     {
+        if (IsOperationInitialLoadPending) return;
         int count = GetLoadedEventCount();
         int idx = Events.SelectedIndex;
         if (idx >= 0 && idx + 1 < count)
@@ -194,7 +199,7 @@ public sealed partial class TraceViewerPage : Page
 
     private void LoadMoreOperation_Click(object sender, RoutedEventArgs e)
     {
-        if (_operationReplayId is { } opId && _nextEvents is { } nextSeq && !_operationCapReached)
+        if (_operationReplayId is { } opId && _nextEvents is { } nextSeq && !_operationCapReached && !IsOperationAppendPending)
         {
             RequestOperationPage(opId, nextSeq, append: true);
         }
@@ -217,11 +222,15 @@ public sealed partial class TraceViewerPage : Page
         _operationCapReached = false;
         _operationEvents.Clear();
         _nextEvents = null;
+        MoreEvents.IsEnabled = false;
         SetFilterTextProgrammatically(operationId.ToString());
+        _setting = true;
+        Events.ItemsSource = null;
+        Incidents.SelectedIndex = -1;
+        _setting = false;
         ClearDetail();
-        UpdateOperationControls();
-        OperationStatus.Text = $"操作回看查询中（只读） · operationId={operationId}…";
         RequestOperationPage(operationId, afterSequence: 0, append: false);
+        UpdateOperationControls();
     }
 
     private void SetFilterTextProgrammatically(string text)
@@ -237,6 +246,7 @@ public sealed partial class TraceViewerPage : Page
         if ((Traces.SelectedItem as ListViewItem)?.Tag is not TraceChoice choice) return;
         TraceReviewKind kind = choice.Memory ? TraceReviewKind.Memory : TraceReviewKind.Disk;
         _expectedPageQuery = new ExpectedPageQuery(kind, choice.SessionId, choice.TraceId, operationId, afterSequence, append);
+        UpdateOperationControls();
         Submit(new(kind, choice.SessionId, choice.TraceId, operationId, afterSequence, Limit: TracePageLimit));
     }
 
@@ -264,15 +274,23 @@ public sealed partial class TraceViewerPage : Page
     private void Event_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_setting) return;
-        _session?.Invalidate();
-        _expectedPageQuery = null;
+        ExecutionTraceEvent? selected = (Events.SelectedItem as ListViewItem)?.Tag as ExecutionTraceEvent;
+        bool preserveActiveAppend =
+            IsOperationAppendPending &&
+            selected is not null &&
+            selected.OperationId == _operationReplayId;
+        if (!preserveActiveAppend)
+        {
+            _session?.Invalidate();
+            _expectedPageQuery = null;
+        }
         ClearDetail();
         _setting = true;
         Incidents.SelectedIndex = -1;
         _setting = false;
-        if ((Events.SelectedItem as ListViewItem)?.Tag is ExecutionTraceEvent row)
+        if (selected is not null)
         {
-            RenderSelectedEvent(row);
+            RenderSelectedEvent(selected);
         }
         UpdateOperationControls();
     }
@@ -341,6 +359,8 @@ public sealed partial class TraceViewerPage : Page
             Health.Text = h is null ? "本次健康信息未采集" : $"记录器启用={Uncertain(result.RecorderEnabled)}；关闭中={h.Closing}；丢失 {h.DroppedEvents}；写入失败 {h.WriteFailures}；待写 {h.QueuedEvents} / {h.QueuedBytes}B；关闭刷新不完整 {h.FlushIncomplete}；writer忙 {h.WriterBusy}；{h.LastWriterError ?? "无已知写入错误"}";
             if (result.Error is { } error)
             {
+                _expectedPageQuery = null;
+                UpdateOperationControls();
                 TraceStatus.Text = error;
                 return;
             }
@@ -483,28 +503,44 @@ public sealed partial class TraceViewerPage : Page
         _operationEvents.Clear();
     }
 
+    private bool IsOperationInitialLoadPending =>
+        _operationReplayId is { } opId &&
+        _expectedPageQuery is { AppendOperation: false } pending &&
+        pending.OperationId == opId;
+
+    private bool IsOperationAppendPending =>
+        _operationReplayId is { } opId &&
+        _expectedPageQuery is { AppendOperation: true } pending &&
+        pending.OperationId == opId;
+
     private void UpdateOperationControls()
     {
         ExecutionTraceEvent? selected = (Events.SelectedItem as ListViewItem)?.Tag as ExecutionTraceEvent;
         bool hasTrace = (Traces.SelectedItem as ListViewItem)?.Tag is TraceChoice;
         int count = GetLoadedEventCount();
         int idx = Events.SelectedIndex;
+        bool initialPending = IsOperationInitialLoadPending;
+        bool appendPending = IsOperationAppendPending;
 
         if (ViewOperation is not null)
         {
-            ViewOperation.IsEnabled = hasTrace && selected?.OperationId is not null;
+            ViewOperation.IsEnabled = !initialPending && hasTrace && selected?.OperationId is not null;
         }
         if (PrevStep is not null)
         {
-            PrevStep.IsEnabled = idx > 0;
+            PrevStep.IsEnabled = !initialPending && idx > 0;
         }
         if (NextStep is not null)
         {
-            NextStep.IsEnabled = idx >= 0 && idx + 1 < count;
+            NextStep.IsEnabled = !initialPending && idx >= 0 && idx + 1 < count;
         }
         if (LoadMoreOperation is not null)
         {
-            LoadMoreOperation.IsEnabled = _operationReplayId is not null && _nextEvents is not null && !_operationCapReached;
+            LoadMoreOperation.IsEnabled = _operationReplayId is not null && _nextEvents is not null && !_operationCapReached && !initialPending && !appendPending;
+        }
+        if (MoreEvents is not null && _operationReplayId is not null)
+        {
+            MoreEvents.IsEnabled = _nextEvents is not null && !_operationCapReached && !initialPending && !appendPending;
         }
         if (ExitOperation is not null)
         {
@@ -514,7 +550,11 @@ public sealed partial class TraceViewerPage : Page
         {
             if (_operationReplayId is { } opId)
             {
-                if (_operationEvents.Count == 0)
+                if (initialPending)
+                {
+                    OperationStatus.Text = $"操作回看查询中（只读） · operationId={opId}…";
+                }
+                else if (_operationEvents.Count == 0)
                 {
                     OperationStatus.Text = $"操作回看（只读） · operationId={opId} · 本页 0 条记录。";
                 }
@@ -523,11 +563,13 @@ public sealed partial class TraceViewerPage : Page
                     string stepInfo = idx >= 0 && idx < _operationEvents.Count
                         ? $"第 {idx + 1}/{_operationEvents.Count} 步 · seq=#{_operationEvents[idx].Sequence}"
                         : $"已加载 {_operationEvents.Count} 步";
-                    string pageInfo = _operationCapReached
-                        ? $"已达回看上限（{OperationReplayCap} 条）"
-                        : _nextEvents is not null
-                            ? "还有后续分页（可点击「继续翻页」）"
-                            : "已加载至当前记录末尾";
+                    string pageInfo = appendPending
+                        ? "正在加载下一页…"
+                        : _operationCapReached
+                            ? $"已达回看上限（{OperationReplayCap} 条）"
+                            : _nextEvents is not null
+                                ? "还有后续分页（可点击「继续翻页」）"
+                                : "已加载至当前记录末尾";
                     OperationStatus.Text = $"操作回看（只读，仅移动选择） · operationId={opId} · {stepInfo} · {pageInfo}";
                 }
             }

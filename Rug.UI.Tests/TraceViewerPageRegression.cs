@@ -117,18 +117,34 @@ public sealed partial class TraceViewerPage
         await RunOperationReplayRegressionsAsync();
     }
 
-    private sealed class OperationSwitchBarrierReader(ITraceReviewReader inner, Guid blockedOperationId) : ITraceReviewReader
+    private sealed class OperationSwitchBarrierReader(ITraceReviewReader inner) : ITraceReviewReader
     {
-        internal readonly TaskCompletionSource BlockedEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal readonly TaskCompletionSource BlockedRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal bool BlockEnabled = true;
+        private Func<TraceReviewRequest, bool>? _predicate;
+        internal TaskCompletionSource BlockedEntered { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource BlockedRelease { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Arm(Func<TraceReviewRequest, bool> predicate)
+        {
+            BlockedEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            BlockedRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _predicate = predicate;
+        }
+
+        public void Disarm()
+        {
+            _predicate = null;
+            BlockedRelease.TrySetResult();
+        }
 
         public TraceReviewResult Read(TraceReviewRequest request)
         {
-            if (BlockEnabled && request.OperationId == blockedOperationId)
+            var pred = _predicate;
+            if (pred is not null && pred(request))
             {
-                BlockedEntered.TrySetResult();
-                BlockedRelease.Task.GetAwaiter().GetResult();
+                TaskCompletionSource entered = BlockedEntered;
+                TaskCompletionSource release = BlockedRelease;
+                entered.TrySetResult();
+                release.Task.GetAwaiter().GetResult();
             }
             return inner.Read(request);
         }
@@ -237,7 +253,7 @@ public sealed partial class TraceViewerPage
             var incidents = new IncidentStore(incidentRoot);
             await using var disabledRec = ExecutionTraceRecorder.Disabled();
             var realReader = new TraceReviewReader(disabledRec, store, incidents);
-            var barrierReader = new OperationSwitchBarrierReader(realReader, opA) { BlockEnabled = false };
+            var barrierReader = new OperationSwitchBarrierReader(realReader);
             using var broker = new TraceReviewService(barrierReader);
             App.TestService = broker;
             var page = new TraceViewerPage { TracePageLimit = 3 }; // Force cross-page operation pagination (8 events = 3 + 3 + 2)
@@ -269,14 +285,32 @@ public sealed partial class TraceViewerPage
                 page.Events.SelectedIndex = 1;
                 Check(page.ViewOperation.IsEnabled, "ViewOperation must be enabled when event has OperationId");
 
-                // B. Enter Operation Replay on opA (cross-page with TracePageLimit=3: 3 + 3 + 3 = 9 events)
+                // B. Enter Operation Replay on opA with BLOCKED initial page read (P2 regression #1):
+                //    While page 1 of opA is in-flight, old trace list must be cleared so stepping cannot jump into opB
+                //    or cancel opA's initial read!
+                barrierReader.Arm(r => r.OperationId == opA && r.AfterSequence == 0);
                 page.ViewOperation_Click(page, new());
                 // Simulate WinUI 3 delayed async TextBox.TextChanged firing after programmatic OperationFilter update
                 page.Filter_Changed(page, new());
+                await barrierReader.BlockedEntered.Task.WaitAsync(TimeSpan.FromSeconds(8));
+
+                Check(page.OperationFilter.Text == opA.ToString(), "OperationFilter must show opA while loading page 1");
+                Check(((Array?)page.Events.ItemsSource)?.Length is null or 0,
+                    "Old trace list must be cleared immediately when starting operation replay so other operations cannot be stepped into");
+                Check(!page.PrevStep.IsEnabled && !page.NextStep.IsEnabled && !page.ViewOperation.IsEnabled && !page.LoadMoreOperation.IsEnabled && page.ExitOperation.IsEnabled,
+                    "Step/LoadMore/ViewOperation buttons must be disabled while initial operation page is loading");
+
+                // Attempt stepping while blocked: must be a no-op and MUST NOT cancel opA's in-flight initial read!
+                page.NextStep_Click(page, new());
+                page.PrevStep_Click(page, new());
+                Check(page.Events.SelectedItem is null, "Stepping during initial operation load must not select any stale event");
+
+                barrierReader.Disarm();
                 await DrainRead();
                 // Simulate delayed TextChanged firing again even after page 1 loaded
                 page.Filter_Changed(page, new());
 
+                Check(!page.TraceStatus.Text.Contains("查询中"), $"TraceStatus stuck after initial opA page loaded: {page.TraceStatus.Text}");
                 Check(page.OperationFilter.Text == opA.ToString(), "OperationFilter must show active operationId");
                 Check(page.ExitOperation.IsEnabled && page.LoadMoreOperation.IsEnabled, "Page 1 of opA must enable ExitOperation and LoadMoreOperation");
                 Check(!page.PrevStep.IsEnabled && page.NextStep.IsEnabled, "Step 1 must disable PrevStep and enable NextStep");
@@ -295,11 +329,35 @@ public sealed partial class TraceViewerPage
                 Check(page.Events.SelectedIndex == 2 && !page.NextStep.IsEnabled, "Step 3 (end of page 1) must disable NextStep");
                 Check(page.Detail.Text.Contains("decision=allowed") && page.Detail.Text.Contains("revision=7"), "Step 3 authorization detail missing");
 
-                // Load page 2 via 「继续翻页」 (steps 4..6 appended: SourceResolved, lease:roi-passed, InputSideEffect; auto-selects step 4!)
+                // B2. Load page 2 via 「继续翻页」 with BLOCKED append read (P2 regression #2):
+                //     Stepping backward/forward within opA's already-loaded steps MUST NOT cancel the in-flight append query!
+                barrierReader.Arm(r => r.OperationId == opA && r.AfterSequence > 0);
                 page.LoadMoreOperation_Click(page, new());
+                await barrierReader.BlockedEntered.Task.WaitAsync(TimeSpan.FromSeconds(8));
+
+                Check(!page.LoadMoreOperation.IsEnabled && !page.MoreEvents.IsEnabled,
+                    "LoadMoreOperation/MoreEvents must be disabled while append page is in-flight");
+                Check(page.PrevStep.IsEnabled, "PrevStep must remain enabled while append page is in-flight");
+
+                // Step backward (step 3 -> 2 -> 1) and forward (1 -> 2) within opA while page 2 is blocked!
+                page.PrevStep_Click(page, new());
+                Check(page.Events.SelectedIndex == 1 && page.Detail.Text.Contains("WorkStarted"),
+                    "PrevStep during blocked append did not render step 2");
+                Check(page.OperationStatus.Text.Contains("正在加载下一页"),
+                    $"OperationStatus should indicate append loading during step: {page.OperationStatus.Text}");
+                page.PrevStep_Click(page, new());
+                Check(page.Events.SelectedIndex == 0 && page.Detail.Text.Contains("Request"),
+                    "Second PrevStep during blocked append did not render step 1");
+                page.NextStep_Click(page, new());
+                Check(page.Events.SelectedIndex == 1 && !page.LoadMoreOperation.IsEnabled,
+                    "NextStep during blocked append prematurely re-enabled LoadMoreOperation");
+
+                barrierReader.Disarm();
                 await DrainRead();
+
+                Check(!page.TraceStatus.Text.Contains("查询中"), $"TraceStatus stuck after append page loaded: {page.TraceStatus.Text}");
                 Check(page.Events.SelectedIndex == 3 && page.PrevStep.IsEnabled && page.NextStep.IsEnabled && page.LoadMoreOperation.IsEnabled,
-                    "Page 2 append must advance to step 4 with Prev/Next/LoadMore enabled");
+                    "Page 2 append after in-flight stepping must advance to step 4 with Prev/Next/LoadMore enabled");
                 Check(page.Detail.Text.Contains("(161, 141)") &&
                       page.Detail.Text.Contains("目标窗口客户区物理像素（ClientPoint）") &&
                       page.Detail.Text.Contains("SourceResolved") &&
@@ -353,14 +411,14 @@ public sealed partial class TraceViewerPage
 
                 // Arm barrier on opA, click ViewOperation(opA), wait until background read enters opA,
                 // then immediately switch to opB before releasing opA!
-                barrierReader.BlockEnabled = true;
+                barrierReader.Arm(r => r.OperationId == opA);
                 page.Events.SelectedIndex = opAIdx;
                 page.ViewOperation_Click(page, new());
                 await barrierReader.BlockedEntered.Task.WaitAsync(TimeSpan.FromSeconds(8));
 
                 // Switch immediately to opB while opA is blocked!
                 page.StartOperationReplay(opB);
-                barrierReader.BlockedRelease.TrySetResult();
+                barrierReader.Disarm();
                 await DrainRead();
 
                 var loadedOpB = ((Array)page.Events.ItemsSource!).Cast<ListViewItem>().Select(i => (ExecutionTraceEvent)i.Tag!).ToArray();
@@ -385,7 +443,7 @@ public sealed partial class TraceViewerPage
                     "opB rejection detail missing SceneChanged / frames / coords:\n" + page.Detail.Text);
 
                 // D. Inspect Incomplete trace with missing frame/coord/auth fields -> must show Incomplete & 未采集/未知
-                barrierReader.BlockEnabled = false;
+                barrierReader.Disarm();
                 page.Traces.SelectedIndex = incompleteIdx;
                 await DrainRead();
                 var incItems = ((Array)page.Events.ItemsSource!).Cast<ListViewItem>().ToArray();
@@ -413,7 +471,7 @@ public sealed partial class TraceViewerPage
             }
             finally
             {
-                barrierReader.BlockedRelease.TrySetResult();
+                barrierReader.Disarm();
                 page.Unload();
                 App.TestService = null;
             }

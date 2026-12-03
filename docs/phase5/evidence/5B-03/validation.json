@@ -20,7 +20,7 @@
                  },
     "implementation":  {
                            "taskDoc":  "docs/phase5/5B-03.md",
-                           "taskDocSha256":  "6faea92cb841017dd909ca984193f4a0e0d50bc0b0949604c3f3a5c009e999bc",
+                           "taskDocSha256":  "a63f030eea3e18b6a68965d34666c5602fe56d478d3c13687a30627736b1a575",
                            "files":  [
                                          {
                                              "path":  "Rug.UI/Helpers/TracePresentation.cs",
@@ -34,13 +34,13 @@
                                          },
                                          {
                                              "path":  "Rug.UI/Views/TraceViewerPage.xaml.cs",
-                                             "sizeBytes":  23059,
-                                             "sha256":  "7d2c41496e8fcdaac757d2f6db82aafbd6195c5265dfbd7465da7a6440ab18f1"
+                                             "sizeBytes":  24916,
+                                             "sha256":  "c6d3e876e0ac13263bd76285b34dbf8edd6abd2ecf56c2575768582cd33b6c46"
                                          },
                                          {
                                              "path":  "Rug.UI.Tests/TraceViewerPageRegression.cs",
-                                             "sizeBytes":  32024,
-                                             "sha256":  "546622f72e37409c16fbb46cee52af0c5c40d80e7b76a5754d9f76c143be8eac"
+                                             "sizeBytes":  35790,
+                                             "sha256":  "d054a625796e5d892bc564d814e816673657e2d82de9e105728a1cf9e78f10f4"
                                          },
                                          {
                                              "path":  "Rug.UI.Tests/TraceOperationReplayUi.ps1",
@@ -66,13 +66,13 @@
                                                  },
                                                  {
                                                      "path":  "Rug.UI/README.md",
-                                                     "sizeBytes":  23776,
-                                                     "sha256":  "c9391d8fa3ede823d2b162dcf8ab1bd673c85bb3eab5c43a97ee57deaa15147b"
+                                                     "sizeBytes":  23913,
+                                                     "sha256":  "bf80ef943701ac23904714355b7a64d7c6deae78d7ff2f729c984141961222cd"
                                                  },
                                                  {
                                                      "path":  "Rug.UI.Tests/README.md",
-                                                     "sizeBytes":  14214,
-                                                     "sha256":  "d8f160c7c9bb0a351debe39e1d3fe870bc3d66faa76f057f8294941be57086e3"
+                                                     "sizeBytes":  14396,
+                                                     "sha256":  "e41ead4bd1b0384d3dd6140a779005c1eaacba9fb5086a52535f5497fa33ade0"
                                                  },
                                                  {
                                                      "path":  "tests/Rug.UI.Core.Script.Tests/README.md",
@@ -81,8 +81,8 @@
                                                  },
                                                  {
                                                      "path":  "docs/phase5/5B-03.md",
-                                                     "sizeBytes":  9521,
-                                                     "sha256":  "6faea92cb841017dd909ca984193f4a0e0d50bc0b0949604c3f3a5c009e999bc"
+                                                     "sizeBytes":  10651,
+                                                     "sha256":  "a63f030eea3e18b6a68965d34666c5602fe56d478d3c13687a30627736b1a575"
                                                  }
                                              ]
                        },

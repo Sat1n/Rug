@@ -16,7 +16,8 @@ to 1024 events, **「退出操作回看」**), structured evidence breakdown sep
 from business outcomes (authorization, source/validation frame IDs, `ClientPoint` coordinates and
 coordinate space, validation verdict / rejection reason, `CallerReturned`, `WorkCompleted`, cleanup,
 and preserved raw JSON; missing fields stay「未采集」/「未知」), async `TextChanged` echo defense,
-and expected-query fencing so stale reads never backfill.
+initial-load list clearing (preventing stepping into another operation before page 1 loads),
+append-preserving intra-operation stepping, and expected-query fencing so stale reads never backfill.
 
 [5B-02](../docs/phase5/5B-02.md) extends [DevToolsPage](Views/DevToolsPage.xaml.cs#class:DevToolsPage)
 and [DevToolsViewModel](ViewModels/DevToolsViewModel.cs#class:DevToolsViewModel) with
