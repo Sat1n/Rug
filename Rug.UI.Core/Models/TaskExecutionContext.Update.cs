@@ -83,18 +83,25 @@ public sealed partial class TaskExecutionContext
     { lock (_gate) return new(Guid.NewGuid(), Identity, _updateId, ActiveCheckpointBreakIdLocked()); }
     internal bool ArmUpdate(Guid id)
     {
-        bool clearedBreak;
         lock (_gate)
         {
             if (_updateId is not null || _status != AutomationTaskStatus.Running || _pauseRequested ||
                 LastError is not null || LifetimeToken.IsCancellationRequested) return false;
-            clearedBreak = ClearCheckpointBreakLocked(onlyWaiting: true);
             _updateId = id; _updateAfterSequence = _checkpointSequence;
-            _updateReleased = Signal(); _revision++;
+            _updateReleased = Signal(); _revision++; return true;
         }
-        if (clearedBreak) Notify();
-        return true;
     }
+    internal bool ClearCheckpointBreakForUpdate(Guid id)
+    {
+        lock (_gate)
+        {
+            if (_updateId != id) return false;
+            if (!ClearCheckpointBreakLocked(onlyWaiting: true)) return false;
+            _revision++;
+            return true;
+        }
+    }
+    internal void NotifyLifecycle() => Notify();
     internal bool FreezeUpdate(Guid id, CheckpointRecord record)
     {
         lock (_gate)

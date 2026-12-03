@@ -91,6 +91,7 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
         DateTimeOffset deadline, CancellationToken original, CancellationToken execution)
     {
         RuntimeUpdateSnapshot snapshot;
+        List<TaskExecutionContext>? clearedBreaks = null;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -112,6 +113,9 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
                     throw Reject(OperationError.UpdateUnavailable);
                 }
             }
+            // Cancel any unhit debug checkpoint wait only after the whole plan is admitted; never notify under _gate.
+            foreach (var run in runs)
+                if (run.ClearCheckpointBreakForUpdate(plan.Id)) (clearedBreaks ??= []).Add(run);
             plan.Handler = (_, args) =>
             {
                 if (args.Snapshot.HasFailure || args.Snapshot.Status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted or AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman)
@@ -124,6 +128,8 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
             _ = monitor.ContinueWith(t => { _ = t.Exception; lock (_gate) _monitors.Remove(t); }, CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously, System.Threading.Tasks.TaskScheduler.Default);
         }
+        if (clearedBreaks is not null)
+            foreach (var run in clearedBreaks) run.NotifyLifecycle();
         // Recheck missed transitions between arming and subscription, outside locks.
         foreach (var run in runs) if (run.IsBusinessClosed || run.LastError is not null)
             End(installation, snapshot.UpdateId!.Value, RuntimeUpdateStage.Failed, OperationError.InvalidLifecycleState, "Source run closed");

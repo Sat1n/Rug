@@ -15,11 +15,11 @@
                      "flow":  "Select running verified-checkpoint instance in MainWindow -\u003e Arm Pause at next checkpoint (trusted WinUI host only, full RunIdentity) -\u003e WaitingCheckpoint -\u003e post-arm committed checkpoint drains checkpoint/input/Lua work -\u003e Pausing -\u003e PausedAtNode (nodeId + submissionSequence) before Lua consumes CheckpointResult -\u003e existing Resume continues original Lua coroutine (locals, config snapshot, single on_init)",
                      "trustBoundary":  "Arm/Cancel live strictly on trusted host ITaskScheduler; Lua, Schema, CommandBus, and untrusted plugin UI cannot invoke them.",
                      "attribution":  "Only submissions started after arming (matching BreakId and SubmissionSequence \u003e _breakAfterSequence) that pass validation and commit can trigger pause; historical records, pre-arm in-flight commits, and validation failures are ignored.",
-                     "controlPrecedence":  "Stop, permission revocation, manual takeover, and CloseHostAdmission always win; wait cancel/timeout only clear WaitingCheckpoint and never release an already-confirmed PausedAtNode; ordinary Pause and Runtime Update preserve their own control semantics."
+                     "controlPrecedence":  "Stop, permission revocation, manual takeover, and CloseHostAdmission always win; wait cancel/timeout only clear WaitingCheckpoint and never release an already-confirmed PausedAtNode; ordinary Pause preserves its semantics; RuntimeUpdateCoordinator.Prepare clears unhit WaitingCheckpoint only after whole-plan admission and notifies outside all locks so failed multi-instance preparations retain existing waits."
                  },
     "implementation":  {
                            "taskDoc":  "docs/phase5/5C-01.md",
-                           "taskDocSha256":  "4ff3399920a378eec92c37fbfd6b1f40d3ad8b5936031b0acd9da7f689773b22",
+                           "taskDocSha256":  "96a7a847557f8d4e4cb7dcb3f4a3ca8b248291c9bf6246bc7ffd34097c62da78",
                            "files":  [
                                          {
                                              "path":  "Rug.UI.Core/Models/CheckpointModels.cs",
@@ -43,8 +43,8 @@
                                          },
                                          {
                                              "path":  "Rug.UI.Core/Models/TaskExecutionContext.Update.cs",
-                                             "sizeBytes":  6350,
-                                             "sha256":  "9e94b8c225be6871389b5dd5f1738bb82b8c22a63308ef061d879e60ba2ffe39"
+                                             "sizeBytes":  6539,
+                                             "sha256":  "77fc1e0e7484926c5c71f35fe8e0c947914108b1718fed1f153d2b8cd387edea"
                                          },
                                          {
                                              "path":  "Rug.UI.Core/Abstractions/ITaskScheduler.cs",
@@ -55,6 +55,11 @@
                                              "path":  "Rug.UI.Core/Services/TaskScheduler.cs",
                                              "sizeBytes":  43106,
                                              "sha256":  "6e9d89bf36f4e0283d3d5e6c5334c8feb13b0295b495371c5a3bf2d5bbb9f984"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Core/Services/RuntimeUpdateCoordinator.cs",
+                                             "sizeBytes":  17447,
+                                             "sha256":  "59c87af82d29f5b3f0cc07a64dfc18b7f5b3e2820699537707a6fad7f7729a09"
                                          },
                                          {
                                              "path":  "Rug.UI.Core/Services/CheckpointSamples.cs",
@@ -128,8 +133,8 @@
                                          },
                                          {
                                              "path":  "tests/Rug.UI.Core.Script.Tests/CheckpointBreakTests.cs",
-                                             "sizeBytes":  31277,
-                                             "sha256":  "af07a5c3601d794f99b8f1f1fa20ef7ca559313e72a3050bd0ada3502975fdd8"
+                                             "sizeBytes":  39188,
+                                             "sha256":  "d91551c2837711630cb6ebb82e15f8a44bc7eea4662696a13075786f7bf237f6"
                                          },
                                          {
                                              "path":  "tests/Rug.UI.Core.Script.Tests/CheckpointBreakUiAcceptance.cs",
@@ -145,8 +150,8 @@
                                                  },
                                                  {
                                                      "path":  "Rug.UI.Core/README.md",
-                                                     "sizeBytes":  44952,
-                                                     "sha256":  "edd8ec8b0a95df07dd8518f1aac0ce9da25eafa1409eedf74ddd245d158ae9e6"
+                                                     "sizeBytes":  45282,
+                                                     "sha256":  "2d55d4c2254532402d5715b7f3093744343906120eacbd3c2c6ea9d2fcbae068"
                                                  },
                                                  {
                                                      "path":  "Rug.UI/README.md",
@@ -160,13 +165,13 @@
                                                  },
                                                  {
                                                      "path":  "tests/Rug.UI.Core.Script.Tests/README.md",
-                                                     "sizeBytes":  59086,
-                                                     "sha256":  "7d98c288022ca93abb4bf3ee1fc28ed5d42c350625450ba038cfa09a3d573a98"
+                                                     "sizeBytes":  59255,
+                                                     "sha256":  "75d72094cd6d4e4b620e1f4feef70afc95c7f55883d6c8b4fa64e90fe0bfee7a"
                                                  },
                                                  {
                                                      "path":  "docs/phase5/5C-01.md",
-                                                     "sizeBytes":  9673,
-                                                     "sha256":  "4ff3399920a378eec92c37fbfd6b1f40d3ad8b5936031b0acd9da7f689773b22"
+                                                     "sizeBytes":  10541,
+                                                     "sha256":  "96a7a847557f8d4e4cb7dcb3f4a3ca8b248291c9bf6246bc7ffd34097c62da78"
                                                  }
                                              ]
                        },
@@ -174,8 +179,8 @@
                          "controlledRegressions":  {
                                                        "rugUiTestsDebug":  "PASS (exit 0)",
                                                        "rugUiTestsRelease":  "PASS (exit 0)",
-                                                       "checkpointTestsDebug":  "PASS (exit 0, includes 11 5C-01 checkpoint-break race scenarios)",
-                                                       "checkpointTestsRelease":  "PASS (exit 0, includes 11 5C-01 checkpoint-break race scenarios)",
+                                                       "checkpointTestsDebug":  "PASS (exit 0, includes 12 5C-01 checkpoint-break race scenarios including dual-instance update rollback and lock-free notification)",
+                                                       "checkpointTestsRelease":  "PASS (exit 0, includes 12 5C-01 checkpoint-break race scenarios including dual-instance update rollback and lock-free notification)",
                                                        "runtimeUpdateTestsDebug":  "PASS (exit 0)",
                                                        "runtimeUpdateTestsRelease":  "PASS (exit 0)",
                                                        "runtimeSwitchTestsDebug":  "PASS (exit 0)",
@@ -318,13 +323,13 @@
                                            },
                                            {
                                                "path":  "artifacts/5c01-evidence/checkpoint-tests-debug.log",
-                                               "sizeBytes":  5648,
-                                               "sha256":  "cd577e246c3e7c9f7e9d2224faef940109683b333b8727e761d18add423fea17"
+                                               "sizeBytes":  5824,
+                                               "sha256":  "652116384ca68814450e200931a13bbf3abaa6a5e88e2b4950386ed5e769d2cd"
                                            },
                                            {
                                                "path":  "artifacts/5c01-evidence/checkpoint-tests-release.log",
-                                               "sizeBytes":  5648,
-                                               "sha256":  "cd577e246c3e7c9f7e9d2224faef940109683b333b8727e761d18add423fea17"
+                                               "sizeBytes":  5824,
+                                               "sha256":  "652116384ca68814450e200931a13bbf3abaa6a5e88e2b4950386ed5e769d2cd"
                                            },
                                            {
                                                "path":  "artifacts/5c01-evidence/runtime-update-tests-debug.log",

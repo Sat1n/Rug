@@ -76,8 +76,9 @@ internal static partial class CheckpointTests
         await BreakRepeatedResumeIdempotentAsync();
         await BreakOrdinaryPauseContentionAsync();
         await BreakRuntimeUpdateContentionAsync();
+        await BreakMultiInstanceUpdateRollbackAndLockOrderAsync();
         await BreakUnsupportedInstanceRejectedAsync();
-        Console.WriteLine("Checkpoint break PASS: one-shot host arm, pause-before-Lua-return, locals/config/on_init preserved, history/in-flight/reject/cancel/timeout/dual-instance/stop/revoke/resume/pause/update races");
+        Console.WriteLine("Checkpoint break PASS: one-shot host arm, pause-before-Lua-return, locals/config/on_init preserved, history/in-flight/reject/cancel/timeout/dual-instance/stop/revoke/resume/pause/update/rollback races");
     }
 
     private static async Task BreakHappyPathAndLocalPreservationAsync()
@@ -465,6 +466,128 @@ internal static partial class CheckpointTests
             await Bound(f.Scheduler.StopTaskAsync(c.InstanceId));
         }
         Console.WriteLine("Checkpoint break runtime-update contention PASS: update blocks break, update supersedes unhit wait, confirmed PausedAtNode preserved");
+    }
+
+    private static async Task PendingBreakCandidateAsync(Fixture f, string suffix)
+    {
+        string dir = Path.Combine(f.Root, "plugins", "probe");
+        await File.WriteAllTextAsync(Path.Combine(dir, "main.lua"), BreakLoopScript + "\n" + suffix);
+        var pipeline = new PluginUpdatePipeline();
+        var candidate = await pipeline.ValidateAsync(await pipeline.PrepareAsync(dir, DateTime.UtcNow.Ticks));
+        await using var lease = await f.Scheduler.AcquirePluginReloadAsync("probe");
+        Check(await f.Scheduler.ClassifyPluginUpdateAsync(candidate) == PluginUpdateStatus.RuntimePending, "break runtime candidate not pending");
+    }
+
+    private static async Task BreakMultiInstanceUpdateRollbackAndLockOrderAsync()
+    {
+        // 1) Multi-instance update admission failure (B paused) must preserve A's WaitingCheckpoint and pause A at next valid commit with after_count=0.
+        await using (var f = await Fixture.CreateAsync(script: BreakLoopScript))
+        {
+            await f.Scheduler.GetPluginSnapshotsAsync();
+            var a = await f.StartAsync();
+            var b = await f.StartAsync();
+            await Until(() => a.TaskStatus == AutomationTaskStatus.Running && b.TaskStatus == AutomationTaskStatus.Running);
+            await PendingBreakCandidateAsync(f, "--multi-rollback");
+
+            var armed = f.Scheduler.ArmPauseAtNextCheckpoint(a.Identity, TimeSpan.FromSeconds(15));
+            Check(armed.Status == CheckpointBreakRequestStatus.Accepted && armed.Break is { Stage: CheckpointBreakStage.WaitingCheckpoint },
+                "arm A failed");
+            Guid breakIdA = armed.Break!.BreakId;
+
+            Check(f.Scheduler.PauseTask(b.InstanceId), "pause B failed");
+            await Until(() => b.TaskStatus == AutomationTaskStatus.Paused);
+
+            int notificationsDuringRejectedPrepare = 0;
+            void OnAChanged(object? sender, LifecycleChangedEventArgs args) => Interlocked.Increment(ref notificationsDuringRejectedPrepare);
+            a.LifecycleChanged += OnAChanged;
+            try
+            {
+                var prepareResult = await UpdateControlAsync(f, AutomationOperation.PrepareRuntimeUpdate);
+                Check(prepareResult.Status == OperationStatus.Rejected && prepareResult.Error == OperationError.UpdateUnavailable,
+                    "expected Rejected/UpdateUnavailable when peer B is paused, got " + prepareResult.Status + "/" + prepareResult.Error);
+            }
+            finally { a.LifecycleChanged -= OnAChanged; }
+
+            Check(f.Scheduler.RuntimeUpdates.ActivePlanCount == 0, "failed prepare left active update plan");
+            Check(Volatile.Read(ref notificationsDuringRejectedPrepare) == 0, "failed prepare fired spurious LifecycleChanged on A");
+            Check(a.Snapshot.CheckpointBreak is { Stage: CheckpointBreakStage.WaitingCheckpoint } kept && kept.BreakId == breakIdA,
+                "failed multi-instance update prepare lost A's WaitingCheckpoint");
+
+            // Release A's next valid checkpoint: A must still pause with after_count == 0.
+            f.Bus.SetState(a.InstanceScope, "target_cycle", 1);
+            await Until(() => a.Snapshot is { Status: AutomationTaskStatus.Paused, CheckpointBreak.Stage: CheckpointBreakStage.PausedAtNode });
+            Check(a.Snapshot.CheckpointBreak is { NodeId: "ready", SubmissionSequence: 1 } &&
+                  f.StoreState.GetState(a.InstanceScope, "before_count", 0) == 1 &&
+                  f.StoreState.GetState(a.InstanceScope, "after_count", 0) == 0,
+                "A did not pause at next valid checkpoint with after_count=0 after failed update prepare");
+            await Task.Delay(100);
+            Check(f.StoreState.GetState(a.InstanceScope, "after_count", 0) == 0, "A resumed prematurely");
+
+            Check(f.Scheduler.ResumeTask(a.InstanceId), "resume A failed");
+            await Until(() => f.StoreState.GetState(a.InstanceScope, "after_count", 0) == 1);
+            Check(f.StoreState.GetState(a.InstanceScope, "init_count", 0) == 1 &&
+                  f.StoreState.GetState(a.InstanceScope, "commit_deliveries", 0) == 1,
+                "A post-resume counts mismatched");
+            await Bound(f.Scheduler.StopTaskAsync(a.InstanceId));
+            await Bound(f.Scheduler.StopTaskAsync(b.InstanceId));
+        }
+
+        // 2) Successful multi-instance prepare clears A's waiting break ONLY after whole-plan admission and notifies OUTSIDE RuntimeUpdateCoordinator._gate.
+        await using (var f = await Fixture.CreateAsync(script: BreakLoopScript))
+        {
+            await f.Scheduler.GetPluginSnapshotsAsync();
+            var a = await f.StartAsync();
+            var b = await f.StartAsync();
+            await Until(() => a.TaskStatus == AutomationTaskStatus.Running && b.TaskStatus == AutomationTaskStatus.Running);
+            await PendingBreakCandidateAsync(f, "--multi-commit-lock");
+
+            var armed = f.Scheduler.ArmPauseAtNextCheckpoint(a.Identity, TimeSpan.FromSeconds(15));
+            Check(armed.Status == CheckpointBreakRequestStatus.Accepted, "arm A for lock test failed");
+
+            var observerEntered = Signal();
+            var releaseObserver = Signal();
+            void BlockingObserver(object? sender, LifecycleChangedEventArgs args)
+            {
+                if (args.Snapshot.CheckpointBreak is null)
+                {
+                    observerEntered.TrySetResult();
+                    releaseObserver.Task.GetAwaiter().GetResult();
+                }
+            }
+            a.LifecycleChanged += BlockingObserver;
+            try
+            {
+                var prepareTask = Task.Run(() => PrepareFreezeAsync(f));
+                await Bound(observerEntered.Task);
+
+                // If NotifyLifecycle had run under RuntimeUpdateCoordinator._gate, querying ActivePlanCount / Query from another thread would deadlock.
+                int activePlans = await Task.Run(() => f.Scheduler.RuntimeUpdates.ActivePlanCount).WaitAsync(TimeSpan.FromSeconds(3));
+                var view = await Task.Run(() => FreezeView(f, a)).WaitAsync(TimeSpan.FromSeconds(3));
+                Check(activePlans == 1 && view.Stage == RuntimeUpdateStage.WaitingCheckpoint && view.Instances.Count == 2,
+                    $"update plan not fully admitted outside coordinator lock: plans={activePlans}, stage={view.Stage}, count={view.Instances.Count}");
+
+                releaseObserver.TrySetResult();
+                var plan = await prepareTask.WaitAsync(TimeSpan.FromSeconds(5));
+                Check(a.Snapshot.CheckpointBreak is null && b.Snapshot.CheckpointBreak is null,
+                    "committed multi-instance plan did not clear waiting checkpoint break");
+
+                f.Bus.SetState(a.InstanceScope, "target_cycle", 1);
+                f.Bus.SetState(b.InstanceScope, "target_cycle", 1);
+                await Until(() => FreezeView(f, a).Stage == RuntimeUpdateStage.Frozen);
+                Check((await UpdateControlAsync(f, AutomationOperation.CancelRuntimeUpdate, plan.UpdateId)).Status == OperationStatus.Success, "cancel lock-test plan failed");
+                await Until(() => f.StoreState.GetState(a.InstanceScope, "after_count", 0) == 1 &&
+                                  f.StoreState.GetState(b.InstanceScope, "after_count", 0) == 1);
+            }
+            finally
+            {
+                releaseObserver.TrySetResult();
+                a.LifecycleChanged -= BlockingObserver;
+            }
+            await Bound(f.Scheduler.StopTaskAsync(a.InstanceId));
+            await Bound(f.Scheduler.StopTaskAsync(b.InstanceId));
+        }
+
+        Console.WriteLine("Checkpoint break multi-instance rollback & lock-order PASS: failed prepare retains A wait (after_count=0 on hit); committed prepare notifies outside coordinator lock");
     }
 
     private static async Task BreakUnsupportedInstanceRejectedAsync()
