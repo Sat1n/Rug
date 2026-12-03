@@ -97,8 +97,11 @@ and ordinary Pause mark the step as interrupted and use the existing pause
 drain. The UI can report pausing before actual work finishes. The missed
 step has no node or submission sequence. Stop, revoked authorization,
 takeover, recovery and host closure retain their existing priority.
-Admitted update plans continue to supersede waits under the existing
-5C-01 lease and notification rules. [5C-02 verification](../docs/phase5/5C-02.md)
+An active step rejects runtime update preparation with `UpdateUnavailable`
+at the run reservation boundary. The step keeps its BreakId and remaining
+timeout. After whole-plan admission, updates still supersede ordinary
+checkpoint-pause waits under the 5C-01 lease and notification rules.
+[5C-02 verification](../docs/phase5/5C-02.md)
 
 ## Stop and cleanup
 

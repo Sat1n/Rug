@@ -45,7 +45,10 @@ immutable validated 07A objects; preparation never rereads disk or publishes the
 
 Prepare rejects missing candidates (`NoPendingUpdate`), duplicate active plans
 (`Busy`), unsupported state/capability (`UpdateUnavailable`) or capacity exhaustion.
-Sources must all be Running without pending user pause, use the effective loaded
+Sources must all be Running without pending user pause or an active checkpoint
+step. An active step rejects the whole prepare with `UpdateUnavailable` and
+keeps its identity and deadline. A successful whole-plan admission can still
+supersede an ordinary wait for checkpoint pause. Sources use the effective loaded
 code/version, declare checkpoint, and have trusted exact-code registered nodes.
 Starting/Paused/Recovering/AwaitingHuman/Stopping are not resumed or stopped by
 preparation. The short per-plugin start lease captures/arms the complete source

@@ -111,7 +111,8 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
             {
                 if (!run.ArmUpdate(plan.Id))
                 {
-                    EndLocked(slot, RuntimeUpdateStage.Failed, OperationError.UpdateUnavailable, "All active runs must be Running at admission");
+                    EndLocked(slot, RuntimeUpdateStage.Failed, OperationError.UpdateUnavailable,
+                        "All active runs must be Running without an active checkpoint step at admission");
                     throw Reject(OperationError.UpdateUnavailable);
                 }
                 OnPrepareRunArmed?.Invoke(run);
@@ -123,7 +124,7 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
             }
             else
             {
-                // Cancel any unhit debug checkpoint wait only after the whole plan is admitted; never notify under _gate or the plugin reload lease.
+                // Cancel ordinary checkpoint waits only after whole-plan admission. Notify outside both locks.
                 foreach (var run in runs)
                     if (run.ClearCheckpointBreakForUpdate(plan.Id)) (cleared ??= []).Add(run);
                 plan.Handler = (_, args) =>

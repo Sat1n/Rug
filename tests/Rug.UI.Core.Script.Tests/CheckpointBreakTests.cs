@@ -84,6 +84,7 @@ internal static partial class CheckpointTests
 
     public static async Task RunCheckpointStepAsync()
     {
+        await StepRejectsRuntimeUpdateAsync();
         var validator = new SequenceValidator();
         validator.RejectStep(2);
         await using (var fixture = await Fixture.CreateAsync(script: BreakLoopScript))
@@ -168,6 +169,38 @@ internal static partial class CheckpointTests
                 Check(peer.Snapshot.CheckpointBreak == peerBreak, "step changed the peer pause");
         }
         Console.WriteLine("Checkpoint step PASS: same node #1 → #3 → #4 (#2 rejected), stale/duplicate decisions, timeout, Pause, Stop, revoke and isolation");
+    }
+
+    private static async Task StepRejectsRuntimeUpdateAsync()
+    {
+        await using var f = await Fixture.CreateAsync(script: BreakLoopScript);
+        await f.Scheduler.GetPluginSnapshotsAsync();
+        var run = await f.StartAsync();
+        var first = await PauseForStepAsync(f, run);
+        await PendingBreakCandidateAsync(f, "--candidate-during-step");
+        Check(f.Scheduler.StepToNextCheckpoint(run.Identity, first.BreakId, TimeSpan.FromSeconds(15)), "step before update rejected");
+        await Until(() => run.Snapshot is
+            { Status: AutomationTaskStatus.Running, CheckpointBreak: { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: true } } &&
+            f.StoreState.GetState(run.InstanceScope, "after_count", 0) == 1);
+        var step = run.Snapshot.CheckpointBreak!;
+        Check(step.DeadlineUtc is not null, "step had no deadline");
+
+        var prepare = await UpdateControlAsync(f, AutomationOperation.PrepareRuntimeUpdate);
+        Check(prepare is { Status: OperationStatus.Rejected, Error: OperationError.UpdateUnavailable },
+            $"prepare during step returned {prepare.Status}/{prepare.Error}");
+        Check(f.Scheduler.RuntimeUpdates.ActivePlanCount == 0 && run.Snapshot.CheckpointBreak == step,
+            "rejected prepare opened a plan or changed the step identity/deadline");
+
+        f.Bus.SetState(run.InstanceScope, "target_cycle", 2);
+        await Until(() => run.Snapshot is
+            { Status: AutomationTaskStatus.Paused, CheckpointBreak: { Stage: CheckpointBreakStage.PausedAtNode, SubmissionSequence: 2 } });
+        Check(run.Snapshot.CheckpointBreak!.BreakId == step.BreakId &&
+            f.StoreState.GetState(run.InstanceScope, "after_count", 0) == 1 &&
+            f.StoreState.GetState(run.InstanceScope, "commit_deliveries", 0) == 1,
+            "checkpoint #2 did not stop the original step before returning to Lua");
+        Check(f.Scheduler.ResumeCheckpoint(run.Identity, step.BreakId), "resume after step #2 rejected");
+        await Until(() => f.StoreState.GetState(run.InstanceScope, "after_count", 0) == 2);
+        Console.WriteLine("Step/update contention PASS: Rejected/UpdateUnavailable, no active plan, same BreakId and deadline, #2 paused before Lua result");
     }
 
     private static async Task<CheckpointBreakSnapshot> PauseForStepAsync(Fixture fixture, TaskExecutionContext run)

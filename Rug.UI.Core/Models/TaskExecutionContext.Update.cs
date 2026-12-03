@@ -86,6 +86,7 @@ public sealed partial class TaskExecutionContext
         lock (_gate)
         {
             if (_updateId is not null || _status != AutomationTaskStatus.Running || _pauseRequested ||
+                _checkpointBreak is { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: true } ||
                 LastError is not null || LifetimeToken.IsCancellationRequested) return false;
             _updateId = id; _updateAfterSequence = _checkpointSequence;
             _updateReleased = Signal(); _revision++; return true;
@@ -95,7 +96,8 @@ public sealed partial class TaskExecutionContext
     {
         lock (_gate)
         {
-            if (_updateId != id) return false;
+            if (_updateId != id || _checkpointBreak is not { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: false })
+                return false;
             if (!ClearCheckpointBreakLocked(onlyWaiting: true)) return false;
             _revision++;
             return true;
