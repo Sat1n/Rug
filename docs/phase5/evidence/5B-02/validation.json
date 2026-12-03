@@ -32,7 +32,7 @@
                  },
     "implementation":  {
                            "taskDoc":  "docs/phase5/5B-02.md",
-                           "taskDocSha256":  "1cb8097ede97890ace9c3afdf167d32a26a7949bd8988023e4a5f10bcc3be0dd",
+                           "taskDocSha256":  "0c7430b50c1e32a81063d9e11c0d3109beacd8662aeadf7b41930adaa8dcf97b",
                            "files":  [
                                          {
                                              "path":  "Rug.UI.Core/Services/PngSnapshotValidator.cs",
@@ -71,8 +71,8 @@
                                          },
                                          {
                                              "path":  "Rug.UI/ViewModels/DevToolsViewModel.cs",
-                                             "sizeBytes":  66464,
-                                             "sha256":  "1e634a153ad4c52c45f06e142aede3df723533037c65e837b93924f80cc832d1"
+                                             "sizeBytes":  68590,
+                                             "sha256":  "92429c3b6231927ccbe2ebf32d595e1d42a668d180034243e16803acb364f762"
                                          },
                                          {
                                              "path":  "Rug.UI/Views/DevToolsPage.xaml",
@@ -81,8 +81,8 @@
                                          },
                                          {
                                              "path":  "Rug.UI/Views/DevToolsPage.xaml.cs",
-                                             "sizeBytes":  20791,
-                                             "sha256":  "95adbd5f7d8a90812bc9315441bf72dfe46d045c122ed991ccd74c16e8c6b90a"
+                                             "sizeBytes":  20994,
+                                             "sha256":  "403c8610f9be24d7fff24d75276b8b867dbfc79e5d4c04d0be9bf76036281a58"
                                          },
                                          {
                                              "path":  "Rug.UI.Tests/Program.cs",
@@ -91,8 +91,8 @@
                                          },
                                          {
                                              "path":  "Rug.UI.Tests/DevToolsTemplateMatchTests.cs",
-                                             "sizeBytes":  28933,
-                                             "sha256":  "52b57a78586984761af86944b84496fa351906972c7d80984d5fbfa567f64610"
+                                             "sizeBytes":  35113,
+                                             "sha256":  "4b6e3ccd95d2b9f36f5365cef92cb57db6eb34e18dd9ef9b377121985eddd520"
                                          },
                                          {
                                              "path":  "Rug.UI.Tests/DevToolsTemplateMatchUi.ps1",
@@ -108,8 +108,8 @@
                                                  },
                                                  {
                                                      "path":  "Rug.UI/README.md",
-                                                     "sizeBytes":  22661,
-                                                     "sha256":  "07adffc72596f448cc1a5fd32cc84bb7fa84737929fc15a0ab35ba3869b86efc"
+                                                     "sizeBytes":  22884,
+                                                     "sha256":  "d9eba1e286326321e3b93b2e7776aab9c9f13b08a054c86d46031c4fc3a4d74c"
                                                  },
                                                  {
                                                      "path":  "Rug.UI.Core/README.md",
@@ -118,8 +118,8 @@
                                                  },
                                                  {
                                                      "path":  "Rug.UI.Tests/README.md",
-                                                     "sizeBytes":  13174,
-                                                     "sha256":  "4defa0298673d3a2ca6e83902996983a1b2e528041e57af539a64eb0df332038"
+                                                     "sizeBytes":  13369,
+                                                     "sha256":  "04579d06e1f56e215b1a4c1788fcd7d4bb58e1e93ae65c7876bdd9560eb52229"
                                                  },
                                                  {
                                                      "path":  "Rug.Cli/README.md",
@@ -128,8 +128,8 @@
                                                  },
                                                  {
                                                      "path":  "docs/phase5/5B-02.md",
-                                                     "sizeBytes":  9805,
-                                                     "sha256":  "1cb8097ede97890ace9c3afdf167d32a26a7949bd8988023e4a5f10bcc3be0dd"
+                                                     "sizeBytes":  10713,
+                                                     "sha256":  "0c7430b50c1e32a81063d9e11c0d3109beacd8662aeadf7b41930adaa8dcf97b"
                                                  }
                                              ]
                        },
@@ -371,13 +371,13 @@
                          "artifacts":  [
                                            {
                                                "path":  "artifacts/5b02-evidence/ui-tests-debug.log",
-                                               "sizeBytes":  6526,
-                                               "sha256":  "0616a0465e9a5b4aafcfb9e4ab8b1ee411166615c7f677538b3323697a8e0d81"
+                                               "sizeBytes":  7072,
+                                               "sha256":  "c750902905b1bee4390d71b3fe8e5eca6122c2e7971e99a273ad0e4a1043216f"
                                            },
                                            {
                                                "path":  "artifacts/5b02-evidence/ui-tests-release.log",
-                                               "sizeBytes":  6526,
-                                               "sha256":  "0616a0465e9a5b4aafcfb9e4ab8b1ee411166615c7f677538b3323697a8e0d81"
+                                               "sizeBytes":  7072,
+                                               "sha256":  "c750902905b1bee4390d71b3fe8e5eca6122c2e7971e99a273ad0e4a1043216f"
                                            },
                                            {
                                                "path":  "artifacts/5b02-evidence/cli-tests-debug.log",

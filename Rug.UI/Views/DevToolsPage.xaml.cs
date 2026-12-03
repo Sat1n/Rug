@@ -330,7 +330,26 @@ public sealed partial class DevToolsPage : Page
             return;
         }
 
-        long expectedFreezeGen = ViewModel.FreezeGeneration;
+        try
+        {
+            await ViewModel.BrowseTemplateAsync(PickTemplatePathAsync);
+        }
+        catch (Exception ex)
+        {
+            if (_attached && !ViewModel.IsClosing)
+            {
+                ViewModel.ReportTemplatePickerFailure(ex);
+            }
+        }
+    }
+
+    private async Task<string?> PickTemplatePathAsync()
+    {
+        if (!_attached || ViewModel.IsClosing || !ViewModel.IsFrozen)
+        {
+            return null;
+        }
+
         var picker = new FileOpenPicker
         {
             SuggestedStartLocation = PickerLocationId.PicturesLibrary,
@@ -342,13 +361,7 @@ public sealed partial class DevToolsPage : Page
         InitializeWithWindow.Initialize(picker, hwnd);
 
         StorageFile? file = await picker.PickSingleFileAsync();
-        if (!_attached || ViewModel.IsClosing || !ViewModel.IsFrozen ||
-            ViewModel.FreezeGeneration != expectedFreezeGen || file is null)
-        {
-            return;
-        }
-
-        ViewModel.MatchTemplatePath = file.Path;
+        return file?.Path;
     }
 
     private async Task<string?> PickPngSavePathAsync(string suggestedFileName)

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using Rug.UI.Core.Abstractions;
 using Rug.UI.Core.Contracts.Services;
 using Rug.UI.Core.Models;
@@ -14,9 +15,10 @@ internal static class DevToolsTemplateMatchTests
     {
         TestThresholdParsing();
         await TestValidationOutcomesAndLimitsAsync();
+        await TestTemplatePickerFaultHandlingAndFencingAsync();
         await TestConditionInvalidationSerializationAndLateReturnsAsync();
         await TestLifecycleInvalidationAndShutdownDrainAsync();
-        Console.WriteLine("DevTools template-matching, validation, single-concurrency serialization, late-return fencing, and shutdown-drain tests passed.");
+        Console.WriteLine("DevTools template-matching, validation, picker fault handling, single-concurrency serialization, late-return fencing, and shutdown-drain tests passed.");
     }
 
     private static void TestThresholdParsing()
@@ -98,15 +100,35 @@ internal static class DevToolsTemplateMatchTests
                 $"oversized template dimensions must be InvalidInput: {oversizedPixels}");
             vm.TemplateValidationLimits = PngValidationLimits.Default;
 
-            // 8. Missing file & directory path -> Failed
+            // 8. Missing file & directory path -> InvalidInput; IO read failure (locked file) -> Failed
             vm.MatchTemplatePath = Path.Combine(tempDir, "does-not-exist.png");
             DevToolsMatchOutcome missingOut = await vm.RunTemplateMatchAsync();
-            Check(missingOut.Kind == DevToolsMatchOutcomeKind.Failed && matcher.CallCount == 0,
-                $"missing template must be Failed: {missingOut}");
+            Check(missingOut.Kind == DevToolsMatchOutcomeKind.InvalidInput &&
+                  vm.MatchOutcomeKind == DevToolsMatchOutcomeKind.InvalidInput &&
+                  vm.MatchStatusText.StartsWith("输入无效", StringComparison.Ordinal) &&
+                  matcher.CallCount == 0,
+                $"missing template must be InvalidInput: {missingOut}");
+
             vm.MatchTemplatePath = tempDir;
             DevToolsMatchOutcome dirOut = await vm.RunTemplateMatchAsync();
-            Check(dirOut.Kind == DevToolsMatchOutcomeKind.Failed && matcher.CallCount == 0,
-                $"directory template must be Failed: {dirOut}");
+            Check(dirOut.Kind == DevToolsMatchOutcomeKind.InvalidInput &&
+                  vm.MatchOutcomeKind == DevToolsMatchOutcomeKind.InvalidInput &&
+                  vm.MatchStatusText.StartsWith("输入无效", StringComparison.Ordinal) &&
+                  matcher.CallCount == 0,
+                $"directory template must be InvalidInput: {dirOut}");
+
+            string lockedPath = Path.Combine(tempDir, "locked.png");
+            File.Copy(validTemplate, lockedPath, overwrite: true);
+            using (var exclusiveLock = new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                vm.MatchTemplatePath = lockedPath;
+                DevToolsMatchOutcome ioFailOut = await vm.RunTemplateMatchAsync();
+                Check(ioFailOut.Kind == DevToolsMatchOutcomeKind.Failed &&
+                      vm.MatchOutcomeKind == DevToolsMatchOutcomeKind.Failed &&
+                      vm.MatchStatusText.StartsWith("匹配失败", StringComparison.Ordinal) &&
+                      matcher.CallCount == 0,
+                    $"locked file IO failure must be Failed: {ioFailOut}");
+            }
 
             // 9. NoMatch outcome (valid run, 0 hits)
             vm.MatchTemplatePath = validTemplate;
@@ -174,6 +196,81 @@ internal static class DevToolsTemplateMatchTests
                 $"expected native failure: {failOut}");
 
             Check((await vm.ShutdownAsync()).Count == 0, "validation test shutdown");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    private static async Task TestTemplatePickerFaultHandlingAndFencingAsync()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "rug-5b02-picker-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var matcher = new ControlledTemplateMatchService();
+            var (vm, _, _) = CreateFrozenViewModel(matcher, frameWidth: 200, frameHeight: 150);
+
+            string tmplA = Path.Combine(tempDir, "a.png");
+            string tmplB = Path.Combine(tempDir, "b.png");
+            await FramePngEncoder.WritePngAtomicallyAsync(tmplA, CreatePatternFrame(20, 16, seed: 11));
+            await FramePngEncoder.WritePngAtomicallyAsync(tmplB, CreatePatternFrame(20, 16, seed: 12));
+
+            // Produce an initial hit so we verify failure clears stale hits without wiping MatchTemplatePath.
+            vm.MatchTemplatePath = tmplA;
+            matcher.NextHandler = (frame, _, _, _, _) =>
+                Task.FromResult(new TemplateMatchFileReport(
+                    frame.Width, frame.Height, new Rect(0, 0, frame.Width, frame.Height),
+                    [new TemplateMatchResult(10, 12, 0.99) { Width = 20, Height = 16 }], false));
+            DevToolsMatchOutcome initialHit = await vm.RunTemplateMatchAsync();
+            Check(initialHit.Kind == DevToolsMatchOutcomeKind.Matched && vm.MatchResults.Count == 1, "initial hit before picker fault");
+
+            // 1. Controlled COMException (0x80004005, elevated Windows.Storage.Pickers failure) must never escape.
+            bool ok1 = await vm.BrowseTemplateAsync(() =>
+                Task.FromException<string?>(new COMException("Unspecified error (elevated picker unavailable)", unchecked((int)0x80004005))));
+            Check(!ok1 &&
+                  vm.MatchOutcomeKind == DevToolsMatchOutcomeKind.Failed &&
+                  vm.MatchStatusText.Contains("选择模板失败", StringComparison.Ordinal) &&
+                  vm.MatchResults.Count == 0 &&
+                  vm.MatchTemplatePath == tmplA,
+                $"async picker COMException must be caught cleanly: status='{vm.MatchStatusText}', path='{vm.MatchTemplatePath}'");
+
+            // 2. Synchronous exception thrown before Task creation must also be caught cleanly.
+            bool ok2 = await vm.BrowseTemplateAsync(() =>
+                throw new COMException("Sync COM failure", unchecked((int)0x80004005)));
+            Check(!ok2 &&
+                  vm.MatchOutcomeKind == DevToolsMatchOutcomeKind.Failed &&
+                  vm.MatchStatusText.Contains("选择模板失败", StringComparison.Ordinal),
+                $"sync picker COMException must be caught cleanly: status='{vm.MatchStatusText}'");
+
+            // 3. Manual path matching still works immediately after a picker failure.
+            DevToolsMatchOutcome manualAfterFault = await vm.RunTemplateMatchAsync();
+            Check(manualAfterFault.Kind == DevToolsMatchOutcomeKind.Matched && vm.MatchResults.Count == 1,
+                $"manual match after picker fault must succeed: {manualAfterFault}");
+
+            // 4. Picker cancel (null) preserves existing path and match results.
+            bool okCancel = await vm.BrowseTemplateAsync(() => Task.FromResult<string?>(null));
+            Check(!okCancel && vm.MatchTemplatePath == tmplA && vm.MatchResults.Count == 1,
+                "picker cancel must preserve existing template path and hits");
+
+            // 5. Valid selection updates path and invalidates prior hits.
+            bool okPicked = await vm.BrowseTemplateAsync(() => Task.FromResult<string?>(tmplB));
+            Check(okPicked && vm.MatchTemplatePath == tmplB && vm.MatchResults.Count == 0,
+                "valid picker selection must update path and clear prior hits");
+
+            // 6. Stale picker failure or completion after ClearFreezeState/unfreeze must be ignored.
+            var pendingFail = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<bool> staleFailTask = vm.BrowseTemplateAsync(() => pendingFail.Task);
+            vm.ClearFreezeState();
+            pendingFail.SetException(new COMException("Late elevated failure", unchecked((int)0x80004005)));
+            bool okStaleFail = await staleFailTask;
+            Check(!okStaleFail &&
+                  vm.MatchOutcomeKind == DevToolsMatchOutcomeKind.None &&
+                  string.IsNullOrEmpty(vm.MatchStatusText),
+                $"stale picker failure must not overwrite cleared state: kind={vm.MatchOutcomeKind}, status='{vm.MatchStatusText}'");
+
+            Check((await vm.ShutdownAsync()).Count == 0, "picker test shutdown");
         }
         finally
         {

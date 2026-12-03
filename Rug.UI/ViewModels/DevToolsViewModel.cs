@@ -624,6 +624,62 @@ public partial class DevToolsViewModel : ObservableObject
         MatchResultsChanged?.Invoke(this, _currentMatchHits);
     }
 
+    /// <summary>
+    /// Opens a template PNG picker via the caller-supplied delegate, fencing both completion and
+    /// failure against freeze-generation changes and host shutdown so picker exceptions (such as
+    /// COMException 0x80004005 when Windows.Storage.Pickers runs elevated) never escape UI handlers.
+    /// </summary>
+    public async Task<bool> BrowseTemplateAsync(Func<Task<string?>> pickTemplatePathAsync)
+    {
+        ArgumentNullException.ThrowIfNull(pickTemplatePathAsync);
+        if (_closing || !IsFrozen || FrozenSnapshot is not { } snapshot)
+        {
+            return false;
+        }
+
+        long expectedFreezeGen = snapshot.Generation;
+        try
+        {
+            string? pickedPath = await pickTemplatePathAsync();
+            if (_closing || !IsFrozen || FreezeGeneration != expectedFreezeGen || !ReferenceEquals(FrozenSnapshot, snapshot))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(pickedPath))
+            {
+                return false;
+            }
+
+            MatchTemplatePath = pickedPath;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (_closing || !IsFrozen || FreezeGeneration != expectedFreezeGen || !ReferenceEquals(FrozenSnapshot, snapshot))
+            {
+                return false;
+            }
+
+            ReportTemplatePickerFailure(ex);
+            return false;
+        }
+    }
+
+    public void ReportTemplatePickerFailure(Exception ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        if (_closing)
+        {
+            return;
+        }
+
+        ClearDisplayedMatchResults();
+        string msg = $"选择模板失败：{ex.Message}（若以管理员身份运行，系统文件选择器不可用，可直接输入或粘贴本地 PNG 路径）";
+        ApplyMatchTerminalStatus(DevToolsMatchOutcomeKind.Failed, msg);
+        Log(LogLevel.Error, "Match", msg);
+    }
+
     [RelayCommand]
     private Task RunMatchAsync() => RunTemplateMatchAsync();
 
@@ -756,6 +812,8 @@ public partial class DevToolsViewModel : ObservableObject
             {
                 bool isInvalidInput = templateSnapshot.ErrorKind is
                     PngSnapshotErrorKind.InvalidPath or
+                    PngSnapshotErrorKind.FileNotFound or
+                    PngSnapshotErrorKind.PathIsDirectory or
                     PngSnapshotErrorKind.FileTooLarge or
                     PngSnapshotErrorKind.InvalidPng or
                     PngSnapshotErrorKind.PixelsExceeded;

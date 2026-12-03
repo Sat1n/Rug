@@ -15,8 +15,10 @@ selected ROI scope, finite `[0, 1]` threshold defaulting to `0.8`), reusing `Rug
 `PngSnapshotValidator` and `TemplateMatchService.MatchFrameWithTemplateBytesAsync` over the frozen
 snapshot's original physical pixels. Hit boxes (`x, y, width, height, score`) render on
 `MatchOverlayCanvas` in Lime Green (`#FF00E676`) inside `PreviewRoot` (`Viewbox`), staying aligned
-across resizes without contaminating exported PNGs. Distinct status reporting covers `Matched`
-(with explicit 64-result cap warning), `NoMatch`, `InvalidInput`, and `Failed`; editing inputs or
+across resizes without contaminating exported PNGs. Distinct status reporting covers `Matched` (with explicit 64-result cap warning), `NoMatch`,
+`InvalidInput` (invalid threshold, missing/directory/corrupt/oversized template, missing ROI), and
+`Failed` (IO/permission read errors, `FileOpenPicker` failures caught cleanly via
+`BrowseTemplateAsync` without escaping `async void`, or native errors); editing inputs or
 leaving/resuming/rebinding/closing immediately invalidates stale results, while `_matchNativeGate`
 serializes native matches and `ShutdownAsync` drains active work (`match-drain`).
 

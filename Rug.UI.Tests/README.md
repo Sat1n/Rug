@@ -162,8 +162,10 @@ Debug/Release x64; see [5B-01 evidence](../docs/phase5/5B-01.md).
 ## 5B-02 DevTools frozen-frame template matching tests
 
 The default suite compiles `DevToolsTemplateMatchTests.cs` against the real `DevToolsViewModel`,
-`DevToolsFreezeRoi`, and `PngSnapshotValidator`, covering threshold parsing, invalid/corrupt/oversized/too-large-for-ROI
-templates, `NoMatch`, `Matched` with single-offset ROI coordinates, 64-result capacity warning,
+`DevToolsFreezeRoi`, and `PngSnapshotValidator`, covering threshold parsing, empty/missing/directory/corrupt/oversized/too-large-for-ROI
+templates (`InvalidInput`), locked-file IO read failure (`Failed`), controlled `FileOpenPicker`
+`COMException 0x80004005` fault handling & freeze-generation fencing (`BrowseTemplateAsync`),
+`NoMatch`, `Matched` with single-offset ROI coordinates, 64-result capacity warning,
 native dependency failure (`DllNotFoundException`), immediate result clearing on condition edits,
 single-concurrency native serialization (`maxConcurrent == 1`) with stale discard and subsequent
 request success, and pending-match invalidation + cleanup across resume, rebind, leave page, and
