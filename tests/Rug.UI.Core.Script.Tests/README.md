@@ -11,6 +11,11 @@ tags: [lua, tests, input]
 5C-01 adds `--checkpoint-break-tests` (also executed inside `--checkpoint-tests`,
 `CheckpointBreakTests.cs`), `--lifecycle-tests`, and real WinUI/Lua desktop acceptance
 `--checkpoint-break-ui <outputDir>` (`CheckpointBreakUiAcceptance.cs` + `CheckpointBreakUi.ps1`).
+
+5C-02 extends the same fixtures with `--checkpoint-step-tests` and
+`--checkpoint-step-ui <emptyOutputDir>`. The UI probe uses the actual
+green WGC scene, checks each retained coroutine boundary and reads the
+published checkpoint identity and config metadata at every stop.
 Controlled race regressions cover one-shot host arming, pause before Lua consumes `CheckpointResult`,
 local/config/`on_init=1`/single-delivery preservation, historical and pre-arm in-flight submissions,
 validation rejection, wait cancel/timeout before and after pause confirmation, dual-instance isolation

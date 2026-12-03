@@ -138,23 +138,52 @@ public sealed partial class TaskExecutionContext
         {
             if (HostAdmission?.IsClosed==true || _status is not (AutomationTaskStatus.Starting or AutomationTaskStatus.Running or AutomationTaskStatus.Paused) || Cancellation.IsCancellationRequested) return false;
             if (_pauseRequested || _status == AutomationTaskStatus.Paused) return true;
-            ClearCheckpointBreakLocked(onlyWaiting: true);
-            _beforePause = _status; _pauseRequested = true; _revision++;
-            _resume = Signal(); _pauseSignal.TrySetResult();
+            if (_checkpointBreak is { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: true } step)
+                InterruptStepLocked(step, CheckpointStepInterruption.Paused);
+            else
+                ClearCheckpointBreakLocked(onlyWaiting: true);
+            RequestPauseLocked();
         }
         Notify(); return true;
     }
 
-    internal bool Resume()
+    private void RequestPauseLocked()
     {
-        lock (_gate) if (HostAdmission?.IsClosed==true || _updateFrozen || _status != AutomationTaskStatus.Paused || !_pauseRequested) return false;
+        _beforePause = _status; _pauseRequested = true; _revision++;
+        _resume = Signal(); _pauseSignal.TrySetResult();
+    }
+
+    internal bool Resume(Guid? breakId = null) => RequestResume(breakId, stepTimeout: null);
+
+    internal bool StepCheckpoint(Guid breakId, TimeSpan timeout)
+    {
+        if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromMinutes(10))
+            throw new ArgumentOutOfRangeException(nameof(timeout), "Checkpoint step timeout must be within (0, 10m].");
+        return RequestResume(breakId, timeout);
+    }
+
+    private bool CanResumeLocked(Guid? breakId) =>
+        HostAdmission?.IsClosed != true && !_updateFrozen && _status == AutomationTaskStatus.Paused &&
+        _pauseRequested && !LifetimeToken.IsCancellationRequested && AuthorizationLease?.IsRevoked != true &&
+        LastError is null && (breakId is null ||
+            _checkpointBreak is { Stage: CheckpointBreakStage.PausedAtNode } paused && paused.BreakId == breakId);
+
+    private bool RequestResume(Guid? breakId, TimeSpan? stepTimeout)
+    {
+        TaskCompletionSource pause;
+        lock (_gate)
+        {
+            if (!CanResumeLocked(breakId)) return false;
+            pause = _resume;
+        }
         try { ValidateResume?.Invoke(); } // Service checks never run under the state lock.
         catch (Exception) when (Snapshot.Status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted)
         { return false; }
         lock (_gate)
         {
-            if (_status != AutomationTaskStatus.Paused || !_pauseRequested || Cancellation.IsCancellationRequested) return false;
-            if (_resumeRequested) return true;
+            if (!ReferenceEquals(_resume, pause) || !CanResumeLocked(breakId)) return false;
+            if (_resumeRequested) return breakId is null && _requestedStepTimeout is null;
+            _requestedStepTimeout = stepTimeout;
             _resumeRequested = true; _revision++; _resume.TrySetResult();
         }
         Notify(); return true;
@@ -206,15 +235,23 @@ public sealed partial class TaskExecutionContext
         }
         try { ValidateResume?.Invoke(); } // Explicit resume only, outside the transition lock.
         catch (InputUnavailableException) when (IsBusinessClosed) { throw new HostStopWakeCancellation(); }
+        (CheckpointBreakSnapshot Break, TaskCompletionSource Ended)? step = null;
+        TimeSpan? stepTimeout;
         lock (_gate)
         {
-            if (IsTerminalLocked()) throw new HostStopWakeCancellation();
+            if (IsTerminalLocked() || HostAdmission?.IsClosed == true || AuthorizationLease?.IsRevoked == true)
+                throw new HostStopWakeCancellation();
             token.ThrowIfCancellationRequested();
             if (_status != AutomationTaskStatus.Paused || !_resumeRequested) return;
+            stepTimeout = _requestedStepTimeout;
+            _requestedStepTimeout = null;
             _pauseRequested = _resumeRequested = false;
             ClearCheckpointBreakLocked();
+            // Publish the new wait under the same lock that opens business admission.
+            if (stepTimeout is { } duration) step = StartCheckpointWaitLocked(duration, isStep: true);
             _pauseSignal = Signal(); _status = _beforePause; _revision++; PulseActivation();
         }
+        if (step is { } armed) StartBreakTimeoutMonitor(armed.Break.BreakId, stepTimeout!.Value, armed.Ended);
         Runtime.Resume(); // Flag update only; Lua resumes in the existing serial driver.
         Notify();
     }

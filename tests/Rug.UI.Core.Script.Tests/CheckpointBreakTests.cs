@@ -78,7 +78,105 @@ internal static partial class CheckpointTests
         await BreakRuntimeUpdateContentionAsync();
         await BreakMultiInstanceUpdateRollbackAndLockOrderAsync();
         await BreakUnsupportedInstanceRejectedAsync();
+        await RunCheckpointStepAsync();
         Console.WriteLine("Checkpoint break PASS: one-shot host arm, pause-before-Lua-return, locals/config/on_init preserved, history/in-flight/reject/cancel/timeout/dual-instance/stop/revoke/resume/pause/update/rollback races");
+    }
+
+    public static async Task RunCheckpointStepAsync()
+    {
+        var validator = new SequenceValidator();
+        validator.RejectStep(2);
+        await using (var fixture = await Fixture.CreateAsync(script: BreakLoopScript))
+        {
+            fixture.Register = false;
+            fixture.OnReady = run => fixture.NodeRegistration = fixture.Registry.Register(
+                new(run.CheckpointMetadata!.Installation, run.CheckpointMetadata.PluginVersion,
+                    run.CheckpointMetadata.Code.ContentHash, "ready", 1, Array.AsReadOnly(new[] { "panel-ready" })), validator);
+            var run = await fixture.StartAsync();
+            var first = await PauseForStepAsync(fixture, run);
+            fixture.Bus.SetState(run.InstanceScope, "target_cycle", 4);
+            var entered = Signal();
+            var release = Signal();
+            var validate = run.ValidateResume!;
+            int calls = 0;
+            run.ValidateResume = () =>
+            {
+                if (Interlocked.Increment(ref calls) == 1)
+                {
+                    entered.TrySetResult();
+                    release.Task.GetAwaiter().GetResult();
+                }
+                validate();
+            };
+            var delayedResume = Task.Run(() => fixture.Scheduler.ResumeCheckpoint(run.Identity, first.BreakId));
+            try
+            {
+                await Bound(entered.Task);
+                Check(fixture.Scheduler.StepToNextCheckpoint(run.Identity, first.BreakId, TimeSpan.FromSeconds(5)), "step #1 rejected");
+                await Until(() => run.Snapshot.CheckpointBreak is { Stage: CheckpointBreakStage.PausedAtNode, IsStep: true });
+                var second = run.Snapshot.CheckpointBreak!;
+                Check(second is { NodeId: "ready", SubmissionSequence: 3 } && second.BreakId != first.BreakId &&
+                    validator.Calls == 3 && fixture.StoreState.GetState(run.InstanceScope, "after_count", 0) == 2,
+                    "failed validation hit the step, or the same-node commit was skipped");
+                release.TrySetResult();
+                Check(!await delayedResume.WaitAsync(TimeSpan.FromSeconds(3)), "late Resume released the newer pause");
+                Check(!fixture.Scheduler.StepToNextCheckpoint(run.Identity, first.BreakId, TimeSpan.FromSeconds(5)),
+                    "old BreakId started another step");
+                var choices = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(() =>
+                    fixture.Scheduler.StepToNextCheckpoint(run.Identity, second.BreakId, TimeSpan.FromSeconds(5)))));
+                Check(choices.Count(accepted => accepted) == 1, "double step did not accept exactly one choice");
+                Check(!fixture.Scheduler.ResumeCheckpoint(run.Identity, second.BreakId), "duplicate Resume won an accepted step");
+                await Until(() => run.Snapshot.CheckpointBreak is { Stage: CheckpointBreakStage.PausedAtNode, SubmissionSequence: 4 });
+                Check(fixture.StoreState.GetState(run.InstanceScope, "after_count", 0) == 3 &&
+                    fixture.StoreState.GetState(run.InstanceScope, "init_count", 0) == 1 &&
+                    fixture.StoreState.GetState(run.InstanceScope, "last_cfg_match", false), "step lost Lua state or ran beyond #3");
+                Check(fixture.Scheduler.ResumeCheckpoint(run.Identity, run.Snapshot.CheckpointBreak!.BreakId), "explicit Resume failed");
+                await Until(() => fixture.StoreState.GetState(run.InstanceScope, "after_count", 0) == 4);
+            }
+            finally { release.TrySetResult(); }
+        }
+
+        foreach (string interruption in new[] { "timeout", "pause", "stop", "revoke" })
+        {
+            await using var fixture = await Fixture.CreateAsync(script: BreakLoopScript);
+            var run = await fixture.StartAsync();
+            var peer = await fixture.StartAsync();
+            var first = await PauseForStepAsync(fixture, run);
+            var peerBreak = await PauseForStepAsync(fixture, peer);
+            Check(!fixture.Scheduler.StepToNextCheckpoint(peer.Identity, first.BreakId, TimeSpan.FromSeconds(2)),
+                "step crossed instance boundary");
+            var period = TimeSpan.FromMilliseconds(interruption == "timeout" ? 150 : 3000);
+            Check(fixture.Scheduler.StepToNextCheckpoint(run.Identity, first.BreakId, period), "interrupted step was not accepted");
+            await Until(() => run.Snapshot is { Status: AutomationTaskStatus.Running, CheckpointBreak: { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: true } });
+            if (interruption == "pause") Check(fixture.Scheduler.PauseTask(run.InstanceId), "manual Pause failed");
+            if (interruption == "stop") await Bound(fixture.Scheduler.StopTaskAsync(run.InstanceId));
+            if (interruption == "revoke") fixture.Authorization.Revoke(run.CheckpointMetadata!.Installation, [Permission.Checkpoint]);
+            if (interruption is "stop" or "revoke")
+            {
+                await Bound(run.Completion);
+                Check(run.Snapshot.CheckpointBreak is null && run.TaskStatus == AutomationTaskStatus.Stopped,
+                    "stop or revocation left a pending step");
+            }
+            else
+            {
+                var expected = interruption == "timeout" ? CheckpointStepInterruption.TimedOut : CheckpointStepInterruption.Paused;
+                await Until(() => run.Snapshot is { Status: AutomationTaskStatus.Paused,
+                    CheckpointBreak: { Stage: CheckpointBreakStage.StepInterrupted } missed } && missed.Interruption == expected);
+                Check(!fixture.Scheduler.ResumeCheckpoint(run.Identity, first.BreakId), "old pause survived a missed step");
+            }
+            if (interruption != "revoke")
+                Check(peer.Snapshot.CheckpointBreak == peerBreak, "step changed the peer pause");
+        }
+        Console.WriteLine("Checkpoint step PASS: same node #1 → #3 → #4 (#2 rejected), stale/duplicate decisions, timeout, Pause, Stop, revoke and isolation");
+    }
+
+    private static async Task<CheckpointBreakSnapshot> PauseForStepAsync(Fixture fixture, TaskExecutionContext run)
+    {
+        await Until(() => run.TaskStatus == AutomationTaskStatus.Running);
+        Check(fixture.Scheduler.ArmPauseAtNextCheckpoint(run.Identity).Status == CheckpointBreakRequestStatus.Accepted, "initial arm failed");
+        fixture.Bus.SetState(run.InstanceScope, "target_cycle", 1);
+        await Until(() => run.Snapshot.CheckpointBreak is { Stage: CheckpointBreakStage.PausedAtNode, SubmissionSequence: 1 });
+        return run.Snapshot.CheckpointBreak!;
     }
 
     private static async Task BreakHappyPathAndLocalPreservationAsync()

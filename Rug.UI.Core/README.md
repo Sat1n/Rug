@@ -29,6 +29,10 @@ coordinator locks and the per-plugin startup/reload lease so rolled-back or earl
 multi-instance update preparations retain surviving waits and observers never block same-plugin
 leases). Isolated trusted fixture: `CheckpointSamples.BreakNode` (`plugins/checkpoint_break_probe`).
 
+[5C-02](../docs/phase5/5C-02.md) adds BreakId-bound checkpoint step and Resume.
+The same serial driver arms the new wait before reopening admission. A missed
+step requests a normal drained pause. See the [lifecycle contract](Lifecycle.md#step-from-a-verified-checkpoint).
+
 5B-02 extracts 5A-03's single-read bounded PNG validator (`16 MiB` file cap, `8,192` max edge,
 `16,777,216` decoded pixels, CRC-32/chunk/zlib/scanline-filter checks) into
 [PngSnapshotValidator](Services/PngSnapshotValidator.cs#class:PngSnapshotValidator) (shared by

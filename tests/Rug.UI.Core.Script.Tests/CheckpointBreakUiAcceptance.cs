@@ -7,7 +7,7 @@ using Rug.UI.Core.Native;
 
 internal static class CheckpointBreakUiAcceptance
 {
-    public static async Task RunAsync(string outputRoot)
+    public static async Task RunAsync(string outputRoot, bool step = false)
     {
         DirectoryInfo? repo = new(AppContext.BaseDirectory);
         while (repo is not null && !File.Exists(Path.Combine(repo.FullName, "Rug.UI", "Rug.UI.csproj")))
@@ -16,10 +16,12 @@ internal static class CheckpointBreakUiAcceptance
 
         string config = AppContext.BaseDirectory.Contains("\\Release\\", StringComparison.OrdinalIgnoreCase) ? "Release" : "Debug";
         string root = Path.GetFullPath(outputRoot);
-        if (Directory.Exists(root)) Directory.Delete(root, true);
+        if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any())
+            throw new IOException("Use an empty evidence directory.");
         Directory.CreateDirectory(root);
 
         var logLines = new List<string>();
+        var checkpoints = new List<JsonElement>();
         void Log(string text)
         {
             logLines.Add(text);
@@ -30,11 +32,18 @@ internal static class CheckpointBreakUiAcceptance
         Directory.CreateDirectory(pluginDir);
         foreach (string file in new[] { "manifest.json", "main.lua", "ui.json" })
             File.Copy(Path.Combine(repo.FullName, "plugins", "checkpoint_break_probe", file), Path.Combine(pluginDir, file));
+        if (step)
+            await File.WriteAllTextAsync(Path.Combine(pluginDir, "config.json"),
+                """
+                {"fields":[{"key":"checkpoint_step_demo","type":"CheckBox","default":true},
+                {"key":"probe_marker","type":"TextBox","default":"5c02"}]}
+                """);
 
         string appPath = Path.Combine(repo.FullName, "Rug.UI", "bin", "x64", config, "net10.0-windows10.0.22621.0", "win-x64", "Rug.UI.exe");
         if (!File.Exists(appPath)) throw new FileNotFoundException("Built Rug.UI.exe not found: " + appPath);
 
-        Log($"5C-01 ACCEPTANCE START config={config} root={root}");
+        string task = step ? "5C-02" : "5C-01";
+        Log($"{task} ACCEPTANCE START config={config} root={root}");
 
         using var target = new RecoveryDiagnosticWindow();
         nint hwnd = await target.Ready;
@@ -53,6 +62,7 @@ internal static class CheckpointBreakUiAcceptance
         start.Environment["RUG_CHECKPOINT_ROOT"] = Path.Combine(root, "records");
         start.Environment["RUG_TRACE_ROOT"] = Path.Combine(root, "traces");
         start.Environment["RUG_ANOMALY_ROOT"] = Path.Combine(root, "anomalies");
+        start.Environment["LocalSettingsOptions__ApplicationDataFolder"] = Path.Combine(root, "appdata");
         start.Environment["Logging__LogLevel__Rug.UI.Core.Services.LuaRuntime"] = "Information";
 
         var allHostLines = new ConcurrentQueue<string>();
@@ -110,6 +120,7 @@ internal static class CheckpointBreakUiAcceptance
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
+            ps.Environment["RUG_CHECKPOINT_STEP_PROBE"] = step ? "1" : "0";
             foreach (string arg in new[]
             {
                 "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath,
@@ -137,21 +148,40 @@ internal static class CheckpointBreakUiAcceptance
                 Log($"PAUSED_ASSERT before={beforeWhilePaused} after={afterWhilePaused} init={initWhilePaused}");
                 if (beforeWhilePaused != 1 || afterWhilePaused != 0 || initWhilePaused != 1)
                     throw new InvalidOperationException($"Unexpected counts while paused: before={beforeWhilePaused}, after={afterWhilePaused}, init={initWhilePaused}\n{string.Join("\n", pausedSnapshot)}");
+                if (step) RecordCheckpoint(1);
                 await File.WriteAllTextAsync(pausedVerifiedSignal, "ok", Encoding.UTF8);
+
+                if (step)
+                {
+                    foreach (int sequence in new[] { 2, 3 })
+                    {
+                        await WaitForFileAsync(Path.Combine(root, $"step-{sequence}.signal"), probe, psOut, psErr, TimeSpan.FromSeconds(20));
+                        var current = probeLines.ToArray();
+                        int delivered = current.Count(line => line.Contains("STEP_DELIVERED", StringComparison.Ordinal));
+                        int ready = current.Count(line => line.Contains($"STEP_READY seq={sequence}", StringComparison.Ordinal));
+                        if (ready != 1 || delivered != sequence - 2 ||
+                            current.Count(line => line.Contains("AFTER count=1 seq=1", StringComparison.Ordinal)) != 1)
+                            throw new InvalidOperationException($"Unexpected Lua progress at checkpoint #{sequence}: ready={ready}, delivered={delivered}");
+                        RecordCheckpoint(sequence);
+                        Log($"STEP_ASSERT seq={sequence} ready={ready} delivered={delivered} after-final=0");
+                        await File.WriteAllTextAsync(Path.Combine(root, $"step-{sequence}-verified.signal"), "ok", Encoding.UTF8);
+                    }
+                }
 
                 // Wait for UIA to click Resume, then wait for AFTER count=1 with preserved locals.
                 await WaitForFileAsync(resumedSignal, probe, psOut, psErr, TimeSpan.FromSeconds(25));
                 var afterWatch = Stopwatch.StartNew();
                 while (afterWatch.Elapsed < TimeSpan.FromSeconds(10))
                 {
-                    if (probeLines.Any(l => l.Contains("[checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1", StringComparison.Ordinal)))
+                    if (probeLines.Any(l => l.Contains(step ? "STEP_DELIVERED seq=3 count=3 token=keep-local-5c01 config=5c02" :
+                        "[checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1", StringComparison.Ordinal)))
                         break;
                     await Task.Delay(50);
                 }
                 var resumedSnapshot = probeLines.ToArray();
                 int afterResumed = resumedSnapshot.Count(l => l.Contains("[checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1", StringComparison.Ordinal));
                 Log($"RESUMED_ASSERT afterMatched={afterResumed}");
-                if (afterResumed != 1)
+                if (afterResumed != 1 || step && !resumedSnapshot.Any(l => l.Contains("STEP_DELIVERED seq=3 count=3 token=keep-local-5c01 config=5c02", StringComparison.Ordinal)))
                     throw new InvalidOperationException($"Expected AFTER with preserved locals after Resume, got {afterResumed}\n{string.Join("\n", resumedSnapshot)}");
                 await File.WriteAllTextAsync(afterVerifiedSignal, "ok", Encoding.UTF8);
 
@@ -196,7 +226,7 @@ internal static class CheckpointBreakUiAcceptance
         int initFinal = finalProbe.Count(l => l.Contains("[checkpoint-break-probe] INIT count=1", StringComparison.Ordinal));
         int beforeFinal = finalProbe.Count(l => l.Contains("[checkpoint-break-probe] BEFORE count=1 after=0 token=keep-local-5c01", StringComparison.Ordinal));
         int afterFinal = finalProbe.Count(l => l.Contains("[checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1", StringComparison.Ordinal));
-        int stopFinal = finalProbe.Count(l => l.Contains("[checkpoint-break-probe] STOP before=1 after=1 init=1", StringComparison.Ordinal));
+        int stopFinal = finalProbe.Count(l => l.Contains($"[checkpoint-break-probe] STOP before=1 after={(step ? 3 : 1)} init=1", StringComparison.Ordinal));
         int faultedFinal = finalProbe.Count(l => l.Contains("faulted", StringComparison.OrdinalIgnoreCase));
 
         var match = Regex.Match(uiStdout, @"CHECKPOINT_BREAK_UI_PASS\s+node=(?<node>\S+)\s+seq=(?<seq>\d+)\s+status='(?<status>[^']+)'");
@@ -209,9 +239,12 @@ internal static class CheckpointBreakUiAcceptance
         if (initFinal != 1 || beforeFinal != 1 || afterFinal != 1 || stopFinal != 1 || faultedFinal != 0 || hostExitCode != 0)
             throw new InvalidOperationException(
                 $"Final verification failed: init={initFinal}, before={beforeFinal}, after={afterFinal}, stop={stopFinal}, faulted={faultedFinal}, hostExitCode={hostExitCode}");
+        if (step && new[] { 2, 3 }.Any(seq => finalProbe.Count(l =>
+            l.Contains($"STEP_DELIVERED seq={seq} count={seq} token=keep-local-5c01 config=5c02", StringComparison.Ordinal)) != 1))
+            throw new InvalidOperationException("A stepped continuation did not execute exactly once.");
 
         Log($"FINAL_VERIFIED config={config} node={uiNode} seq={uiSeq} uiStatus='{uiStatus}' paused=(before={beforeWhilePaused},after={afterWhilePaused}) final=(init={initFinal},before={beforeFinal},after={afterFinal},stop={stopFinal}) localsPreserved=true hostExitCode={hostExitCode}");
-        Log($"5C-01 ACCEPTANCE PASS config={config}");
+        Log($"{task} ACCEPTANCE PASS config={config}");
 
         await File.WriteAllLinesAsync(Path.Combine(root, "acceptance.log"), logLines, Encoding.UTF8);
         var summary = new
@@ -230,10 +263,24 @@ internal static class CheckpointBreakUiAcceptance
             localsPreserved = true,
             uiExitCode,
             hostExitCode,
+            checkpoints,
             probeLogs = finalProbe
         };
         await File.WriteAllTextAsync(Path.Combine(root, "result.json"),
             JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+
+        void RecordCheckpoint(int sequence)
+        {
+            string file = Directory.GetFiles(Path.Combine(root, "records"), "*.json").Single();
+            using var envelope = JsonDocument.Parse(File.ReadAllText(file));
+            var record = envelope.RootElement.GetProperty("record");
+            if (record.GetProperty("submissionSequence").GetInt64() != sequence ||
+                record.GetProperty("nodeId").GetString() != "panel-ready" ||
+                checkpoints.Count > 0 && new[] { "sourceInstanceId", "sourceRunGeneration", "configHash", "configRevision" }
+                    .Any(name => record.GetProperty(name).GetRawText() != checkpoints[0].GetProperty(name).GetRawText()))
+                throw new InvalidOperationException($"Checkpoint #{sequence} had the wrong node, identity, or config.");
+            checkpoints.Add(record.Clone());
+        }
     }
 
     private static async Task WaitForFileAsync(string path, Process probe, Task<string> psOut, Task<string> psErr, TimeSpan timeout)

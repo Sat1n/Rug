@@ -463,6 +463,16 @@ public sealed partial class TaskScheduler : ITaskScheduler
         context.Identity == identity &&
         context.CancelCheckpointBreak(identity, breakId);
 
+    public bool StepToNextCheckpoint(RunIdentity identity, Guid breakId, TimeSpan timeout) =>
+        SupportsCheckpointPause(identity) &&
+        _instances.TryGetValue(identity.InstanceId, out var context) &&
+        context.Identity == identity && context.StepCheckpoint(breakId, timeout);
+
+    public bool ResumeCheckpoint(RunIdentity identity, Guid breakId) =>
+        !_disposed && !_hostAdmission.IsClosed &&
+        _instances.TryGetValue(identity.InstanceId, out var context) &&
+        context.Identity == identity && context.Resume(breakId);
+
     public async Task StopTaskAsync(Guid instanceId)
     {
         if (!_instances.TryGetValue(instanceId, out TaskExecutionContext? context)) return;

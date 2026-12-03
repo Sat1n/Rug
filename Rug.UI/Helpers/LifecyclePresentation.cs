@@ -32,7 +32,9 @@ internal static class LifecyclePresentation
         {
             return cp.Stage switch
             {
-                CheckpointBreakStage.WaitingCheckpoint => "等待检查点",
+                CheckpointBreakStage.WaitingCheckpoint => cp.IsStep ? "步进中 · 等待检查点" : "等待检查点",
+                CheckpointBreakStage.StepInterrupted =>
+                    $"{Caption(snapshot)} · {(cp.Interruption == CheckpointStepInterruption.TimedOut ? "步进超时，" : "")}未命中目标检查点",
                 CheckpointBreakStage.Pausing => cp.NodeId is not null && cp.SubmissionSequence is { } seq
                     ? $"正在暂停 · {cp.NodeId} · 提交 #{seq}"
                     : "正在暂停",

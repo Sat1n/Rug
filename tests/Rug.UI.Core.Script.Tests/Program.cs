@@ -92,6 +92,8 @@ if (args.Contains("--runtime-switch-ui")) { await RuntimeUpdateUi.RunAsync("Swit
 if (args.Contains("--runtime-switch-manual")) { await RuntimeUpdateUi.RunSwitchManualAsync(); return; }
 if (args.Contains("--checkpoint-child-read")) { await CheckpointTests.ChildReadAsync(args); return; }
 if (args.Contains("--checkpoint-break-tests")) { await CheckpointTests.RunCheckpointBreakAsync(); return; }
+if (args.Contains("--checkpoint-step-tests")) { await CheckpointTests.RunCheckpointStepAsync(); return; }
+if (args is ["--checkpoint-step-ui", var stepOutput]) { await CheckpointBreakUiAcceptance.RunAsync(stepOutput, step: true); return; }
 if (args.Contains("--checkpoint-break-ui")) { await CheckpointBreakUiAcceptance.RunAsync(args.Length > 1 ? args[1] : Path.Combine(Environment.CurrentDirectory, "artifacts", "5c01-evidence", "live")); return; }
 if (args.Contains("--lifecycle-tests")) { await LifecycleTests.RunAsync(); return; }
 if (args.Contains("--checkpoint-tests")) { await CheckpointTests.RunAsync(); return; }

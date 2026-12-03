@@ -43,4 +43,6 @@ public interface ITaskScheduler : IAsyncDisposable
     CheckpointBreakOutcome ArmPauseAtNextCheckpoint(RunIdentity identity, TimeSpan? timeout = null) =>
         new(CheckpointBreakRequestStatus.Unavailable, Reason: "Checkpoint pause is unavailable.");
     bool CancelPauseAtNextCheckpoint(RunIdentity identity, Guid? breakId = null) => false;
+    bool StepToNextCheckpoint(RunIdentity identity, Guid breakId, TimeSpan timeout) => false;
+    bool ResumeCheckpoint(RunIdentity identity, Guid breakId) => false;
 }

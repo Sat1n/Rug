@@ -417,12 +417,15 @@ public sealed partial class MainWindow : WindowEx
         })) Interlocked.Exchange(ref _lifecycleRefreshQueued, 0);
     }
 
+    private LifecycleSnapshot? _displayedLifecycle;
+
     private void RefreshLifecycle()
     {
         if (_closingInput) return;
         LifecycleSnapshot? snapshot = _selectedInstanceId is { } id ? _scheduler?.GetLifecycle(id) : null;
         if (snapshot is not null && !string.Equals(snapshot.Identity.PluginId, _activePlugin, StringComparison.OrdinalIgnoreCase))
             snapshot = null;
+        _displayedLifecycle = snapshot;
         LifecycleStatus.Text = Rug.UI.Helpers.LifecyclePresentation.Caption(snapshot);
         if (snapshot?.Recovery is { } recovery && snapshot.Status is AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman)
             LifecycleStatus.Text += " · " + recovery.Reason;
@@ -439,7 +442,9 @@ public sealed partial class MainWindow : WindowEx
             snapshot is not null && string.Equals(_updateView.Installation.PluginId, snapshot.Identity.PluginId, StringComparison.OrdinalIgnoreCase);
         PauseAtCheckpointButton.IsEnabled = supportsCheckpointPause && !updateBlocksBreak &&
             snapshot is { Status: AutomationTaskStatus.Running, PauseRequested: false, CheckpointBreak: null };
-        CancelCheckpointPauseButton.IsEnabled = snapshot is { CheckpointBreak.Stage: CheckpointBreakStage.WaitingCheckpoint };
+        CancelCheckpointPauseButton.IsEnabled = snapshot is { CheckpointBreak: { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: false } };
+        StepCheckpointButton.IsEnabled = supportsCheckpointPause && !updateBlocksBreak &&
+            snapshot is { Status: AutomationTaskStatus.Paused, ResumeRequested: false, CheckpointBreak.Stage: CheckpointBreakStage.PausedAtNode };
         string breakText = Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(snapshot, supportsCheckpointPause);
         if (_checkpointBreakNote is not null && snapshot?.Identity == _checkpointBreakNoteIdentity)
             breakText = _checkpointBreakNote;
@@ -500,7 +505,36 @@ public sealed partial class MainWindow : WindowEx
     }
 
     private async void PauseInstance_Click(object sender, RoutedEventArgs args) => await LifecycleCommandAsync(AutomationOperation.Pause);
-    private async void ResumeInstance_Click(object sender, RoutedEventArgs args) => await LifecycleCommandAsync(AutomationOperation.Resume);
+    private async void ResumeInstance_Click(object sender, RoutedEventArgs args)
+    {
+        if (_displayedLifecycle is { CheckpointBreak: { Stage: CheckpointBreakStage.PausedAtNode } paused } snapshot)
+        {
+            ApplyCheckpointDecision(snapshot, paused.BreakId, step: false);
+            return;
+        }
+        await LifecycleCommandAsync(AutomationOperation.Resume);
+    }
+
+    private void StepCheckpoint_Click(object sender, RoutedEventArgs args)
+    {
+        if (_displayedLifecycle is { CheckpointBreak: { Stage: CheckpointBreakStage.PausedAtNode } paused } snapshot)
+            ApplyCheckpointDecision(snapshot, paused.BreakId, step: true);
+    }
+
+    private void ApplyCheckpointDecision(LifecycleSnapshot snapshot, Guid breakId, bool step)
+    {
+        if (_closingInput || _scheduler is null || _selectedInstanceId != snapshot.Identity.InstanceId ||
+            !string.Equals(_activePlugin, snapshot.Identity.PluginId, StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            bool accepted = step
+                ? _scheduler.StepToNextCheckpoint(snapshot.Identity, breakId, TimeSpan.FromSeconds(60))
+                : _scheduler.ResumeCheckpoint(snapshot.Identity, breakId);
+            if (!accepted) ReloadStatus.Text = "检查点暂停已变化，或当前无法继续";
+        }
+        catch (Exception error) { ReloadStatus.Text = "检查点继续失败 · " + error.Message; }
+        finally { RefreshLifecycle(); }
+    }
     private async void StopInstance_Click(object sender, RoutedEventArgs args)
     {
         Guid action = Guid.NewGuid();

@@ -1,4 +1,6 @@
 #nullable enable
+using System.Diagnostics;
+
 namespace Rug.UI.Core.Models;
 
 public sealed partial class TaskExecutionContext
@@ -6,6 +8,9 @@ public sealed partial class TaskExecutionContext
     private CheckpointBreakSnapshot? _checkpointBreak;
     private long _breakAfterSequence;
     private TaskCompletionSource _breakWaitEnded = Completed();
+    private long _breakStarted;
+    private TimeSpan? _breakTimeout;
+    private TimeSpan? _requestedStepTimeout;
 
     internal CheckpointBreakOutcome ArmCheckpointBreak(RunIdentity identity, TimeSpan? timeout = null)
     {
@@ -22,18 +27,14 @@ public sealed partial class TaskExecutionContext
                 return new(CheckpointBreakRequestStatus.InvalidState, Reason: "Instance is closing, revoked, or faulted.");
             if (_updateId is not null || _updateFrozen)
                 return new(CheckpointBreakRequestStatus.Busy, Reason: "Runtime update is active for this instance.");
-            if (_checkpointBreak is { Stage: CheckpointBreakStage.WaitingCheckpoint } waiting)
+            if (_checkpointBreak is { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: false } waiting)
                 return new(CheckpointBreakRequestStatus.AlreadyWaiting, waiting, "Already waiting for next verified checkpoint.");
-            if (_checkpointBreak is { Stage: CheckpointBreakStage.Pausing or CheckpointBreakStage.PausedAtNode } pausing)
+            if (_checkpointBreak is { } pausing)
                 return new(CheckpointBreakRequestStatus.Busy, pausing, "Pause at checkpoint is already active.");
             if (_status != AutomationTaskStatus.Running || _pauseRequested)
                 return new(CheckpointBreakRequestStatus.InvalidState, Reason: "Instance must be Running before arming checkpoint pause.");
 
-            Guid breakId = Guid.NewGuid();
-            DateTimeOffset? deadline = timeout is { } t ? DateTimeOffset.UtcNow + t : null;
-            _breakAfterSequence = _checkpointSequence;
-            ended = _breakWaitEnded = Signal();
-            created = _checkpointBreak = new(breakId, CheckpointBreakStage.WaitingCheckpoint, DeadlineUtc: deadline);
+            (created, ended) = StartCheckpointWaitLocked(timeout, isStep: false);
             _revision++;
         }
         if (timeout is { } waitTimeout) StartBreakTimeoutMonitor(created.BreakId, waitTimeout, ended);
@@ -41,13 +42,27 @@ public sealed partial class TaskExecutionContext
         return new(CheckpointBreakRequestStatus.Accepted, created);
     }
 
+    private (CheckpointBreakSnapshot Break, TaskCompletionSource Ended) StartCheckpointWaitLocked(TimeSpan? timeout, bool isStep)
+    {
+        _breakStarted = Stopwatch.GetTimestamp();
+        _breakTimeout = timeout;
+        _breakAfterSequence = _checkpointSequence;
+        _breakWaitEnded = Signal();
+        _checkpointBreak = new(Guid.NewGuid(), CheckpointBreakStage.WaitingCheckpoint,
+            DeadlineUtc: timeout is { } duration ? DateTimeOffset.UtcNow + duration : null, IsStep: isStep);
+        return (_checkpointBreak, _breakWaitEnded);
+    }
+
+    private bool BreakExpiredLocked() =>
+        _breakTimeout is { } timeout && Stopwatch.GetElapsedTime(_breakStarted) >= timeout;
+
     internal bool CancelCheckpointBreak(RunIdentity identity, Guid? breakId = null)
     {
         bool changed = false;
         lock (_gate)
         {
             if (Identity != identity) return false;
-            if (_checkpointBreak is not { Stage: CheckpointBreakStage.WaitingCheckpoint } active) return false;
+            if (_checkpointBreak is not { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: false } active) return false;
             if (breakId is { } expected && active.BreakId != expected) return false;
             _checkpointBreak = null;
             _breakWaitEnded.TrySetResult();
@@ -74,11 +89,9 @@ public sealed partial class TaskExecutionContext
             if (attempt.BreakId != active.BreakId || attempt.Source != Identity) return false;
             if (record.SubmissionSequence <= _breakAfterSequence) return false;
             if (record.SourceInstanceId != InstanceId || record.SourceRunGeneration != RunGeneration) return false;
-            if (active.DeadlineUtc is { } deadline && DateTimeOffset.UtcNow >= deadline)
+            if (BreakExpiredLocked())
             {
-                _checkpointBreak = null;
-                _breakWaitEnded.TrySetResult();
-                _revision++;
+                ExpireCheckpointWaitLocked(active);
                 expired = true;
             }
             else
@@ -92,11 +105,7 @@ public sealed partial class TaskExecutionContext
                     DeadlineUtc = null
                 };
                 _breakWaitEnded.TrySetResult();
-                _beforePause = _status;
-                _pauseRequested = true;
-                _resume = Signal();
-                _pauseSignal.TrySetResult();
-                _revision++;
+                RequestPauseLocked();
                 hit = true;
             }
         }
@@ -107,8 +116,31 @@ public sealed partial class TaskExecutionContext
     private Guid? ActiveCheckpointBreakIdLocked()
     {
         if (_checkpointBreak is not { Stage: CheckpointBreakStage.WaitingCheckpoint } active) return null;
-        if (active.DeadlineUtc is { } deadline && DateTimeOffset.UtcNow >= deadline) return null;
+        if (BreakExpiredLocked()) return null;
         return active.BreakId;
+    }
+
+    private void InterruptStepLocked(CheckpointBreakSnapshot step, CheckpointStepInterruption reason)
+    {
+        _checkpointBreak = step with
+        {
+            Stage = CheckpointBreakStage.StepInterrupted, DeadlineUtc = null, Interruption = reason
+        };
+        _breakWaitEnded.TrySetResult();
+    }
+
+    private void ExpireCheckpointWaitLocked(CheckpointBreakSnapshot active)
+    {
+        if (active.IsStep)
+        {
+            InterruptStepLocked(active, CheckpointStepInterruption.TimedOut);
+            RequestPauseLocked();
+        }
+        else
+        {
+            ClearCheckpointBreakLocked();
+            _revision++;
+        }
     }
 
     private bool ClearCheckpointBreakLocked(bool onlyWaiting = false)
@@ -122,15 +154,27 @@ public sealed partial class TaskExecutionContext
 
     private void StartBreakTimeoutMonitor(Guid breakId, TimeSpan timeout, TaskCompletionSource ended)
     {
-        _ = Task.Run(async () =>
+        _ = MonitorAsync();
+        async Task MonitorAsync()
         {
             using var delayCts = new CancellationTokenSource();
             Task delay = Task.Delay(timeout, delayCts.Token);
             Task winner = await Task.WhenAny(delay, ended.Task, StopSignal).ConfigureAwait(false);
-            if (winner == delay)
-                CancelCheckpointBreak(Identity, breakId);
-            else
+            if (winner != delay)
+            {
                 delayCts.Cancel();
-        });
+                return;
+            }
+            lock (_gate)
+            {
+                if (_checkpointBreak is not { Stage: CheckpointBreakStage.WaitingCheckpoint } active ||
+                    active.BreakId != breakId || _pauseRequested ||
+                    HostAdmission?.IsClosed == true || IsTerminalLocked() || LifetimeToken.IsCancellationRequested ||
+                    AuthorizationLease?.IsRevoked == true || LastError is not null ||
+                    _status != AutomationTaskStatus.Running) return;
+                ExpireCheckpointWaitLocked(active);
+            }
+            Notify();
+        }
     }
 }

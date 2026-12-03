@@ -1,5 +1,6 @@
 ﻿param([int]$AppProcessId, [long]$TargetHwnd, [string]$SignalDirectory)
 $ErrorActionPreference = 'Stop'
+$Step = $env:RUG_CHECKPOINT_STEP_PROBE -eq '1'
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName UIAutomationClient
@@ -173,6 +174,18 @@ try {
  # Confirm UI is still paused right before clicking Resume
  $stillPaused = (Await-ById 'HostCheckpointBreakStatus').Current.Name
  if ($stillPaused -ne $pausedStatus) { throw "Status drifted while paused: '$stillPaused' vs '$pausedStatus'" }
+
+ if ($Step) {
+  foreach ($nextSequence in 2, 3) {
+   Invoke-Element (Await-ById 'HostStepCheckpointButton') 'HostStepCheckpointButton'
+   $stepping = Await-IdNamePattern 'HostCheckpointBreakStatus' '^步进中 · 等待检查点$'
+   Write-Output "STAGE stepping target=$nextSequence status='$stepping'"
+   $nodeStatus = Await-IdNamePattern 'HostCheckpointBreakStatus' "^已暂停于节点 panel-ready · 提交 #$nextSequence$"
+   Write-Output "STAGE stepped seq=$nextSequence status='$nodeStatus'"
+   [IO.File]::WriteAllText((Join-Path $SignalDirectory "step-$nextSequence.signal"), $nodeStatus)
+   Await-SignalFile (Join-Path $SignalDirectory "step-$nextSequence-verified.signal")
+  }
+ }
 
  # Explicit user Resume via existing Resume button
  Invoke-Element $resumeBtn 'Resume instance'

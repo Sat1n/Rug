@@ -18,6 +18,11 @@ Lua coroutine. Selection switches re-query by active plugin and `InstanceId` wit
 overwrite, and [App.xaml.cs](App.xaml.cs#class:App) registers the embedded exact-hash
 `checkpoint_break_probe` sample node.
 
+[5C-02](../docs/phase5/5C-02.md) adds **「步进到下一检查点」** at confirmed
+checkpoint pauses. It displays the active wait, the next committed node and
+submission number, or the actual ordinary pause state if the step missed.
+The existing **「恢复」** button keeps normal continuation semantics.
+
 [5B-03](../docs/phase5/5B-03.md) extends [TraceViewerPage](Views/TraceViewerPage.xaml.cs#class:TraceViewerPage)
 and [TracePresentation](Helpers/TracePresentation.cs#class:TracePresentation) with read-only
 one-click operation replay (**「查看本次操作」**, reusing active `hostSessionId` and `traceId`):

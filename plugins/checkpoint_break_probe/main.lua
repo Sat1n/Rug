@@ -12,6 +12,8 @@ function on_tick()
   end
   rug.sleep(2500)
   local local_token = 'keep-local-5c01'
+  local step_demo = rug.get_config('checkpoint_step_demo') == true
+  local marker = rug.get_config('probe_marker')
   local seq = (rug.get_state('before_count') or 0) + 1
   rug.set_state('before_count', seq)
   rug.log('[checkpoint-break-probe] BEFORE count=' .. seq .. ' after=' .. (rug.get_state('after_count') or 0) .. ' token=' .. local_token)
@@ -19,8 +21,20 @@ function on_tick()
   assert(saved.status == 'committed', saved.error)
   local after = (rug.get_state('after_count') or 0) + 1
   rug.set_state('after_count', after)
-  rug.set_state('done', true)
   rug.log('[checkpoint-break-probe] AFTER count=' .. after .. ' seq=' .. seq .. ' token=' .. local_token .. ' status=' .. saved.status .. ' init=' .. (rug.get_state('init_count') or 0))
+  if step_demo then
+    for next_seq = 2, 3 do
+      rug.sleep(750)
+      rug.log('[checkpoint-break-probe] STEP_READY seq=' .. next_seq)
+      local next_saved = rug.checkpoint.commit('panel-ready', '{"position":"after-panel-ready","ready":true}', '["panel-ready"]')
+      assert(next_saved.status == 'committed', next_saved.error)
+      assert(local_token == 'keep-local-5c01' and marker == '5c02' and marker == rug.get_config('probe_marker'))
+      after = after + 1
+      rug.set_state('after_count', after)
+      rug.log('[checkpoint-break-probe] STEP_DELIVERED seq=' .. next_seq .. ' count=' .. after .. ' token=' .. local_token .. ' config=' .. marker)
+    end
+  end
+  rug.set_state('done', true)
 end
 function on_stop()
   rug.log('[checkpoint-break-probe] STOP before=' .. (rug.get_state('before_count') or 0) .. ' after=' .. (rug.get_state('after_count') or 0) .. ' init=' .. (rug.get_state('init_count') or 0))

@@ -15,10 +15,12 @@ public sealed record CheckpointResult(string Status, CheckpointError Error = Che
     internal CheckpointUpdateAttempt? UpdateAttempt { get; init; }
 }
 internal sealed record CheckpointUpdateAttempt(Guid AttemptId, RunIdentity Source, Guid? UpdateId, Guid? BreakId = null);
-public enum CheckpointBreakStage { None, WaitingCheckpoint, Pausing, PausedAtNode }
+public enum CheckpointBreakStage { None, WaitingCheckpoint, Pausing, PausedAtNode, StepInterrupted }
+public enum CheckpointStepInterruption { TimedOut, Paused }
 public enum CheckpointBreakRequestStatus { Accepted, AlreadyWaiting, Unavailable, InvalidState, NotFound, Busy }
 public sealed record CheckpointBreakSnapshot(Guid BreakId, CheckpointBreakStage Stage,
-    string? NodeId = null, long? SubmissionSequence = null, Guid? CheckpointId = null, DateTimeOffset? DeadlineUtc = null);
+    string? NodeId = null, long? SubmissionSequence = null, Guid? CheckpointId = null, DateTimeOffset? DeadlineUtc = null,
+    bool IsStep = false, CheckpointStepInterruption? Interruption = null);
 public sealed record CheckpointBreakOutcome(CheckpointBreakRequestStatus Status,
     CheckpointBreakSnapshot? Break = null, string? Reason = null);
 public enum CheckpointReadStatus
