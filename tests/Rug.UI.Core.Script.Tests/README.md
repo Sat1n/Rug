@@ -8,6 +8,13 @@ tags: [lua, tests, input]
 
 # Lua coroutine bridge tests
 
+5B-03 `--trace-operation-replay-acceptance <outputDir>` runs the controlled visual sample's
+`stable` (confirmed `RoiConsistent`, `1/1` clicks) and `changed` (rejected `SceneChanged`, `0/0`
+clicks) scenes while keeping each live `CaptureGeometryDiagnosticWindow` open across real WinUI
+read-only operation replay (`TraceOperationReplayUi.ps1`), cross-checking every step against real
+`rug.exe trace inspect --operation-id` and verifying zero target input count drift and unchanged
+historical trace file SHA-256 hashes. See [5B-03 evidence](../../docs/phase5/5B-03.md).
+
 4A-05 [real VLM/window sample](../../docs/phase4/4A-05.md) has an explicit
 PowerShell entry. Its offline rule-scope check runs via `--vlm-recovery-tests`.
 

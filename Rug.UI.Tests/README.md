@@ -171,3 +171,14 @@ single-concurrency native serialization (`maxConcurrent == 1`) with stale discar
 request success, and pending-match invalidation + cleanup across resume, rebind, leave page, and
 host shutdown (`match-drain`). Interactive WinUI + `rug.exe` acceptance is driven by
 `DevToolsTemplateMatchUi.ps1` across Debug/Release x64; see [5B-02 evidence](../docs/phase5/5B-02.md).
+
+## 5B-03 Trace viewer operation replay tests
+
+`TraceViewerPageRegression.cs` extends the linked production `TraceViewerPage.xaml.cs` and
+`TracePresentation.cs` regressions with interleaved dual-operation isolation, cross-page step-through
+(`TracePageLimit=3`, 「继续翻页」 + 「上一条」/「下一条」 across page boundaries), delayed async
+`Filter_Changed` echo resilience, `Incomplete` / missing frame & coordinate presentation (`未采集`/`未知`),
+controlled barrier rapid operation switching + stale callback rejection, closed-viewer rejection,
+and read-only directory SHA-256 invariance. Interactive WinUI + `rug.exe` + live target acceptance
+is driven by `TraceOperationReplayUi.ps1` via `Rug.UI.Core.Script.Tests --trace-operation-replay-acceptance`
+across Debug/Release x64; see [5B-03 evidence](../docs/phase5/5B-03.md).
