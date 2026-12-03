@@ -41,6 +41,7 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
     public int ActivePlanCount { get { lock (_gate) return _slots.Values.Count(s => s.Plan is not null); } }
     public int MonitorCount { get { lock (_gate) return _monitors.Count; } }
     public int SubscriptionCount { get { lock (_gate) return _slots.Values.Sum(s => s.Plan?.Runs.Length ?? 0); } }
+    internal Action<TaskExecutionContext>? OnPrepareRunArmed { get; set; }
     private void PruneLocked()
     {
         foreach (var key in _slots.Where(p => p.Value.Plan is null && p.Value.Expires <= DateTimeOffset.UtcNow).Select(p => p.Key).ToArray()) _slots.Remove(key);
@@ -113,25 +114,34 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
                     EndLocked(slot, RuntimeUpdateStage.Failed, OperationError.UpdateUnavailable, "All active runs must be Running at admission");
                     throw Reject(OperationError.UpdateUnavailable);
                 }
+                OnPrepareRunArmed?.Invoke(run);
             }
-            // Cancel any unhit debug checkpoint wait only after the whole plan is admitted; never notify under _gate or the plugin reload lease.
-            foreach (var run in runs)
-                if (run.ClearCheckpointBreakForUpdate(plan.Id)) (cleared ??= []).Add(run);
-            plan.Handler = (_, args) =>
+            if (runs.Any(r => r.IsBusinessClosed || r.LastError is not null))
             {
-                if (args.Snapshot.HasFailure || args.Snapshot.Status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted or AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman)
-                    End(installation, plan.Id, RuntimeUpdateStage.Failed, OperationError.InvalidLifecycleState, "A source run stopped, failed or entered recovery");
-            };
-            foreach (var run in runs) run.LifecycleChanged += plan.Handler;
-            slot.Snapshot = snapshot = View(slot, RuntimeUpdateStage.WaitingCheckpoint, OperationError.None, "Waiting for new validated checkpoints");
-            var monitor = Task.Run(() => MonitorAsync(installation, plan));
-            _monitors.Add(monitor);
-            _ = monitor.ContinueWith(t => { _ = t.Exception; lock (_gate) _monitors.Remove(t); }, CancellationToken.None,
-                TaskContinuationOptions.ExecuteSynchronously, System.Threading.Tasks.TaskScheduler.Default);
+                EndLocked(slot, RuntimeUpdateStage.Failed, OperationError.InvalidLifecycleState, "Source run closed");
+                snapshot = slot.Snapshot;
+            }
+            else
+            {
+                // Cancel any unhit debug checkpoint wait only after the whole plan is admitted; never notify under _gate or the plugin reload lease.
+                foreach (var run in runs)
+                    if (run.ClearCheckpointBreakForUpdate(plan.Id)) (cleared ??= []).Add(run);
+                plan.Handler = (_, args) =>
+                {
+                    if (args.Snapshot.HasFailure || args.Snapshot.Status is AutomationTaskStatus.Stopping or AutomationTaskStatus.Stopped or AutomationTaskStatus.Faulted or AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman)
+                        End(installation, plan.Id, RuntimeUpdateStage.Failed, OperationError.InvalidLifecycleState, "A source run stopped, failed or entered recovery");
+                };
+                foreach (var run in runs) run.LifecycleChanged += plan.Handler;
+                slot.Snapshot = snapshot = View(slot, RuntimeUpdateStage.WaitingCheckpoint, OperationError.None, "Waiting for new validated checkpoints");
+                var monitor = Task.Run(() => MonitorAsync(installation, plan));
+                _monitors.Add(monitor);
+                _ = monitor.ContinueWith(t => { _ = t.Exception; lock (_gate) _monitors.Remove(t); }, CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously, System.Threading.Tasks.TaskScheduler.Default);
+            }
         }
-        // Recheck missed transitions between arming and subscription, outside locks.
+        // Recheck missed transitions between arming and subscription, outside locks; defer notification until after reload-lease release.
         foreach (var run in runs) if (run.IsBusinessClosed || run.LastError is not null)
-            End(installation, snapshot.UpdateId!.Value, RuntimeUpdateStage.Failed, OperationError.InvalidLifecycleState, "Source run closed");
+            End(installation, snapshot.UpdateId!.Value, RuntimeUpdateStage.Failed, OperationError.InvalidLifecycleState, "Source run closed", notify: false);
         clearedBreaks = cleared;
         var current = Query(installation)!;
         notifyPrepared = () => Notify(Query(installation) ?? current);
@@ -161,12 +171,12 @@ public sealed partial class RuntimeUpdateCoordinator : IRuntimeUpdateCoordinator
         }
         Notify(snapshot); return snapshot;
     }
-    private void End(PluginInstallation installation, Guid id, RuntimeUpdateStage stage, OperationError error, string reason)
+    private void End(PluginInstallation installation, Guid id, RuntimeUpdateStage stage, OperationError error, string reason, bool notify = true)
     {
         RuntimeUpdateSnapshot? snapshot = null;
         lock (_gate) if (_slots.TryGetValue(installation, out var slot) && slot.Plan?.Id == id)
         { EndLocked(slot, stage, error, reason); snapshot = slot.Snapshot; }
-        if (snapshot is not null) Notify(snapshot);
+        if (notify && snapshot is not null) Notify(snapshot);
     }
     private void EndLocked(Slot slot, RuntimeUpdateStage stage, OperationError error, string reason)
     {

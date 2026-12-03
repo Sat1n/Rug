@@ -16,8 +16,9 @@ local/config/`on_init=1`/single-delivery preservation, historical and pre-arm in
 validation rejection, wait cancel/timeout before and after pause confirmation, dual-instance isolation
 and wrong `RunGeneration` rejection, Stop/revocation/`CloseHostAdmission` priority, repeated `Resume`
 idempotency, ordinary `Pause` contention, 3-way Runtime Update contention, dual-instance update-prepare
-rollback preservation (`after_count=0` on next hit) + blocking-observer lock & lease verification
-outside `RuntimeUpdateCoordinator._gate` and the per-plugin startup/reload lease, and unsupported plugins.
+rollback & mid-reservation early-end preservation (`after_count=0` on next hit) + blocking-observer
+lock & lease verification (both `LifecycleChanged` and early-end `RuntimeUpdates.Changed` outside
+`RuntimeUpdateCoordinator._gate` and the per-plugin startup/reload lease), and unsupported plugins.
 See [5C-01 evidence](../../docs/phase5/5C-01.md).
 
 5B-03 `--trace-operation-replay-acceptance <outputDir>` runs the controlled visual sample's

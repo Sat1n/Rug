@@ -592,7 +592,85 @@ internal static partial class CheckpointTests
             await Bound(f.Scheduler.StopTaskAsync(b.InstanceId));
         }
 
-        Console.WriteLine("Checkpoint break multi-instance rollback & lock-order PASS: failed prepare retains A wait (after_count=0 on hit); committed prepare notifies outside coordinator lock and plugin reload lease");
+        // 3) Early-end failure (source run stops after first ArmUpdate before peer finishes reservation) must publish Failed
+        //    only AFTER releasing the per-plugin startup/reload lease, and must retain the surviving peer's WaitingCheckpoint.
+        await using (var f = await Fixture.CreateAsync(script: BreakLoopScript))
+        {
+            await f.Scheduler.GetPluginSnapshotsAsync();
+            var a = await f.StartAsync();
+            var b = await f.StartAsync();
+            await Until(() => a.TaskStatus == AutomationTaskStatus.Running && b.TaskStatus == AutomationTaskStatus.Running);
+            await PendingBreakCandidateAsync(f, "--multi-early-end");
+
+            var armedA = f.Scheduler.ArmPauseAtNextCheckpoint(a.Identity, TimeSpan.FromSeconds(15));
+            var armedB = f.Scheduler.ArmPauseAtNextCheckpoint(b.Identity, TimeSpan.FromSeconds(15));
+            Check(armedA.Status == CheckpointBreakRequestStatus.Accepted && armedB.Status == CheckpointBreakRequestStatus.Accepted,
+                "arm A/B for early-end test failed");
+
+            TaskExecutionContext? stoppedRun = null;
+            var failedObserverEntered = Signal();
+            var releaseFailedObserver = Signal();
+            RuntimeUpdateSnapshot? observedFailure = null;
+            void BlockingFailedObserver(object? sender, RuntimeUpdateChangedEventArgs args)
+            {
+                if (args.Snapshot.Stage == RuntimeUpdateStage.Failed && args.Snapshot.Error == OperationError.InvalidLifecycleState)
+                {
+                    observedFailure = args.Snapshot;
+                    failedObserverEntered.TrySetResult();
+                    releaseFailedObserver.Task.GetAwaiter().GetResult();
+                }
+            }
+
+            f.Scheduler.RuntimeUpdates.Changed += BlockingFailedObserver;
+            f.Scheduler.RuntimeUpdates.OnPrepareRunArmed = run =>
+            {
+                if (Interlocked.CompareExchange(ref stoppedRun, run, null) is null)
+                    f.Scheduler.StopTaskAsync(run.InstanceId).GetAwaiter().GetResult();
+            };
+            try
+            {
+                var prepareTask = Task.Run(() => PrepareFreezeAsync(f));
+                await Bound(failedObserverEntered.Task);
+
+                Check(observedFailure is { Stage: RuntimeUpdateStage.Failed, Error: OperationError.InvalidLifecycleState },
+                    "early-end observer did not receive Failed/InvalidLifecycleState");
+                int activePlans = await Task.Run(() => f.Scheduler.RuntimeUpdates.ActivePlanCount).WaitAsync(TimeSpan.FromSeconds(3));
+                Check(activePlans == 0, "early-end failure left active update plan: " + activePlans);
+                await using (var peerLease = await f.Scheduler.AcquirePluginReloadAsync("probe").WaitAsync(TimeSpan.FromSeconds(3)))
+                {
+                    Check(!prepareTask.IsCompleted, "early-end failure observer should still be held while same-plugin reload lease is acquired");
+                }
+
+                releaseFailedObserver.TrySetResult();
+                var prepared = await prepareTask.WaitAsync(TimeSpan.FromSeconds(5));
+                Check(prepared is { Stage: RuntimeUpdateStage.Failed, Error: OperationError.InvalidLifecycleState },
+                    "early-end prepare did not return Failed/InvalidLifecycleState: " + prepared.Stage + "/" + prepared.Error);
+
+                var survivor = ReferenceEquals(stoppedRun, a) ? b : a;
+                Guid expectedBreakId = ReferenceEquals(survivor, a) ? armedA.Break!.BreakId : armedB.Break!.BreakId;
+                Check(stoppedRun!.TaskStatus == AutomationTaskStatus.Stopped, "stopped run did not reach Stopped");
+                Check(survivor.Snapshot.CheckpointBreak is { Stage: CheckpointBreakStage.WaitingCheckpoint } kept && kept.BreakId == expectedBreakId,
+                    "early-end update failure lost surviving peer's WaitingCheckpoint");
+
+                f.Bus.SetState(survivor.InstanceScope, "target_cycle", 1);
+                await Until(() => survivor.Snapshot is { Status: AutomationTaskStatus.Paused, CheckpointBreak.Stage: CheckpointBreakStage.PausedAtNode });
+                Check(survivor.Snapshot.CheckpointBreak is { NodeId: "ready", SubmissionSequence: 1 } &&
+                      f.StoreState.GetState(survivor.InstanceScope, "before_count", 0) == 1 &&
+                      f.StoreState.GetState(survivor.InstanceScope, "after_count", 0) == 0,
+                    "surviving peer did not pause with after_count=0 after early-end update failure");
+                Check(f.Scheduler.ResumeTask(survivor.InstanceId), "resume survivor failed");
+                await Until(() => f.StoreState.GetState(survivor.InstanceScope, "after_count", 0) == 1);
+                await Bound(f.Scheduler.StopTaskAsync(survivor.InstanceId));
+            }
+            finally
+            {
+                releaseFailedObserver.TrySetResult();
+                f.Scheduler.RuntimeUpdates.OnPrepareRunArmed = null;
+                f.Scheduler.RuntimeUpdates.Changed -= BlockingFailedObserver;
+            }
+        }
+
+        Console.WriteLine("Checkpoint break multi-instance rollback & lock-order PASS: failed/early-end prepare retains peer wait (after_count=0 on hit); notifications run outside coordinator lock and plugin reload lease");
     }
 
     private static async Task BreakUnsupportedInstanceRejectedAsync()

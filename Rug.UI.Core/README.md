@@ -23,9 +23,10 @@ in-flight, and validation-rejected submissions never hit, transition `WaitingChe
 consumes the checkpoint result, resume the original coroutine via existing `ResumeTask` with locals
 and config snapshot intact, and preserve Stop/revocation/takeover/ordinary-Pause/Runtime-Update
 control precedence (with `RuntimeUpdateCoordinator.Prepare` / `ControlRuntimeUpdateAsync` clearing
-unhit waiting breaks only after whole-plan admission and notifying lifecycle/update subscribers only
-after releasing both coordinator locks and the per-plugin startup/reload lease so rolled-back
-multi-instance update preparations retain existing waits and observers never block same-plugin
+unhit waiting breaks only after whole-plan admission, deferring early-end `Failed` notifications via
+`End(..., notify: false)`, and notifying lifecycle/update subscribers only after releasing both
+coordinator locks and the per-plugin startup/reload lease so rolled-back or early-ended
+multi-instance update preparations retain surviving waits and observers never block same-plugin
 leases). Isolated trusted fixture: `CheckpointSamples.BreakNode` (`plugins/checkpoint_break_probe`).
 
 5B-02 extracts 5A-03's single-read bounded PNG validator (`16 MiB` file cap, `8,192` max edge,
