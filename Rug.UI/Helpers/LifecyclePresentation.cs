@@ -10,13 +10,16 @@ internal sealed record CheckpointNodeHighlight(
     string BadgeText,
     string? NodeId,
     long? SubmissionSequence,
-    string ItemStatus);
+    string ItemStatus,
+    string PrefixText = "",
+    string NodeText = "",
+    string SequenceText = "");
 
 /// <summary>Lifecycle status wins over a retained recovery phase in a selected-run snapshot.</summary>
 internal static class LifecyclePresentation
 {
     internal static CheckpointNodeHighlight InactiveHighlight(string badgeText = "未高亮 · 无已暂停检查点") =>
-        new(false, CheckpointNodeHighlightTone.Inactive, badgeText, null, null, "inactive");
+        new(false, CheckpointNodeHighlightTone.Inactive, badgeText, null, null, "inactive", "", badgeText, "");
 
     internal static CheckpointNodeHighlight CheckpointNodeHighlight(LifecycleSnapshot? snapshot)
     {
@@ -50,13 +53,13 @@ internal static class LifecyclePresentation
         bool hasSeq = submissionSequence is > 0;
         if (hasNode && hasSeq)
             return new(true, CheckpointNodeHighlightTone.Highlighted, $"已暂停 · {nodeId} · #{submissionSequence!.Value}",
-                nodeId, submissionSequence.Value, "highlighted");
+                nodeId, submissionSequence.Value, "highlighted", "已暂停 ·", nodeId!, $"· #{submissionSequence.Value}");
         if (hasNode)
             return new(false, CheckpointNodeHighlightTone.Inactive, $"已暂停于节点 · {nodeId} · 提交序号未知",
-                nodeId, null, "inactive");
+                nodeId, null, "inactive", "已暂停于节点 ·", nodeId!, "· 提交序号未知");
         if (hasSeq)
             return new(false, CheckpointNodeHighlightTone.Inactive, $"已暂停 · 节点未知 · #{submissionSequence!.Value}",
-                null, submissionSequence.Value, "inactive");
+                null, submissionSequence.Value, "inactive", "", "已暂停 · 节点未知", $"· #{submissionSequence.Value}");
         return InactiveHighlight("已暂停于节点 · 节点与提交序号未知");
     }
 

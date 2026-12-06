@@ -84,26 +84,54 @@
                             AutomationProperties.AutomationId="HostStepCheckpointButton"
                             IsEnabled="False" Click="StepCheckpoint_Click"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="10">
+                <Grid x:Name="CheckpointHighlightRow" RowDefinitions="Auto,Auto" RowSpacing="4">
                     <Border x:Name="CheckpointNodeHighlightBadge"
+                            Grid.Row="0" HorizontalAlignment="Left"
                             Padding="10,3" CornerRadius="12" BorderThickness="1"
                             VerticalAlignment="Center"
                             AutomationProperties.AutomationId="HostCheckpointNodeHighlightBadge"
+                            AutomationProperties.Name="未高亮 · 无已暂停检查点"
                             AutomationProperties.ItemStatus="inactive"
                             Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-                        <TextBlock x:Name="CheckpointNodeHighlightText"
-                                   Text="未高亮 · 无已暂停检查点"
-                                   VerticalAlignment="Center"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   AutomationProperties.AutomationId="HostCheckpointNodeHighlight"
-                                   AutomationProperties.Name="未高亮 · 无已暂停检查点"
-                                   AutomationProperties.ItemStatus="inactive"/>
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <TextBlock x:Name="CheckpointNodeHighlightPrefix"
+                                       Grid.Column="0"
+                                       Text=""
+                                       Visibility="Collapsed"
+                                       Margin="0,0,4,0"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="NoWrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock x:Name="CheckpointNodeHighlightText"
+                                       Grid.Column="1"
+                                       Text="未高亮 · 无已暂停检查点"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.AutomationId="HostCheckpointNodeHighlight"
+                                       AutomationProperties.Name="未高亮 · 无已暂停检查点"
+                                       AutomationProperties.ItemStatus="inactive"/>
+                            <TextBlock x:Name="CheckpointNodeHighlightSequence"
+                                       Grid.Column="2"
+                                       Text=""
+                                       Visibility="Collapsed"
+                                       Margin="4,0,0,0"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="NoWrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.AutomationId="HostCheckpointNodeHighlightSequence"
+                                       AutomationProperties.AccessibilityView="Raw"/>
+                        </Grid>
                     </Border>
-                    <TextBlock x:Name="CheckpointBreakStatus" Text="未设置检查点暂停"
+                    <TextBlock x:Name="CheckpointBreakStatus"
+                               Grid.Row="1"
+                               Text="未设置检查点暂停"
                                AutomationProperties.AutomationId="HostCheckpointBreakStatus"
                                VerticalAlignment="Center" TextWrapping="Wrap"/>
-                </StackPanel>
+                </Grid>
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                     <Button x:Name="RefreshCheckpointsButton" Content="查看检查点" AutomationProperties.Name="Refresh checkpoints" Click="RefreshCheckpoints_Click"/>
                     <ComboBox x:Name="CheckpointPicker" Grid.Column="1" MinWidth="240" HorizontalAlignment="Stretch" AutomationProperties.Name="Checkpoint selection"/>

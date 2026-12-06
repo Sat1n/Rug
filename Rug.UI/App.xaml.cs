@@ -238,6 +238,23 @@ public partial class App : Application
         App.GetService<IHotReloadService>().Start();
         await App.GetService<IHotReloadService>().Ready;
         await App.GetService<IActivationService>().ActivateAsync(args);
+        if (Environment.GetEnvironmentVariable("RUG_HIGHLIGHT_LAYOUT_PROBE_OUT") is { Length: > 0 } layoutProbeOut)
+        {
+            await Task.Delay(150);
+            try
+            {
+                string report = await ((MainWindow)MainWindow).RunHighlightLayoutProbeAsync();
+                string? dir = Path.GetDirectoryName(Path.GetFullPath(layoutProbeOut));
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                await File.WriteAllTextAsync(layoutProbeOut, report, System.Text.Encoding.UTF8);
+            }
+            catch (Exception error)
+            {
+                await File.WriteAllTextAsync(layoutProbeOut, "FAIL: " + error, System.Text.Encoding.UTF8);
+                Environment.ExitCode = 1;
+            }
+            MainWindow.Close();
+        }
     }
 
     private static void SeedDemoPlugin()

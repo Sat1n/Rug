@@ -1,4 +1,5 @@
 using Rug.UI.Core.Models;
+using Rug.UI.Core.Services;
 using Rug.UI.Helpers;
 
 internal static class CheckpointNodeHighlightTests
@@ -88,6 +89,32 @@ internal static class CheckpointNodeHighlightTests
                 CheckpointBreak: new(breakId1, CheckpointBreakStage.PausedAtNode, null, 0)));
         Check(missingBoth is { IsHighlighted: false, BadgeText: "已暂停于节点 · 节点与提交序号未知", ItemStatus: "inactive" },
             "missing both fallback mismatch");
+
+        // 2b) Long legal node IDs (60-char and max 64-char) preserve separate Prefix/Node/Sequence display segments and full UIA BadgeText.
+        foreach (string longNode in new[]
+        {
+            "checkpoint_node_segment_0123456789_abcdefghijklmnopqrstuvwxy",
+            "node_01234567890123456789012345678901234567890123456789012345678"
+        })
+        {
+            Check(longNode.Length is 60 or 64 && CheckpointJson.ValidId(longNode), "long node id must satisfy CheckpointJson.ValidId: " + longNode.Length);
+            var longHl = LifecyclePresentation.CheckpointNodeHighlight(
+                new(runA, AutomationTaskStatus.Paused, true, false, 15, false,
+                    CheckpointBreak: new(breakId1, CheckpointBreakStage.PausedAtNode, longNode, 2)));
+            Check(longHl.IsHighlighted &&
+                  longHl.PrefixText == "已暂停 ·" &&
+                  longHl.NodeText == longNode &&
+                  longHl.SequenceText == "· #2" &&
+                  longHl.BadgeText == $"已暂停 · {longNode} · #2" &&
+                  longHl.ItemStatus == "highlighted",
+                $"long node highlight segment mismatch for length {longNode.Length}");
+        }
+        Check(missingSeq.PrefixText == "已暂停于节点 ·" && missingSeq.NodeText == "panel-ready" && missingSeq.SequenceText == "· 提交序号未知",
+            "missing sequence segment split mismatch");
+        Check(missingNode.PrefixText == "" && missingNode.NodeText == "已暂停 · 节点未知" && missingNode.SequenceText == "· #2",
+            "missing node segment split mismatch");
+        Check(waiting.PrefixText == "" && waiting.NodeText == waiting.BadgeText && waiting.SequenceText == "",
+            "inactive highlight must not leave prefix/sequence segments");
 
         // 3) Timeout, ordinary pause, recovery, and terminal statuses clear highlight cleanly.
         var timedOut = LifecyclePresentation.CheckpointNodeHighlight(
