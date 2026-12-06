@@ -15,7 +15,11 @@ tags: [lua, tests, input]
 5C-02 extends the same fixtures with `--checkpoint-step-tests` and
 `--checkpoint-step-ui <emptyOutputDir>`. The UI probe uses the actual
 green WGC scene, checks each retained coroutine boundary and reads the
-published checkpoint identity and config metadata at every stop.
+published checkpoint identity and config metadata at every stop. 5C-03 extends
+[CheckpointBreakUiAcceptance](CheckpointBreakUiAcceptance.cs) so `--checkpoint-step-ui` also verifies
+UIA `HostCheckpointNodeHighlight` transitions across waiting (`inactive`), `#1`/`#2`/`#3`
+(`highlighted`), stepping (`inactive`), and explicit Resume/Stop (`inactive`), recording
+`highlights` in `result.json` ([5C-03 evidence](../../docs/phase5/5C-03.md)).
 Controlled race regressions cover one-shot host arming, pause before Lua consumes `CheckpointResult`,
 local/config/`on_init=1`/single-delivery preservation, historical and pre-arm in-flight submissions,
 validation rejection, wait cancel/timeout before and after pause confirmation, dual-instance isolation

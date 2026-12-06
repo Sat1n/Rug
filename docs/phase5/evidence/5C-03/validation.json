@@ -1,0 +1,577 @@
+{
+    "schemaVersion":  1,
+    "task":  "5C-03",
+    "title":  "Checkpoint node highlight",
+    "baseCommit":  "99ec190ef645581600a2d787a059c7fc2e085bc8",
+    "baseShortSha":  "99ec190",
+    "branch":  "codex/phase4-vlm-base",
+    "dotnetSdk":  "10.0.402",
+    "platform":  "x64",
+    "configurations":  [
+                           "Debug",
+                           "Release"
+                       ],
+    "contract":  {
+                     "scope":  "Host UI presentation only; reuses existing LifecycleSnapshot, CheckpointBreakSnapshot, and LifecyclePresentation without modifying Rug.UI.Core, Lua APIs, checkpoint records, or adding flow editors.",
+                     "highlightRule":  "Highlights node name and submission sequence (已暂停 · \u003cNodeId\u003e · #\u003cSeq\u003e, ItemStatus=highlighted) only when Status == Paused, !ResumeRequested, CheckpointBreak.Stage == PausedAtNode, and both NodeId and positive SubmissionSequence are present.",
+                     "clearingAndFallback":  "Waiting, stepping, Pausing drain, step timeout, ordinary pause, resuming, recovery, terminal statuses, instance switches, and close clear the highlight (ItemStatus=inactive) with accurate partial-state fallbacks when NodeId or SubmissionSequence is absent.",
+                     "fencing":  "CheckpointHighlightState binds to complete RunIdentity (PluginId, InstanceId, RunGeneration, TargetBindingId, TargetHwnd) and monotonic Revision so stale or late notifications cannot restore a cleared highlight."
+                 },
+    "implementation":  {
+                           "taskDoc":  "docs/phase5/5C-03.md",
+                           "taskDocSha256":  "a3fb57eda7d060383a5de97dd21479bd7ce8e77e3081f067bf769e681ccccb33",
+                           "files":  [
+                                         {
+                                             "path":  "Rug.UI/Helpers/LifecyclePresentation.cs",
+                                             "sizeBytes":  7880,
+                                             "sha256":  "876433fcc850a469abb84dda7e9f64ab45254cdf8372ef9c9d92798ec2b94f1c"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/MainWindow.xaml",
+                                             "sizeBytes":  9636,
+                                             "sha256":  "d83bbf5d870998581af6b6684d5882fd9e5afcdb79ce49fe5ee2d2ed33df7db8"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/MainWindow.xaml.cs",
+                                             "sizeBytes":  40747,
+                                             "sha256":  "089b4fb8e8d5055c1603596aac4ca49a6a8408562751887df9974e8a16d1cc94"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/CheckpointNodeHighlightTests.cs",
+                                             "sizeBytes":  14940,
+                                             "sha256":  "c9ff6ee7278334ca9fe1022bfad8bdea5a3845c5585473949bcb7e16c7f1da6a"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/Program.cs",
+                                             "sizeBytes":  9282,
+                                             "sha256":  "7006d4aa70984ad75606f3dcb0b05417c463ea388af86a89a9257d9df4e6d202"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/CheckpointBreakUi.ps1",
+                                             "sizeBytes":  12069,
+                                             "sha256":  "681d769ace340bcea5091204edf61662db5e4f16405678dc716ff64e4e947468"
+                                         },
+                                         {
+                                             "path":  "tests/Rug.UI.Core.Script.Tests/CheckpointBreakUiAcceptance.cs",
+                                             "sizeBytes":  19191,
+                                             "sha256":  "4570b0310083f9e69a7138357c7d90be86c305c1f6cc3d88d9f1f4ba5fdc346a"
+                                         }
+                                     ],
+                           "documentation":  [
+                                                 {
+                                                     "path":  "AGENTS.md",
+                                                     "sizeBytes":  8134,
+                                                     "sha256":  "14c056a8e2e99a0913113dfa129828dfe1b5d446d6800de386c6c4187380f9e1"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI/README.md",
+                                                     "sizeBytes":  25986,
+                                                     "sha256":  "adbaaf6cb14d13a41c5d5b9f662d19e024aeb1d2e2b41d6b2afa6a2659689aa0"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI.Tests/README.md",
+                                                     "sizeBytes":  15784,
+                                                     "sha256":  "c02164d70f614fb700eca3cab0c3c295ddadeb2d8b7967f87f15a151c4b7dbde"
+                                                 },
+                                                 {
+                                                     "path":  "tests/Rug.UI.Core.Script.Tests/README.md",
+                                                     "sizeBytes":  60047,
+                                                     "sha256":  "8d13ae6c6a708b8dcf4d2bde30557d9039843dcfb06cb124f4982e9d224c8bef"
+                                                 },
+                                                 {
+                                                     "path":  "docs/phase5/5C-03.md",
+                                                     "sizeBytes":  10103,
+                                                     "sha256":  "a3fb57eda7d060383a5de97dd21479bd7ce8e77e3081f067bf769e681ccccb33"
+                                                 }
+                                             ]
+                       },
+    "verification":  {
+                         "offlineRegressions":  {
+                                                    "rugUiTestsDebug":  "PASS (exit 0, includes CheckpointNodeHighlightTests)",
+                                                    "rugUiTestsRelease":  "PASS (exit 0, includes CheckpointNodeHighlightTests)",
+                                                    "checkpointStepTestsDebug":  "PASS (exit 0, includes step-waiting UpdateUnavailable test)",
+                                                    "checkpointStepTestsRelease":  "PASS (exit 0, includes step-waiting UpdateUnavailable test)",
+                                                    "checkpointBreakTestsDebug":  "PASS (exit 0)",
+                                                    "checkpointBreakTestsRelease":  "PASS (exit 0)",
+                                                    "checkpointTestsDebug":  "PASS (exit 0)",
+                                                    "checkpointTestsRelease":  "PASS (exit 0)",
+                                                    "checkpointRestoreTestsDebug":  "PASS (exit 0)",
+                                                    "checkpointRestoreTestsRelease":  "PASS (exit 0)",
+                                                    "lifecycleTestsDebug":  "PASS (exit 0)",
+                                                    "lifecycleTestsRelease":  "PASS (exit 0)",
+                                                    "runtimeUpdateTestsDebug":  "PASS (exit 0)",
+                                                    "runtimeUpdateTestsRelease":  "PASS (exit 0)",
+                                                    "runtimeSwitchTestsDebug":  "PASS (exit 0)",
+                                                    "runtimeSwitchTestsRelease":  "PASS (exit 0)",
+                                                    "pluginUpdateTestsDebug":  "PASS (exit 0)",
+                                                    "pluginUpdateTestsRelease":  "PASS (exit 0)"
+                                                },
+                         "winUiStepAcceptance":  {
+                                                     "firstRunPassed":  true,
+                                                     "debug":  {
+                                                                   "config":  "Debug",
+                                                                   "node":  "panel-ready",
+                                                                   "submissionSequence":  1,
+                                                                   "uiStatus":  "已暂停于节点 panel-ready · 提交 #1",
+                                                                   "beforeWhilePaused":  1,
+                                                                   "afterWhilePaused":  0,
+                                                                   "initWhilePaused":  1,
+                                                                   "initFinal":  1,
+                                                                   "beforeFinal":  1,
+                                                                   "afterFinal":  1,
+                                                                   "stopFinal":  1,
+                                                                   "localsPreserved":  true,
+                                                                   "uiExitCode":  0,
+                                                                   "hostExitCode":  0,
+                                                                   "highlights":  [
+                                                                                      {
+                                                                                          "stage":  "waiting",
+                                                                                          "text":  "未高亮 · 等待检查点",
+                                                                                          "itemStatus":  "inactive"
+                                                                                      },
+                                                                                      {
+                                                                                          "stage":  "paused#1",
+                                                                                          "text":  "已暂停 · panel-ready · #1",
+                                                                                          "itemStatus":  "highlighted"
+                                                                                      },
+                                                                                      {
+                                                                                          "stage":  "stepping#2",
+                                                                                          "text":  "未高亮 · 步进中",
+                                                                                          "itemStatus":  "inactive"
+                                                                                      },
+                                                                                      {
+                                                                                          "stage":  "paused#2",
+                                                                                          "text":  "已暂停 · panel-ready · #2",
+                                                                                          "itemStatus":  "highlighted"
+                                                                                      },
+                                                                                      {
+                                                                                          "stage":  "stepping#3",
+                                                                                          "text":  "未高亮 · 步进中",
+                                                                                          "itemStatus":  "inactive"
+                                                                                      },
+                                                                                      {
+                                                                                          "stage":  "paused#3",
+                                                                                          "text":  "已暂停 · panel-ready · #3",
+                                                                                          "itemStatus":  "highlighted"
+                                                                                      },
+                                                                                      {
+                                                                                          "stage":  "resumed",
+                                                                                          "text":  "未高亮 · 无已暂停检查点",
+                                                                                          "itemStatus":  "inactive"
+                                                                                      }
+                                                                                  ],
+                                                                   "checkpoints":  [
+                                                                                       {
+                                                                                           "schemaVersion":  2,
+                                                                                           "checkpointId":  "ebe53c06-ccf2-4566-ba9f-f92cc12450a4",
+                                                                                           "submissionSequence":  1,
+                                                                                           "timestampUtc":  "2026-12-06T03:09:53.0183291Z",
+                                                                                           "installationId":  "73b21f75d906676a144919fbf0ff6b59a24f0bb2012d37cc9a380f03b2bf1c34",
+                                                                                           "pluginId":  "checkpoint_break_probe",
+                                                                                           "pluginVersion":  "1.0.0",
+                                                                                           "contentHash":  "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+                                                                                           "sourceInstanceId":  "ef14f22a-32e5-4cee-8ed4-6c2f79474ad1",
+                                                                                           "sourceRunGeneration":  1,
+                                                                                           "nodeId":  "panel-ready",
+                                                                                           "nodeStateVersion":  1,
+                                                                                           "configRevision":  0,
+                                                                                           "configHash":  "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+                                                                                           "state":  {
+                                                                                                         "position":  "after-panel-ready",
+                                                                                                         "ready":  true
+                                                                                                     },
+                                                                                           "completedActionIds":  [
+                                                                                                                      "panel-ready"
+                                                                                                                  ]
+                                                                                       },
+                                                                                       {
+                                                                                           "schemaVersion":  2,
+                                                                                           "checkpointId":  "30f1fa00-9cd8-437c-bf31-b8c4b809832a",
+                                                                                           "submissionSequence":  2,
+                                                                                           "timestampUtc":  "2026-12-06T03:09:55.1965044Z",
+                                                                                           "installationId":  "73b21f75d906676a144919fbf0ff6b59a24f0bb2012d37cc9a380f03b2bf1c34",
+                                                                                           "pluginId":  "checkpoint_break_probe",
+                                                                                           "pluginVersion":  "1.0.0",
+                                                                                           "contentHash":  "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+                                                                                           "sourceInstanceId":  "ef14f22a-32e5-4cee-8ed4-6c2f79474ad1",
+                                                                                           "sourceRunGeneration":  1,
+                                                                                           "nodeId":  "panel-ready",
+                                                                                           "nodeStateVersion":  1,
+                                                                                           "configRevision":  0,
+                                                                                           "configHash":  "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+                                                                                           "state":  {
+                                                                                                         "position":  "after-panel-ready",
+                                                                                                         "ready":  true
+                                                                                                     },
+                                                                                           "completedActionIds":  [
+                                                                                                                      "panel-ready"
+                                                                                                                  ]
+                                                                                       },
+                                                                                       {
+                                                                                           "schemaVersion":  2,
+                                                                                           "checkpointId":  "74c269bf-6ea1-445e-848e-46da848670d6",
+                                                                                           "submissionSequence":  3,
+                                                                                           "timestampUtc":  "2026-12-06T03:09:56.1216943Z",
+                                                                                           "installationId":  "73b21f75d906676a144919fbf0ff6b59a24f0bb2012d37cc9a380f03b2bf1c34",
+                                                                                           "pluginId":  "checkpoint_break_probe",
+                                                                                           "pluginVersion":  "1.0.0",
+                                                                                           "contentHash":  "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+                                                                                           "sourceInstanceId":  "ef14f22a-32e5-4cee-8ed4-6c2f79474ad1",
+                                                                                           "sourceRunGeneration":  1,
+                                                                                           "nodeId":  "panel-ready",
+                                                                                           "nodeStateVersion":  1,
+                                                                                           "configRevision":  0,
+                                                                                           "configHash":  "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+                                                                                           "state":  {
+                                                                                                         "position":  "after-panel-ready",
+                                                                                                         "ready":  true
+                                                                                                     },
+                                                                                           "completedActionIds":  [
+                                                                                                                      "panel-ready"
+                                                                                                                  ]
+                                                                                       }
+                                                                                   ],
+                                                                   "probeLogs":  [
+                                                                                     "      Lua: [checkpoint-break-probe] INIT count=1",
+                                                                                     "      Lua: [checkpoint-break-probe] BEFORE count=1 after=0 token=keep-local-5c01",
+                                                                                     "      Lua: [checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1",
+                                                                                     "      Lua: [checkpoint-break-probe] STEP_READY seq=2",
+                                                                                     "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=2 count=2 token=keep-local-5c01 config=5c02",
+                                                                                     "      Lua: [checkpoint-break-probe] STEP_READY seq=3",
+                                                                                     "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=3 count=3 token=keep-local-5c01 config=5c02",
+                                                                                     "      Lua: [checkpoint-break-probe] STOP before=1 after=3 init=1",
+                                                                                     "shutdown:start:preview-drain",
+                                                                                     "shutdown:complete:preview-drain",
+                                                                                     "shutdown:start:exports-drain",
+                                                                                     "shutdown:complete:exports-drain",
+                                                                                     "shutdown:start:match-drain",
+                                                                                     "shutdown:complete:match-drain",
+                                                                                     "shutdown:start:commands-drain",
+                                                                                     "shutdown:complete:commands-drain",
+                                                                                     "shutdown:start:ui-admission",
+                                                                                     "shutdown:complete:ui-admission",
+                                                                                     "shutdown:start:cancel-preparations",
+                                                                                     "shutdown:complete:cancel-preparations",
+                                                                                     "shutdown:start:theme-callbacks",
+                                                                                     "shutdown:complete:theme-callbacks",
+                                                                                     "shutdown:start:notifications",
+                                                                                     "shutdown:complete:notifications",
+                                                                                     "shutdown:start:viewer",
+                                                                                     "shutdown:complete:viewer",
+                                                                                     "shutdown:start:mcp",
+                                                                                     "shutdown:complete:mcp",
+                                                                                     "shutdown:start:hot-reload",
+                                                                                     "shutdown:complete:hot-reload",
+                                                                                     "shutdown:start:input-sessions",
+                                                                                     "shutdown:complete:input-sessions",
+                                                                                     "shutdown:start:devtools",
+                                                                                     "shutdown:complete:devtools",
+                                                                                     "shutdown:start:scheduler",
+                                                                                     "shutdown:complete:scheduler",
+                                                                                     "shutdown:start:dynamic-ui",
+                                                                                     "shutdown:complete:dynamic-ui",
+                                                                                     "shutdown:start:host-stop",
+                                                                                     "shutdown:complete:host-stop",
+                                                                                     "shutdown:start:container",
+                                                                                     "shutdown:complete:container",
+                                                                                     "shutdown:window-closed"
+                                                                                 ]
+                                                               },
+                                                     "release":  {
+                                                                     "config":  "Release",
+                                                                     "node":  "panel-ready",
+                                                                     "submissionSequence":  1,
+                                                                     "uiStatus":  "已暂停于节点 panel-ready · 提交 #1",
+                                                                     "beforeWhilePaused":  1,
+                                                                     "afterWhilePaused":  0,
+                                                                     "initWhilePaused":  1,
+                                                                     "initFinal":  1,
+                                                                     "beforeFinal":  1,
+                                                                     "afterFinal":  1,
+                                                                     "stopFinal":  1,
+                                                                     "localsPreserved":  true,
+                                                                     "uiExitCode":  0,
+                                                                     "hostExitCode":  0,
+                                                                     "highlights":  [
+                                                                                        {
+                                                                                            "stage":  "waiting",
+                                                                                            "text":  "未高亮 · 等待检查点",
+                                                                                            "itemStatus":  "inactive"
+                                                                                        },
+                                                                                        {
+                                                                                            "stage":  "paused#1",
+                                                                                            "text":  "已暂停 · panel-ready · #1",
+                                                                                            "itemStatus":  "highlighted"
+                                                                                        },
+                                                                                        {
+                                                                                            "stage":  "stepping#2",
+                                                                                            "text":  "未高亮 · 步进中",
+                                                                                            "itemStatus":  "inactive"
+                                                                                        },
+                                                                                        {
+                                                                                            "stage":  "paused#2",
+                                                                                            "text":  "已暂停 · panel-ready · #2",
+                                                                                            "itemStatus":  "highlighted"
+                                                                                        },
+                                                                                        {
+                                                                                            "stage":  "stepping#3",
+                                                                                            "text":  "未高亮 · 步进中",
+                                                                                            "itemStatus":  "inactive"
+                                                                                        },
+                                                                                        {
+                                                                                            "stage":  "paused#3",
+                                                                                            "text":  "已暂停 · panel-ready · #3",
+                                                                                            "itemStatus":  "highlighted"
+                                                                                        },
+                                                                                        {
+                                                                                            "stage":  "resumed",
+                                                                                            "text":  "未高亮 · 无已暂停检查点",
+                                                                                            "itemStatus":  "inactive"
+                                                                                        }
+                                                                                    ],
+                                                                     "checkpoints":  [
+                                                                                         {
+                                                                                             "schemaVersion":  2,
+                                                                                             "checkpointId":  "6f1fb1d2-8396-4cf8-ad54-b4e867f30f0f",
+                                                                                             "submissionSequence":  1,
+                                                                                             "timestampUtc":  "2026-12-06T03:10:05.3475423Z",
+                                                                                             "installationId":  "4e686f50f40d1dc804acc5bfa5833c89ce78a3cff468cd8db4d8b5f2ff15234a",
+                                                                                             "pluginId":  "checkpoint_break_probe",
+                                                                                             "pluginVersion":  "1.0.0",
+                                                                                             "contentHash":  "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+                                                                                             "sourceInstanceId":  "8a68353d-2bc9-424a-a6e0-0e6de13eca17",
+                                                                                             "sourceRunGeneration":  1,
+                                                                                             "nodeId":  "panel-ready",
+                                                                                             "nodeStateVersion":  1,
+                                                                                             "configRevision":  0,
+                                                                                             "configHash":  "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+                                                                                             "state":  {
+                                                                                                           "position":  "after-panel-ready",
+                                                                                                           "ready":  true
+                                                                                                       },
+                                                                                             "completedActionIds":  [
+                                                                                                                        "panel-ready"
+                                                                                                                    ]
+                                                                                         },
+                                                                                         {
+                                                                                             "schemaVersion":  2,
+                                                                                             "checkpointId":  "1f54f568-9e0d-4ce4-a221-0807464a70b4",
+                                                                                             "submissionSequence":  2,
+                                                                                             "timestampUtc":  "2026-12-06T03:10:07.4950387Z",
+                                                                                             "installationId":  "4e686f50f40d1dc804acc5bfa5833c89ce78a3cff468cd8db4d8b5f2ff15234a",
+                                                                                             "pluginId":  "checkpoint_break_probe",
+                                                                                             "pluginVersion":  "1.0.0",
+                                                                                             "contentHash":  "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+                                                                                             "sourceInstanceId":  "8a68353d-2bc9-424a-a6e0-0e6de13eca17",
+                                                                                             "sourceRunGeneration":  1,
+                                                                                             "nodeId":  "panel-ready",
+                                                                                             "nodeStateVersion":  1,
+                                                                                             "configRevision":  0,
+                                                                                             "configHash":  "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+                                                                                             "state":  {
+                                                                                                           "position":  "after-panel-ready",
+                                                                                                           "ready":  true
+                                                                                                       },
+                                                                                             "completedActionIds":  [
+                                                                                                                        "panel-ready"
+                                                                                                                    ]
+                                                                                         },
+                                                                                         {
+                                                                                             "schemaVersion":  2,
+                                                                                             "checkpointId":  "2aa32caa-d07d-476e-bb72-6973f3a7e7b0",
+                                                                                             "submissionSequence":  3,
+                                                                                             "timestampUtc":  "2026-12-06T03:10:08.370706Z",
+                                                                                             "installationId":  "4e686f50f40d1dc804acc5bfa5833c89ce78a3cff468cd8db4d8b5f2ff15234a",
+                                                                                             "pluginId":  "checkpoint_break_probe",
+                                                                                             "pluginVersion":  "1.0.0",
+                                                                                             "contentHash":  "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+                                                                                             "sourceInstanceId":  "8a68353d-2bc9-424a-a6e0-0e6de13eca17",
+                                                                                             "sourceRunGeneration":  1,
+                                                                                             "nodeId":  "panel-ready",
+                                                                                             "nodeStateVersion":  1,
+                                                                                             "configRevision":  0,
+                                                                                             "configHash":  "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+                                                                                             "state":  {
+                                                                                                           "position":  "after-panel-ready",
+                                                                                                           "ready":  true
+                                                                                                       },
+                                                                                             "completedActionIds":  [
+                                                                                                                        "panel-ready"
+                                                                                                                    ]
+                                                                                         }
+                                                                                     ],
+                                                                     "probeLogs":  [
+                                                                                       "      Lua: [checkpoint-break-probe] INIT count=1",
+                                                                                       "      Lua: [checkpoint-break-probe] BEFORE count=1 after=0 token=keep-local-5c01",
+                                                                                       "      Lua: [checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1",
+                                                                                       "      Lua: [checkpoint-break-probe] STEP_READY seq=2",
+                                                                                       "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=2 count=2 token=keep-local-5c01 config=5c02",
+                                                                                       "      Lua: [checkpoint-break-probe] STEP_READY seq=3",
+                                                                                       "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=3 count=3 token=keep-local-5c01 config=5c02",
+                                                                                       "      Lua: [checkpoint-break-probe] STOP before=1 after=3 init=1",
+                                                                                       "shutdown:start:preview-drain",
+                                                                                       "shutdown:complete:preview-drain",
+                                                                                       "shutdown:start:exports-drain",
+                                                                                       "shutdown:complete:exports-drain",
+                                                                                       "shutdown:start:match-drain",
+                                                                                       "shutdown:complete:match-drain",
+                                                                                       "shutdown:start:commands-drain",
+                                                                                       "shutdown:complete:commands-drain",
+                                                                                       "shutdown:start:ui-admission",
+                                                                                       "shutdown:complete:ui-admission",
+                                                                                       "shutdown:start:cancel-preparations",
+                                                                                       "shutdown:complete:cancel-preparations",
+                                                                                       "shutdown:start:theme-callbacks",
+                                                                                       "shutdown:complete:theme-callbacks",
+                                                                                       "shutdown:start:notifications",
+                                                                                       "shutdown:complete:notifications",
+                                                                                       "shutdown:start:viewer",
+                                                                                       "shutdown:complete:viewer",
+                                                                                       "shutdown:start:mcp",
+                                                                                       "shutdown:complete:mcp",
+                                                                                       "shutdown:start:hot-reload",
+                                                                                       "shutdown:complete:hot-reload",
+                                                                                       "shutdown:start:input-sessions",
+                                                                                       "shutdown:complete:input-sessions",
+                                                                                       "shutdown:start:devtools",
+                                                                                       "shutdown:complete:devtools",
+                                                                                       "shutdown:start:scheduler",
+                                                                                       "shutdown:complete:scheduler",
+                                                                                       "shutdown:start:dynamic-ui",
+                                                                                       "shutdown:complete:dynamic-ui",
+                                                                                       "shutdown:start:host-stop",
+                                                                                       "shutdown:complete:host-stop",
+                                                                                       "shutdown:start:container",
+                                                                                       "shutdown:complete:container",
+                                                                                       "shutdown:window-closed"
+                                                                                   ]
+                                                                 }
+                                                 },
+                         "notRun":  [
+                                        "Manual human takeover acceptance (desktop live check used automated UIA over isolated green RecoveryDiagnosticWindow on a single-monitor 150% DPI host 3840x2160).",
+                                        "External application / VLM / target business input / multi-monitor DPI switch during an active checkpoint pause."
+                                    ],
+                         "artifacts":  [
+                                           {
+                                               "path":  "artifacts/5c03-evidence/ui-tests-debug.log",
+                                               "sizeBytes":  3960,
+                                               "sha256":  "4daad7c07d7687126d3ca6c52a099bb919716e527dc3f6870c625a1e69651940"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/ui-tests-release.log",
+                                               "sizeBytes":  3960,
+                                               "sha256":  "4daad7c07d7687126d3ca6c52a099bb919716e527dc3f6870c625a1e69651940"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/checkpoint-step-tests-debug.log",
+                                               "sizeBytes":  267,
+                                               "sha256":  "ddadf101f620a575d8222f9f8937be13c06247a79be687eb787e25fb54313fc0"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/checkpoint-step-tests-release.log",
+                                               "sizeBytes":  267,
+                                               "sha256":  "ddadf101f620a575d8222f9f8937be13c06247a79be687eb787e25fb54313fc0"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/checkpoint-break-tests-debug.log",
+                                               "sizeBytes":  1778,
+                                               "sha256":  "5e241d2b4519921366128b4f1762c436fd14b5369b0bd3e74132863852308d5e"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/checkpoint-break-tests-release.log",
+                                               "sizeBytes":  1778,
+                                               "sha256":  "5e241d2b4519921366128b4f1762c436fd14b5369b0bd3e74132863852308d5e"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/checkpoint-tests-debug.log",
+                                               "sizeBytes":  6116,
+                                               "sha256":  "59c6cde2e4a36fe8536937949d3e7b9c6423f3e38798e80851d5b59671f266de"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/checkpoint-tests-release.log",
+                                               "sizeBytes":  6116,
+                                               "sha256":  "59c6cde2e4a36fe8536937949d3e7b9c6423f3e38798e80851d5b59671f266de"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/checkpoint-restore-tests-debug.log",
+                                               "sizeBytes":  1937,
+                                               "sha256":  "141f63fb7c0e40b33c977676a6574765b3d1f096d354b62dfc0581b4fc726dcf"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/checkpoint-restore-tests-release.log",
+                                               "sizeBytes":  1937,
+                                               "sha256":  "141f63fb7c0e40b33c977676a6574765b3d1f096d354b62dfc0581b4fc726dcf"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/lifecycle-tests-debug.log",
+                                               "sizeBytes":  1126,
+                                               "sha256":  "2dac80f1b7303ff18782b4f4d16c892c9da5f4ebc92112a88f36456a1b07c049"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/lifecycle-tests-release.log",
+                                               "sizeBytes":  1126,
+                                               "sha256":  "2dac80f1b7303ff18782b4f4d16c892c9da5f4ebc92112a88f36456a1b07c049"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/runtime-update-tests-debug.log",
+                                               "sizeBytes":  657,
+                                               "sha256":  "ef7f030cfe11889b0418c5e3f7eca12ce98ea1d554efb302d251821e037e5bb5"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/runtime-update-tests-release.log",
+                                               "sizeBytes":  657,
+                                               "sha256":  "ef7f030cfe11889b0418c5e3f7eca12ce98ea1d554efb302d251821e037e5bb5"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/runtime-switch-tests-debug.log",
+                                               "sizeBytes":  1950,
+                                               "sha256":  "4c50c5c1f7d07a8f886a761974115fd11695cdbd78c0a8478cff811ee9ec20d3"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/runtime-switch-tests-release.log",
+                                               "sizeBytes":  1950,
+                                               "sha256":  "4c50c5c1f7d07a8f886a761974115fd11695cdbd78c0a8478cff811ee9ec20d3"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/plugin-update-tests-debug.log",
+                                               "sizeBytes":  178,
+                                               "sha256":  "13cc0a586f890e2f7beb525f5e4933617ea45c4f8e23b4bde6db024da7a961f5"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/plugin-update-tests-release.log",
+                                               "sizeBytes":  178,
+                                               "sha256":  "13cc0a586f890e2f7beb525f5e4933617ea45c4f8e23b4bde6db024da7a961f5"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/live/run-1/Debug/acceptance.log",
+                                               "sizeBytes":  2002,
+                                               "sha256":  "de424c992f57694d9c8653a9a1bb61084b2055d9c8ee7bc94b8a45cb89edb0e3"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/live/run-1/Debug/result.json",
+                                               "sizeBytes":  6096,
+                                               "sha256":  "fd2b4a4eafc565c04fe892bd03d6c8c48188161dfa070b194a0efc8bb49bee3c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/live/run-1/Debug/host.log",
+                                               "sizeBytes":  5605,
+                                               "sha256":  "96829269b5382ce1830f93f692d384fd6ce4bd956c9e514919bb0bb18920278a"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/live/run-1/Release/acceptance.log",
+                                               "sizeBytes":  2010,
+                                               "sha256":  "c55dd1d9c1f9839c39f91ee3c49977b164138ea2b26a486b20f6c99505d3a393"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/live/run-1/Release/result.json",
+                                               "sizeBytes":  6097,
+                                               "sha256":  "be37059ee3b01f37d8a731f1ad67ce3cf4c218df700837c597a50228abca8a30"
+                                           },
+                                           {
+                                               "path":  "artifacts/5c03-evidence/live/run-1/Release/host.log",
+                                               "sizeBytes":  5605,
+                                               "sha256":  "67a9bcf53d7600228d897b69432451bd4c27572850d50ca350687bedcacfc9c8"
+                                           }
+                                       ]
+                     }
+}

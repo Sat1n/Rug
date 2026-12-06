@@ -8,6 +8,14 @@ tags: [ui, tests]
 
 # Rug.UI.Tests
 
+5C-03 adds [CheckpointNodeHighlightTests](CheckpointNodeHighlightTests.cs) to the default
+`Rug.UI.Tests` suite (covering waiting/stepping/`Pausing` drain, `#1 → #2 → #3` same-node hits,
+missing `NodeId`/`SubmissionSequence` fallbacks, timeout/ordinary-pause/recovery/terminal clearing,
+instance switching, full `RunIdentity` and lower-revision fencing, and closed-state rejection) and
+extends `CheckpointBreakUi.ps1` to assert UIA `HostCheckpointNodeHighlight` text and `ItemStatus`
+across waiting, `#1`/`#2`/`#3` pauses, stepping, explicit Resume, and Stop. See
+[5C-03 evidence](../docs/phase5/5C-03.md).
+
 5C-01 adds `LifecyclePresentation.CheckpointBreakCaption` assertions (waiting, pausing, paused-at-node,
 unsupported, and terminal-status override) to the default `Rug.UI.Tests` suite, plus UTF-8-BOM UI
 Automation script `CheckpointBreakUi.ps1` invoked by `Rug.UI.Core.Script.Tests --checkpoint-break-ui`

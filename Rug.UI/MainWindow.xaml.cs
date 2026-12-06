@@ -1,6 +1,9 @@
 using System.Text.Json;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Rug.UI.Core.Abstractions;
 using Rug.UI.Core.Models;
 using Rug.UI.Core.Schema;
@@ -25,6 +28,11 @@ public sealed partial class MainWindow : WindowEx
     private IDisposable? _pauseSubscription;
     private IDisposable? _resumeSubscription;
     private Guid? _selectedInstanceId;
+    private RunIdentity? _selectedIdentity;
+    private readonly CheckpointHighlightState _checkpointHighlight = new();
+    private SolidColorBrush? _highlightBackgroundBrush;
+    private SolidColorBrush? _highlightBorderBrush;
+    private SolidColorBrush? _highlightForegroundBrush;
     private RunIdentity? _checkpointBreakNoteIdentity;
     private string? _checkpointBreakNote;
     private bool _updatingInstancePicker;
@@ -101,7 +109,7 @@ public sealed partial class MainWindow : WindowEx
                     Guid.NewGuid(), Guid.NewGuid().ToString("N"), new(plugin), DateTimeOffset.UtcNow.AddSeconds(30));
                 var result = await _scheduler.Gateway.ExecuteAsync(caller, request, cancellation.Token);
                 if (result.Status == OperationStatus.Success && result.Value is RunIdentity run)
-                { _selectedInstanceId = run.InstanceId; RefreshInstancePicker(); CheckpointStatus.Text = "已从检查点启动新实例 · " + run.InstanceId.ToString("N"); }
+                { _selectedInstanceId = run.InstanceId; _selectedIdentity = run; ApplyCheckpointNodeHighlight(_checkpointHighlight.Select(run)); RefreshInstancePicker(); CheckpointStatus.Text = "已从检查点启动新实例 · " + run.InstanceId.ToString("N"); }
                 else CheckpointStatus.Text = $"恢复未启动 · {result.Status} / {result.Error}";
             }
             finally { tools.PropertyChanged -= BindingChanged; }
@@ -231,6 +239,7 @@ public sealed partial class MainWindow : WindowEx
         var errors=await _shutdown.RunAsync(new (string,Func<Task>)[] {
             ("ui-admission",()=>{HostShutdownSequence.RunActions(
                 ()=>{if(Content is FrameworkElement root)root.IsHitTestVisible=false;},
+                ()=>{ApplyCheckpointNodeHighlight(_checkpointHighlight.Close());},
                 ()=>_settings.ColorValuesChanged-=Settings_ColorValuesChanged,
                 ()=>_startSubscription?.Dispose(),()=>_stopSubscription?.Dispose(),()=>_pauseSubscription?.Dispose(),()=>_resumeSubscription?.Dispose(),
                 ()=>{if(_scheduler is not null)_scheduler.InstancesChanged-=OnInstancesChanged;},
@@ -283,6 +292,8 @@ public sealed partial class MainWindow : WindowEx
             _host = null;
             _activePlugin = null;
             _selectedInstanceId = null;
+            _selectedIdentity = null;
+            ApplyCheckpointNodeHighlight(_checkpointHighlight.Select(null));
             EmptyMessage.Visibility = Visibility.Collapsed;
             PluginContent.Content = App.GetService<SettingsPage>();
             RefreshInstancePicker();
@@ -298,6 +309,8 @@ public sealed partial class MainWindow : WindowEx
                 _host = null;
                 _activePlugin = null;
                 _selectedInstanceId = null;
+                _selectedIdentity = null;
+                ApplyCheckpointNodeHighlight(_checkpointHighlight.Select(null));
                 RefreshInstancePicker();
                 return;
             }
@@ -322,6 +335,8 @@ public sealed partial class MainWindow : WindowEx
         _activePlugin = pluginId;
         CheckpointPicker.ItemsSource = null;
         _selectedInstanceId = null;
+        _selectedIdentity = null;
+        ApplyCheckpointNodeHighlight(_checkpointHighlight.Select(null));
         RefreshInstancePicker();
         EmptyMessage.Visibility = Visibility.Collapsed;
         ReloadStatus.Text = "监控中 · " + plugin.Name;
@@ -351,6 +366,8 @@ public sealed partial class MainWindow : WindowEx
         TaskExecutionContext? selected = runs.FirstOrDefault(item => item.InstanceId == _selectedInstanceId)
             ?? runs.LastOrDefault();
         _selectedInstanceId = selected?.InstanceId;
+        _selectedIdentity = selected?.Identity;
+        ApplyCheckpointNodeHighlight(_checkpointHighlight.Select(_selectedIdentity));
         _updatingInstancePicker = true;
         try
         {
@@ -378,6 +395,8 @@ public sealed partial class MainWindow : WindowEx
         TaskExecutionContext? selected = _scheduler?.Instances.FirstOrDefault(item =>
             item.InstanceId == _selectedInstanceId &&
             string.Equals(item.PluginId, _activePlugin, StringComparison.OrdinalIgnoreCase));
+        _selectedIdentity = selected?.Identity;
+        ApplyCheckpointNodeHighlight(_checkpointHighlight.Select(_selectedIdentity));
         BindSelectedInstance(selected);
     }
 
@@ -389,12 +408,17 @@ public sealed partial class MainWindow : WindowEx
             .OrderBy(item => item.RunGeneration).ToArray();
         if (runs.Length < 2) return;
         int index = Array.FindIndex(runs, item => item.InstanceId == _selectedInstanceId);
-        _selectedInstanceId = runs[(index + 1) % runs.Length].InstanceId;
+        var next = runs[(index + 1) % runs.Length];
+        _selectedInstanceId = next.InstanceId;
+        _selectedIdentity = next.Identity;
+        ApplyCheckpointNodeHighlight(_checkpointHighlight.Select(_selectedIdentity));
         RefreshInstancePicker();
     }
 
     private void BindSelectedInstance(TaskExecutionContext? selected)
     {
+        _selectedIdentity = selected?.Identity;
+        ApplyCheckpointNodeHighlight(_checkpointHighlight.Select(_selectedIdentity));
         RefreshLifecycle();
         if (_host is null) return;
         IReadOnlyDictionary<string, IReadOnlyList<SchemaStep>>? completedDemo = null;
@@ -425,6 +449,16 @@ public sealed partial class MainWindow : WindowEx
         LifecycleSnapshot? snapshot = _selectedInstanceId is { } id ? _scheduler?.GetLifecycle(id) : null;
         if (snapshot is not null && !string.Equals(snapshot.Identity.PluginId, _activePlugin, StringComparison.OrdinalIgnoreCase))
             snapshot = null;
+        if (snapshot is not null && _selectedIdentity is null)
+        {
+            _selectedIdentity = snapshot.Identity;
+            _checkpointHighlight.Select(_selectedIdentity);
+        }
+        if (snapshot is not null && snapshot.Identity != _selectedIdentity)
+        {
+            ApplyCheckpointNodeHighlight(_checkpointHighlight.Current);
+            return;
+        }
         _displayedLifecycle = snapshot;
         LifecycleStatus.Text = Rug.UI.Helpers.LifecyclePresentation.Caption(snapshot);
         if (snapshot?.Recovery is { } recovery && snapshot.Status is AutomationTaskStatus.Recovering or AutomationTaskStatus.AwaitingHuman)
@@ -449,8 +483,42 @@ public sealed partial class MainWindow : WindowEx
         if (_checkpointBreakNote is not null && snapshot?.Identity == _checkpointBreakNoteIdentity)
             breakText = _checkpointBreakNote;
         CheckpointBreakStatus.Text = breakText;
+        if (_checkpointHighlight.TryApply(snapshot, out var highlight))
+            ApplyCheckpointNodeHighlight(highlight);
+        else
+            ApplyCheckpointNodeHighlight(_checkpointHighlight.Current);
     }
 
+    private void ApplyCheckpointNodeHighlight(CheckpointNodeHighlight highlight)
+    {
+        CheckpointNodeHighlightText.Text = highlight.BadgeText;
+        AutomationProperties.SetName(CheckpointNodeHighlightText, highlight.BadgeText);
+        AutomationProperties.SetItemStatus(CheckpointNodeHighlightText, highlight.ItemStatus);
+        AutomationProperties.SetName(CheckpointNodeHighlightBadge, highlight.BadgeText);
+        AutomationProperties.SetItemStatus(CheckpointNodeHighlightBadge, highlight.ItemStatus);
+        if (highlight.IsHighlighted)
+        {
+            _highlightBackgroundBrush ??= new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x10, 0x7C, 0x10));
+            _highlightBorderBrush ??= new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x6C, 0xCB, 0x5F));
+            _highlightForegroundBrush ??= new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+            CheckpointNodeHighlightBadge.Background = _highlightBackgroundBrush;
+            CheckpointNodeHighlightBadge.BorderBrush = _highlightBorderBrush;
+            CheckpointNodeHighlightBadge.BorderThickness = new Thickness(2);
+            CheckpointNodeHighlightText.Foreground = _highlightForegroundBrush;
+            CheckpointNodeHighlightText.FontWeight = FontWeights.SemiBold;
+        }
+        else
+        {
+            if (Application.Current.Resources.TryGetValue("CardBackgroundFillColorSecondaryBrush", out var bg) && bg is Brush bgBrush)
+                CheckpointNodeHighlightBadge.Background = bgBrush;
+            if (Application.Current.Resources.TryGetValue("CardStrokeColorDefaultBrush", out var border) && border is Brush borderBrush)
+                CheckpointNodeHighlightBadge.BorderBrush = borderBrush;
+            CheckpointNodeHighlightBadge.BorderThickness = new Thickness(1);
+            if (Application.Current.Resources.TryGetValue("TextFillColorSecondaryBrush", out var fg) && fg is Brush fgBrush)
+                CheckpointNodeHighlightText.Foreground = fgBrush;
+            CheckpointNodeHighlightText.FontWeight = FontWeights.Normal;
+        }
+    }
     private void PauseAtCheckpoint_Click(object sender, RoutedEventArgs args)
     {
         if (_closingInput || _scheduler is null || _selectedInstanceId is not { } id) return;

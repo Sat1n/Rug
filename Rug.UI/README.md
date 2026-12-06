@@ -8,6 +8,17 @@ tags: [host, winui, ui]
 
 # Rug.UI Index (L2)
 
+[5C-03](../docs/phase5/5C-03.md) adds read-only checkpoint node highlighting in
+[MainWindow](MainWindow.xaml.cs#class:MainWindow) (`HostCheckpointNodeHighlightBadge` /
+`HostCheckpointNodeHighlight`) backed by `CheckpointNodeHighlight` and `CheckpointHighlightState`
+in [LifecyclePresentation](Helpers/LifecyclePresentation.cs#class:LifecyclePresentation). It
+highlights **「已暂停 · `<NodeId>` · `#<Sequence>`」** (`AutomationProperties.ItemStatus="highlighted"`)
+only when the selected instance is confirmed in `PausedAtNode`, updates across consecutive same-node
+hits, clears during waiting, stepping, `Pausing` drain, step timeout, ordinary pause, resuming,
+recovery, and terminal/close states (preserving partial known metadata without fabricating missing
+fields), and fences out late notifications from stale instances, generations, bindings, HWNDs, or
+lower revisions without modifying `Rug.UI.Core`.
+
 [5C-01](../docs/phase5/5C-01.md) extends [MainWindow](MainWindow.xaml.cs#class:MainWindow) and
 [LifecyclePresentation](Helpers/LifecyclePresentation.cs#class:LifecyclePresentation) with trusted
 host controls **「在下一个检查点暂停」** (`HostPauseAtCheckpointButton`), **「取消等待检查点」**

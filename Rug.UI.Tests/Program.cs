@@ -22,6 +22,7 @@ Check(Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(new LifecycleS
 foreach (var terminal in new[] { AutomationTaskStatus.Stopping, AutomationTaskStatus.Stopped, AutomationTaskStatus.Faulted })
     Check(Rug.UI.Helpers.LifecyclePresentation.CheckpointBreakCaption(new LifecycleSnapshot(displayIdentity, terminal, false, false, 4, false, CheckpointBreak: new(cpBreakId, CheckpointBreakStage.PausedAtNode, "panel-ready", 3)), true) == "未设置检查点暂停", "terminal status did not override checkpoint break caption: " + terminal);
 Console.WriteLine("UI checkpoint-break presentation passed: waiting/pausing/paused-at-node and terminal override");
+CheckpointNodeHighlightTests.Run();
 Check(Rug.UI.Helpers.TracePresentation.Boolean(null)=="未知"&&Rug.UI.Helpers.TracePresentation.Boolean(false)=="false","unknown outcome displayed as false");
 foreach(var integrity in Enum.GetValues<TraceReadStatus>())
     Check(Rug.UI.Helpers.TracePresentation.Integrity(new(integrity,[],null,null,true)).Contains(integrity.ToString()),"offline integrity hidden: "+integrity);

@@ -236,6 +236,34 @@ internal static class CheckpointBreakUiAcceptance
         long uiSeq = long.Parse(match.Groups["seq"].Value);
         string uiStatus = match.Groups["status"].Value;
 
+        var highlightWaiting = Regex.Match(uiStdout, @"STAGE highlight_waiting\s+text='(?<text>[^']+)'\s+itemStatus='(?<item>[^']+)'");
+        var highlightPaused1 = Regex.Match(uiStdout, @"STAGE highlight_paused\s+seq=1\s+text='(?<text>[^']+)'\s+itemStatus='(?<item>[^']+)'");
+        var highlightResumed = Regex.Match(uiStdout, @"STAGE highlight_resumed\s+text='(?<text>[^']+)'\s+itemStatus='(?<item>[^']+)'");
+        if (!highlightWaiting.Success || highlightWaiting.Groups["item"].Value != "inactive" ||
+            !highlightPaused1.Success || highlightPaused1.Groups["text"].Value != "已暂停 · panel-ready · #1" || highlightPaused1.Groups["item"].Value != "highlighted" ||
+            !highlightResumed.Success || highlightResumed.Groups["item"].Value != "inactive")
+            throw new InvalidOperationException("Missing or invalid checkpoint highlight transitions in UI output:\n" + uiStdout);
+
+        var highlightRecords = new List<object>
+        {
+            new { stage = "waiting", text = highlightWaiting.Groups["text"].Value, itemStatus = highlightWaiting.Groups["item"].Value },
+            new { stage = "paused#1", text = highlightPaused1.Groups["text"].Value, itemStatus = highlightPaused1.Groups["item"].Value }
+        };
+        if (step)
+        {
+            foreach (int seq in new[] { 2, 3 })
+            {
+                var stepWait = Regex.Match(uiStdout, $@"STAGE highlight_stepping\s+target={seq}\s+text='(?<text>[^']+)'\s+itemStatus='(?<item>[^']+)'");
+                var stepHit = Regex.Match(uiStdout, $@"STAGE highlight_paused\s+seq={seq}\s+text='(?<text>[^']+)'\s+itemStatus='(?<item>[^']+)'");
+                if (!stepWait.Success || stepWait.Groups["item"].Value != "inactive" ||
+                    !stepHit.Success || stepHit.Groups["text"].Value != $"已暂停 · panel-ready · #{seq}" || stepHit.Groups["item"].Value != "highlighted")
+                    throw new InvalidOperationException($"Missing or invalid step #{seq} checkpoint highlight transitions in UI output:\n" + uiStdout);
+                highlightRecords.Add(new { stage = $"stepping#{seq}", text = stepWait.Groups["text"].Value, itemStatus = stepWait.Groups["item"].Value });
+                highlightRecords.Add(new { stage = $"paused#{seq}", text = stepHit.Groups["text"].Value, itemStatus = stepHit.Groups["item"].Value });
+            }
+        }
+        highlightRecords.Add(new { stage = "resumed", text = highlightResumed.Groups["text"].Value, itemStatus = highlightResumed.Groups["item"].Value });
+
         if (initFinal != 1 || beforeFinal != 1 || afterFinal != 1 || stopFinal != 1 || faultedFinal != 0 || hostExitCode != 0)
             throw new InvalidOperationException(
                 $"Final verification failed: init={initFinal}, before={beforeFinal}, after={afterFinal}, stop={stopFinal}, faulted={faultedFinal}, hostExitCode={hostExitCode}");
@@ -263,6 +291,7 @@ internal static class CheckpointBreakUiAcceptance
             localsPreserved = true,
             uiExitCode,
             hostExitCode,
+            highlights = highlightRecords,
             checkpoints,
             probeLogs = finalProbe
         };

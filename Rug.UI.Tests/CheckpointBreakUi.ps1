@@ -100,6 +100,24 @@ function Await-IdNamePattern($id, $pattern, [double]$timeoutSec = 15) {
  throw "Timed out waiting for AutomationId '$id' matching '$pattern' (last='$last')"
 }
 
+function Await-Highlight($textPattern, $expectedItemStatus, [double]$timeoutSec = 15) {
+ $watch = [Diagnostics.Stopwatch]::StartNew()
+ $lastText = ''
+ $lastStatus = ''
+ while ($watch.Elapsed.TotalSeconds -lt $timeoutSec) {
+  $e = Find-ById 'HostCheckpointNodeHighlight'
+  if ($null -ne $e) {
+   $lastText = $e.Current.Name
+   $lastStatus = $e.Current.ItemStatus
+   if ($lastText -match $textPattern -and $lastStatus -eq $expectedItemStatus) {
+    return @{ Text = $lastText; ItemStatus = $lastStatus }
+   }
+  }
+  Start-Sleep -Milliseconds 30
+ }
+ throw "Timed out waiting for HostCheckpointNodeHighlight matching '$textPattern' / itemStatus='$expectedItemStatus' (lastText='$lastText', lastStatus='$lastStatus')"
+}
+
 function Await-SignalFile($path, [double]$timeoutSec = 20) {
  $watch = [Diagnostics.Stopwatch]::StartNew()
  while ($watch.Elapsed.TotalSeconds -lt $timeoutSec) {
@@ -147,12 +165,15 @@ try {
 
  # Arm pause at next verified checkpoint while Running
  $readyStatus = Await-IdNamePattern 'HostCheckpointBreakStatus' '可在下一个已验证检查点暂停'
+ $null = Await-Highlight '^未高亮 · ' 'inactive'
  Write-Output "STAGE armed_ready status='$readyStatus'"
  Invoke-Element (Await-ById 'HostPauseAtCheckpointButton') 'HostPauseAtCheckpointButton'
  $waitingStatus = Await-IdNamePattern 'HostCheckpointBreakStatus' '^等待检查点$'
+ $waitHl = Await-Highlight '^未高亮 · 等待检查点$' 'inactive'
  $cancelBtn = Await-ById 'HostCancelCheckpointPauseButton'
  if (-not $cancelBtn.Current.IsEnabled) { throw 'Cancel checkpoint pause button not enabled while waiting' }
  Write-Output "STAGE waiting status='$waitingStatus'"
+ Write-Output "STAGE highlight_waiting text='$($waitHl.Text)' itemStatus='$($waitHl.ItemStatus)'"
 
  # Wait for confirmed pause at panel-ready #1
  $pausedStatus = Await-IdNamePattern 'HostCheckpointBreakStatus' '^已暂停于节点\s+panel-ready\s+·\s+提交\s+#(\d+)$' 15
@@ -162,10 +183,12 @@ try {
  $uiNode = $Matches[1]
  $uiSeq = $Matches[2]
  $null = Await-ByName '已暂停'
+ $pausedHl1 = Await-Highlight "^已暂停 · $uiNode · #$uiSeq$" 'highlighted'
  if ($cancelBtn.Current.IsEnabled) { throw 'Cancel checkpoint pause button stayed enabled after pause confirmed' }
  $resumeBtn = Await-ByName 'Resume instance'
  if (-not $resumeBtn.Current.IsEnabled) { throw 'Existing Resume button not enabled at PausedAtNode' }
  Write-Output "STAGE paused_at_node node=$uiNode seq=$uiSeq status='$pausedStatus'"
+ Write-Output "STAGE highlight_paused seq=$uiSeq text='$($pausedHl1.Text)' itemStatus='$($pausedHl1.ItemStatus)'"
 
  # Handshake: let harness assert BEFORE=1, AFTER=0 live while paused
  [System.IO.File]::WriteAllText((Join-Path $SignalDirectory 'paused.signal'), "$uiNode#$uiSeq", [System.Text.UTF8Encoding]::new($false))
@@ -179,9 +202,13 @@ try {
   foreach ($nextSequence in 2, 3) {
    Invoke-Element (Await-ById 'HostStepCheckpointButton') 'HostStepCheckpointButton'
    $stepping = Await-IdNamePattern 'HostCheckpointBreakStatus' '^步进中 · 等待检查点$'
+   $stepHl = Await-Highlight '^未高亮 · 步进中$' 'inactive'
    Write-Output "STAGE stepping target=$nextSequence status='$stepping'"
+   Write-Output "STAGE highlight_stepping target=$nextSequence text='$($stepHl.Text)' itemStatus='$($stepHl.ItemStatus)'"
    $nodeStatus = Await-IdNamePattern 'HostCheckpointBreakStatus' "^已暂停于节点 panel-ready · 提交 #$nextSequence$"
+   $nodeHl = Await-Highlight "^已暂停 · panel-ready · #$nextSequence$" 'highlighted'
    Write-Output "STAGE stepped seq=$nextSequence status='$nodeStatus'"
+   Write-Output "STAGE highlight_paused seq=$nextSequence text='$($nodeHl.Text)' itemStatus='$($nodeHl.ItemStatus)'"
    [IO.File]::WriteAllText((Join-Path $SignalDirectory "step-$nextSequence.signal"), $nodeStatus)
    Await-SignalFile (Join-Path $SignalDirectory "step-$nextSequence-verified.signal")
   }
@@ -191,7 +218,9 @@ try {
  Invoke-Element $resumeBtn 'Resume instance'
  $null = Await-ByName '运行中'
  $postResumeStatus = Await-IdNamePattern 'HostCheckpointBreakStatus' '可在下一个已验证检查点暂停'
+ $resumeHl = Await-Highlight '^未高亮 · ' 'inactive'
  Write-Output "STAGE resumed status='$postResumeStatus'"
+ Write-Output "STAGE highlight_resumed text='$($resumeHl.Text)' itemStatus='$($resumeHl.ItemStatus)'"
 
  # Handshake: let harness assert AFTER=1 and preserved locals live before Stop
  [System.IO.File]::WriteAllText((Join-Path $SignalDirectory 'resumed.signal'), 'ok', [System.Text.UTF8Encoding]::new($false))
@@ -200,6 +229,7 @@ try {
  # Clean stop via existing Stop button
  Invoke-Element (Await-ByName 'Stop instance') 'Stop instance'
  $null = Await-ByName '无运行实例'
+ $null = Await-Highlight '^未高亮 · 无已暂停检查点$' 'inactive'
  Write-Output "CHECKPOINT_BREAK_UI_PASS node=$uiNode seq=$uiSeq status='$pausedStatus'"
 }
 catch {
