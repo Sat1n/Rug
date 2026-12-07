@@ -538,6 +538,7 @@ public sealed partial class MainWindow : WindowEx
         }
     }
 
+#if HIGHLIGHT_LAYOUT_PROBE
     internal async Task<string> RunHighlightLayoutProbeAsync()
     {
         if (Content is not FrameworkElement root) throw new InvalidOperationException("MainWindow content missing.");
@@ -615,6 +616,7 @@ public sealed partial class MainWindow : WindowEx
         }
         return string.Join(Environment.NewLine, report);
     }
+#endif
     private void PauseAtCheckpoint_Click(object sender, RoutedEventArgs args)
     {
         if (_closingInput || _scheduler is null || _selectedInstanceId is not { } id) return;

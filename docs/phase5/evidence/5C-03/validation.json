@@ -4,7 +4,7 @@
   "title": "Checkpoint node highlight",
   "baseCommit": "99ec190ef645581600a2d787a059c7fc2e085bc8",
   "baseShortSha": "99ec190",
-  "candidateBaseline": "729e7e12a56e96d2ae40b1db3b93d7121d7a7747",
+  "candidateBaseline": "6f51b9e6d134248deb95123b84b1f350be82695a",
   "branch": "codex/phase4-vlm-base",
   "dotnetSdk": "10.0.402",
   "platform": "x64",
@@ -20,8 +20,13 @@
   },
   "implementation": {
     "taskDoc": "docs/phase5/5C-03.md",
-    "taskDocSha256": "2adec10e1efd5d9045434ffc3093a88ddedce46bce3c22d3dc07b7c08f6c217e",
+    "taskDocSha256": "28ebce5d1362477a72e4c67cc6ed91b7378739e00cfda3ba087ba772051bcd85",
     "files": [
+      {
+        "path": "Rug.UI/Rug.UI.csproj",
+        "sizeBytes": 6765,
+        "sha256": "66939de3d8d51519863e94042458aa0cf1aff911dbb1e7a92bbfb5e2fd95c0a0"
+      },
       {
         "path": "Rug.UI/Helpers/LifecyclePresentation.cs",
         "sizeBytes": 8170,
@@ -34,13 +39,13 @@
       },
       {
         "path": "Rug.UI/MainWindow.xaml.cs",
-        "sizeBytes": 47034,
-        "sha256": "47ec252aae7e255332649887f4e2b8cd4a7ac087e680d0a8b63f65a54fbba335"
+        "sizeBytes": 47068,
+        "sha256": "953b9adb922dba1d23084a4020b8fab1cbd0fb77a7fa22b77ecc32ea8147e882"
       },
       {
         "path": "Rug.UI/App.xaml.cs",
-        "sizeBytes": 16274,
-        "sha256": "1d801c7be028896d09aeee86907d529a6d42b8be548fdb8a209d6a6fec8d18e7"
+        "sizeBytes": 16310,
+        "sha256": "a8e2932d8218614103ae0f5f4f19d024c685a33772f250252029dd673ed05e9a"
       },
       {
         "path": "Rug.UI.Tests/CheckpointNodeHighlightTests.cs",
@@ -71,8 +76,8 @@
       },
       {
         "path": "Rug.UI/README.md",
-        "sizeBytes": 26471,
-        "sha256": "6a443cd72581781408bc44d4054036d8353a648f486b5c55729ac84a80202e36"
+        "sizeBytes": 26814,
+        "sha256": "a9d3bddadd4961f52f9ab2bad83abd643730e372fb328f4274bf51b8a3a54681"
       },
       {
         "path": "Rug.UI.Tests/README.md",
@@ -86,8 +91,8 @@
       },
       {
         "path": "docs/phase5/5C-03.md",
-        "sizeBytes": 13074,
-        "sha256": "2adec10e1efd5d9045434ffc3093a88ddedce46bce3c22d3dc07b7c08f6c217e"
+        "sizeBytes": 15410,
+        "sha256": "28ebce5d1362477a72e4c67cc6ed91b7378739e00cfda3ba087ba772051bcd85"
       }
     ]
   },
@@ -796,6 +801,7 @@
     },
     "narrowWindowLayoutProbe": {
       "passed": true,
+      "isolatedBuildProperty": "HighlightLayoutProbe=true (bin/layout-probe, obj/layout-probe, HIGHLIGHT_LAYOUT_PROBE)",
       "firstFailureDebug": [
         "FAIL: System.InvalidOperationException: Unexpected test ID lengths: 61, 64",
         "   at Rug.UI.MainWindow.RunHighlightLayoutProbe() in F:\\Cardinal\\Rug\\Rug\\Rug.UI\\MainWindow.xaml.cs:line 554",
@@ -822,11 +828,42 @@
         "CLEAR theme=Dark badge=174.00 seqVis=Collapsed itemStatus=inactive"
       ]
     },
+    "productionProbeIsolation": {
+      "passed": true,
+      "debug": [
+        "PROD_ISOLATION_PASS config=Debug",
+        "prodDllHasEnv=False prodDllHasMethod=False",
+        "isoDllHasEnv=True isoDllHasMethod=True",
+        "mainWindowHwnd=1511654 gotRect=True windowPx=1920x1025",
+        "stayedRunningAfter2500ms=True postedWmClose=True exitCode=0",
+        "sentinelPath=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\prod-ignore-probe-Debug.sentinel",
+        "sentinelUnchanged=True sha256=dab6cc01bb31179094a8beb945b5b715ae679507fcb27d1304849cb8504cd235 lastWriteUtc=2026-12-07T08:33:04.8334018Z"
+      ],
+      "release": [
+        "PROD_ISOLATION_PASS config=Release",
+        "prodDllHasEnv=False prodDllHasMethod=False",
+        "isoDllHasEnv=True isoDllHasMethod=True",
+        "mainWindowHwnd=2624820 gotRect=True windowPx=1920x1025",
+        "stayedRunningAfter2500ms=True postedWmClose=True exitCode=0",
+        "sentinelPath=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\prod-ignore-probe-Release.sentinel",
+        "sentinelUnchanged=True sha256=7a7e3dfe2c9fa63f9a39dabf4aae2f39cd2de15c1e3535828bfb5f7b8f259ba3 lastWriteUtc=2026-12-07T08:33:13.6560951Z"
+      ]
+    },
     "notRun": [
       "Manual human takeover acceptance (desktop live check used automated UIA over isolated green RecoveryDiagnosticWindow on a single-monitor 150% DPI host 3840x2160).",
       "External application / VLM / target business input / multi-monitor DPI switch during an active checkpoint pause."
     ],
     "artifacts": [
+      {
+        "path": "artifacts/5c03-evidence/prod-env-isolation-Debug.log",
+        "sizeBytes": 457,
+        "sha256": "985a0b2e092ff3655ddfa9dda591f60002f200503632419bbefb29e2262737b1"
+      },
+      {
+        "path": "artifacts/5c03-evidence/prod-env-isolation-Release.log",
+        "sizeBytes": 461,
+        "sha256": "75f85537adbc0156a421947cfda0efb2e12d12f6182e421c78648ff9d7c467d2"
+      },
       {
         "path": "artifacts/5c03-evidence/layout-probe-Debug-first-failure.log",
         "sizeBytes": 297,
@@ -844,13 +881,13 @@
       },
       {
         "path": "artifacts/5c03-evidence/ui-tests-debug.log",
-        "sizeBytes": 3960,
-        "sha256": "4daad7c07d7687126d3ca6c52a099bb919716e527dc3f6870c625a1e69651940"
+        "sizeBytes": 3957,
+        "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
       },
       {
         "path": "artifacts/5c03-evidence/ui-tests-release.log",
-        "sizeBytes": 3960,
-        "sha256": "4daad7c07d7687126d3ca6c52a099bb919716e527dc3f6870c625a1e69651940"
+        "sizeBytes": 3957,
+        "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
       },
       {
         "path": "artifacts/5c03-evidence/checkpoint-step-tests-debug.log",

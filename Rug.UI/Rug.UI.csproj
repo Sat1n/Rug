@@ -9,6 +9,15 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(HighlightLayoutProbe)' == 'true'">
+    <!-- Isolated acceptance only. Redirect bin and obj before Sdk.props so layout-probe
+         builds never mix with production outputs. Keep default bin/obj trees excluded from
+         SDK globs when the roots are redirected. -->
+    <BaseOutputPath>$(MSBuildProjectDirectory)\bin\layout-probe\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\obj\layout-probe\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
   <PropertyGroup>
@@ -36,6 +45,12 @@
     <!-- Isolated acceptance only. The production build does not define this constant, so it
          contains no code path that can read a test certificate pin at all. -->
     <DefineConstants>$(DefineConstants);WEBHOOK_FIXTURE_TRUST</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(HighlightLayoutProbe)' == 'true'">
+    <!-- Isolated acceptance only. Production Debug and Release builds do not define this
+         constant, so they contain no code path that reads RUG_HIGHLIGHT_LAYOUT_PROBE_OUT. -->
+    <DefineConstants>$(DefineConstants);HIGHLIGHT_LAYOUT_PROBE</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

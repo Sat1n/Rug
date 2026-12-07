@@ -14,9 +14,13 @@ tags: [host, winui, ui]
 `CheckpointNodeHighlightText` / `CheckpointNodeHighlightSequence`) backed by
 `CheckpointNodeHighlight` (carrying segmented `PrefixText`, `NodeText`, `SequenceText` plus full
 `BadgeText` for UIA/tooltip) and `CheckpointHighlightState` in
-[LifecyclePresentation](Helpers/LifecyclePresentation.cs#class:LifecyclePresentation), plus the
-narrow-window layout probe hook (`RUG_HIGHLIGHT_LAYOUT_PROBE_OUT`) in
-[App](App.xaml.cs#class:App). It constrains the badge with an inner `Auto,*,Auto` `Grid` so
+[LifecyclePresentation](Helpers/LifecyclePresentation.cs#class:LifecyclePresentation). The
+narrow-window layout probe hook (`RUG_HIGHLIGHT_LAYOUT_PROBE_OUT` /
+`RunHighlightLayoutProbeAsync`) in [App](App.xaml.cs#class:App) and
+[MainWindow](MainWindow.xaml.cs#class:MainWindow) is gated behind `#if HIGHLIGHT_LAYOUT_PROBE`
+and compiled only in isolated `-p:HighlightLayoutProbe=true` builds (`bin/layout-probe/`,
+`obj/layout-probe/` in [Rug.UI.csproj](Rug.UI.csproj)), leaving production Debug/Release builds
+completely free of probe code. It constrains the badge with an inner `Auto,*,Auto` `Grid` so
 only the middle node ID ellipsizes under narrow windows while `#<Sequence>` stays visible and full
 UIA text remains intact, highlights **「已暂停 · `<NodeId>` · `#<Sequence>`」**
 (`AutomationProperties.ItemStatus="highlighted"`) only when the selected instance is confirmed in

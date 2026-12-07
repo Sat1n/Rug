@@ -238,6 +238,7 @@ public partial class App : Application
         App.GetService<IHotReloadService>().Start();
         await App.GetService<IHotReloadService>().Ready;
         await App.GetService<IActivationService>().ActivateAsync(args);
+#if HIGHLIGHT_LAYOUT_PROBE
         if (Environment.GetEnvironmentVariable("RUG_HIGHLIGHT_LAYOUT_PROBE_OUT") is { Length: > 0 } layoutProbeOut)
         {
             await Task.Delay(150);
@@ -255,6 +256,7 @@ public partial class App : Application
             }
             MainWindow.Close();
         }
+#endif
     }
 
     private static void SeedDemoPlugin()
