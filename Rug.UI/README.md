@@ -20,7 +20,10 @@ narrow-window layout probe hook (`RUG_HIGHLIGHT_LAYOUT_PROBE_OUT` /
 [MainWindow](MainWindow.xaml.cs#class:MainWindow) is gated behind `#if HIGHLIGHT_LAYOUT_PROBE`
 and compiled only in isolated `-p:HighlightLayoutProbe=true` builds (`bin/layout-probe/`,
 `obj/layout-probe/` in [Rug.UI.csproj](Rug.UI.csproj)), leaving production Debug/Release builds
-completely free of probe code. It constrains the badge with an inner `Auto,*,Auto` `Grid` so
+completely free of probe code, while `BlockHighlightLayoutProbePublishEarly` /
+`BlockHighlightLayoutProbePublish` (`RUG5C03`) reject `dotnet publish` / `dotnet publish --no-build`
+whenever `HighlightLayoutProbe=true` across `win-x64`/`win-x86`/`win-arm64` and `-o` outputs. It
+constrains the badge with an inner `Auto,*,Auto` `Grid` so
 only the middle node ID ellipsizes under narrow windows while `#<Sequence>` stays visible and full
 UIA text remains intact, highlights **「已暂停 · `<NodeId>` · `#<Sequence>`」**
 (`AutomationProperties.ItemStatus="highlighted"`) only when the selected instance is confirmed in
