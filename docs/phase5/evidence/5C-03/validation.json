@@ -4,7 +4,7 @@
   "title": "Checkpoint node highlight",
   "baseCommit": "99ec190ef645581600a2d787a059c7fc2e085bc8",
   "baseShortSha": "99ec190",
-  "candidateBaseline": "4e0769d05f551a6098ad8bcaacd45cd275119615",
+  "candidateBaseline": "34c10ed27bbf7a8a67133057d594fe33c0e14cd5",
   "branch": "codex/phase4-vlm-base",
   "dotnetSdk": "10.0.402",
   "platform": "x64",
@@ -20,12 +20,12 @@
   },
   "implementation": {
     "taskDoc": "docs/phase5/5C-03.md",
-    "taskDocSha256": "fdf0000b58229be2d140ddc31650be9d433ad57f9874721971f896fa79931409",
+    "taskDocSha256": "61ad0204e6c11653f202cb7f9c4403890b559ee26783c577a0d254a422c849c9",
     "files": [
       {
         "path": "Rug.UI/Rug.UI.csproj",
-        "sizeBytes": 8387,
-        "sha256": "df5ec4ecda9900afe7b5801256d2bc71f35b7f138ea7b6e5ba97ca7272d2412f"
+        "sizeBytes": 8527,
+        "sha256": "c4f4abd2aabf4c9e86898c30d4c523698dbcb96c1535f5826219247ffcb266e8"
       },
       {
         "path": "Rug.UI/Helpers/LifecyclePresentation.cs",
@@ -76,8 +76,8 @@
       },
       {
         "path": "Rug.UI/README.md",
-        "sizeBytes": 27190,
-        "sha256": "216740531e890b09e1ac1739c48ff4683acce58511a0ff7887021f5e517444b3"
+        "sizeBytes": 27233,
+        "sha256": "bbe2db976a07f3e99f7a2362ee004bef877a34e32aed78cb5ac9a31d8a439d74"
       },
       {
         "path": "Rug.UI.Tests/README.md",
@@ -91,8 +91,8 @@
       },
       {
         "path": "docs/phase5/5C-03.md",
-        "sizeBytes": 23164,
-        "sha256": "fdf0000b58229be2d140ddc31650be9d433ad57f9874721971f896fa79931409"
+        "sizeBytes": 25313,
+        "sha256": "61ad0204e6c11653f202cb7f9c4403890b559ee26783c577a0d254a422c849c9"
       }
     ]
   },
@@ -870,38 +870,46 @@
       "directMsbuildReproRelease": [
         "Release direct MSBuild rejected but wrote files=519 dllPresent=True probeEnv=True probeMethod=True"
       ],
+      "publishOnlyReproDebug": [
+        "Debug ClickOnce files=296 probeEnv=True probeMethod=True sha256=1EEA8B8A57BEE0D1F94BA9A760FBF74E486B88B1B041A8148AE7AD432F19A03D file=F:\\Cardinal\\Rug\\Rug\\artifacts\\review-5c03-34c10ed\\Debug-ClickOnce-out\\Application Files\\Rug.UI_1_0_0_0\\Rug.UI.dll"
+      ],
+      "publishOnlyReproRelease": [
+        "Release ClickOnce files=294 probeEnv=True probeMethod=True sha256=BDAAF2869B3C623B37ECC053E1D129E890BC5E79E09947CE9EC29A71B54B7706 file=F:\\Cardinal\\Rug\\Rug\\artifacts\\review-5c03-34c10ed\\Release-ClickOnce-out\\Application Files\\Rug.UI_1_0_0_0\\Rug.UI.dll"
+      ],
       "debug": [
         "=== PUBLISH GUARD VERIFICATION config=Debug ===",
         "STEP1_FORMAL_PUBLISH cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Debug\" exitCode=0",
-        "STEP1_BEFORE_STATE dllSha256=4c98af702bcc6b5edf47b04d55a51c1f2be40cca1066ef0e7d2f543b1790fd89 dllMtime=2026-12-07T09:05:17.0625463Z env=False method=False fileCount=522 manifestSha256=2367531928bd10128f5c083f24a3df195578bb9efef3883d4ad366e1abe66fe8",
+        "STEP1_BEFORE_STATE dllSha256=b78c91cf7421a9d6fa4805a74f8157ac8f7f8c61404db90df5d2ba4f961d8cfd dllMtime=2026-12-07T09:23:48.6101415Z env=False method=False fileCount=522 manifestSha256=37854904c0a90ce0eb69e4c6d30b33943f22b9c6a6d3fe880a949ac37935e9f9",
         "STEP2_PROBE_BUILD cmd=\"dotnet build F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -p:HighlightLayoutProbe=true --no-incremental\" exitCode=0",
-        "STEP2_PROBE_DLL dllSha256=818fa56ba29ebf7c0423015d860259bc0128838651c69fad71e84de79c86b9f6 env=True method=True",
+        "STEP2_PROBE_DLL dllSha256=d948a9d039d53e5ce36a2eee39cee62ca9d383d90d6cbdd29ce70ece1ccf242b env=True method=True",
         "STEP3_PROBE_PUBLISH_NOBUILD_SAME_DEST cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -p:HighlightLayoutProbe=true --no-build -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Debug\" exitCode=1 hasCode=True hasExpectedMsg=True",
-        "STEP3_AFTER_STATE dllSha256=4c98af702bcc6b5edf47b04d55a51c1f2be40cca1066ef0e7d2f543b1790fd89 dllMtime=2026-12-07T09:05:17.0625463Z fileCount=522 manifestSha256=2367531928bd10128f5c083f24a3df195578bb9efef3883d4ad366e1abe66fe8 unchanged=True",
+        "STEP3_AFTER_STATE dllSha256=b78c91cf7421a9d6fa4805a74f8157ac8f7f8c61404db90df5d2ba4f961d8cfd dllMtime=2026-12-07T09:23:48.6101415Z fileCount=522 manifestSha256=37854904c0a90ce0eb69e4c6d30b33943f22b9c6a6d3fe880a949ac37935e9f9 unchanged=True",
         "STEP4A_PROBE_PUBLISH_WITH_O cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-fresh-Debug\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
         "STEP4B_PROBE_PUBLISH_DEFAULT_PROFILE cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -p:HighlightLayoutProbe=true\" exitCode=1 hasCode=True hasExpectedMsg=True",
         "STEP4C1_DIRECT_MSBUILD_PUBLISH_NOBUILD_FRESH cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -p:NoBuild=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-direct-msbuild-Debug\\\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
         "STEP4C2_DIRECT_MSBUILD_PUBLISH_NOBUILD_SAME_DEST cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -p:NoBuild=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Debug\\\" exitCode=1 hasCode=True hasExpectedMsg=True unchanged=True",
         "STEP4C3_DIRECT_MSBUILD_PUBLISH_WITH_BUILD_FRESH cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-direct-msbuild-build-Debug\\\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
+        "STEP4D_DIRECT_MSBUILD_PUBLISHONLY cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:PublishOnly -p:Configuration=Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-publishonly-dir-Debug\\ -p:PublishUrl=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-publishonly-url-Debug\\\" exitCode=1 hasCode=True hasExpectedMsg=True publishDirCreated=False publishUrlCreated=False",
         "STEP5_FORMAL_PUBLISH_NOBUILD_AFTER_PROBE cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 --no-build -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\formal-after-probe-Debug\" exitCode=0",
-        "STEP5_FORMAL_AFTER_PROBE_STATE dllSha256=4c98af702bcc6b5edf47b04d55a51c1f2be40cca1066ef0e7d2f543b1790fd89 env=False method=False fileCount=521 matchesStep1Sha=True",
+        "STEP5_FORMAL_AFTER_PROBE_STATE dllSha256=b78c91cf7421a9d6fa4805a74f8157ac8f7f8c61404db90df5d2ba4f961d8cfd env=False method=False fileCount=521 matchesStep1Sha=True",
         "PUBLISH_GUARD_PASS config=Debug"
       ],
       "release": [
         "=== PUBLISH GUARD VERIFICATION config=Release ===",
         "STEP1_FORMAL_PUBLISH cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Release\" exitCode=0",
-        "STEP1_BEFORE_STATE dllSha256=1234b5b34d7b494fe87793d0ea80af104f3716442474723098c4ca124ccca88d dllMtime=2026-12-07T09:06:01.9607397Z env=False method=False fileCount=520 manifestSha256=5fc510dda5995714a3cd5d29c015ba0b736ccedd6b655d7e25237587b7ed8416",
+        "STEP1_BEFORE_STATE dllSha256=a3194cbc31ee4a8b72cef926088662a120ee769e55f1d8e9c396f2e0d7b41ed3 dllMtime=2026-12-07T09:24:34.5850159Z env=False method=False fileCount=520 manifestSha256=0dc85672eee79610793933f812712b4d63a54bec3e62cbc7bbdc909cf36480cb",
         "STEP2_PROBE_BUILD cmd=\"dotnet build F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -p:HighlightLayoutProbe=true --no-incremental\" exitCode=0",
-        "STEP2_PROBE_DLL dllSha256=11a790d0c2125ca9a69c8e7f25b12fb210b0301d74b584e37bc79b125d901411 env=True method=True",
+        "STEP2_PROBE_DLL dllSha256=b1b32a6102c78e199d8cde5c4bd6fdc91e3292537bcb22b3c6636ad404f45b67 env=True method=True",
         "STEP3_PROBE_PUBLISH_NOBUILD_SAME_DEST cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -p:HighlightLayoutProbe=true --no-build -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Release\" exitCode=1 hasCode=True hasExpectedMsg=True",
-        "STEP3_AFTER_STATE dllSha256=1234b5b34d7b494fe87793d0ea80af104f3716442474723098c4ca124ccca88d dllMtime=2026-12-07T09:06:01.9607397Z fileCount=520 manifestSha256=5fc510dda5995714a3cd5d29c015ba0b736ccedd6b655d7e25237587b7ed8416 unchanged=True",
+        "STEP3_AFTER_STATE dllSha256=a3194cbc31ee4a8b72cef926088662a120ee769e55f1d8e9c396f2e0d7b41ed3 dllMtime=2026-12-07T09:24:34.5850159Z fileCount=520 manifestSha256=0dc85672eee79610793933f812712b4d63a54bec3e62cbc7bbdc909cf36480cb unchanged=True",
         "STEP4A_PROBE_PUBLISH_WITH_O cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -p:HighlightLayoutProbe=true -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-fresh-Release\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
         "STEP4B_PROBE_PUBLISH_DEFAULT_PROFILE cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -p:HighlightLayoutProbe=true\" exitCode=1 hasCode=True hasExpectedMsg=True",
         "STEP4C1_DIRECT_MSBUILD_PUBLISH_NOBUILD_FRESH cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Release -p:Platform=x64 -p:HighlightLayoutProbe=true -p:NoBuild=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-direct-msbuild-Release\\\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
         "STEP4C2_DIRECT_MSBUILD_PUBLISH_NOBUILD_SAME_DEST cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Release -p:Platform=x64 -p:HighlightLayoutProbe=true -p:NoBuild=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Release\\\" exitCode=1 hasCode=True hasExpectedMsg=True unchanged=True",
         "STEP4C3_DIRECT_MSBUILD_PUBLISH_WITH_BUILD_FRESH cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Release -p:Platform=x64 -p:HighlightLayoutProbe=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-direct-msbuild-build-Release\\\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
+        "STEP4D_DIRECT_MSBUILD_PUBLISHONLY cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:PublishOnly -p:Configuration=Release -p:Platform=x64 -p:HighlightLayoutProbe=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-publishonly-dir-Release\\ -p:PublishUrl=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-publishonly-url-Release\\\" exitCode=1 hasCode=True hasExpectedMsg=True publishDirCreated=False publishUrlCreated=False",
         "STEP5_FORMAL_PUBLISH_NOBUILD_AFTER_PROBE cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 --no-build -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\formal-after-probe-Release\" exitCode=0",
-        "STEP5_FORMAL_AFTER_PROBE_STATE dllSha256=1234b5b34d7b494fe87793d0ea80af104f3716442474723098c4ca124ccca88d env=False method=False fileCount=519 matchesStep1Sha=True",
+        "STEP5_FORMAL_AFTER_PROBE_STATE dllSha256=a3194cbc31ee4a8b72cef926088662a120ee769e55f1d8e9c396f2e0d7b41ed3 env=False method=False fileCount=519 matchesStep1Sha=True",
         "PUBLISH_GUARD_PASS config=Release"
       ],
       "platforms": [
@@ -937,14 +945,24 @@
         "sha256": "dba3de8703bca39b2f9cf7b87ab0cd4fad240e03089f8be2f923128d7ee345db"
       },
       {
+        "path": "artifacts/review-5c03-34c10ed/Debug-PublishOnly-assembly.log",
+        "sizeBytes": 249,
+        "sha256": "cba751120d6a60f2c42accde9af4bf1fdf285a020f60f7a83e0d13da3abacd17"
+      },
+      {
+        "path": "artifacts/review-5c03-34c10ed/Release-PublishOnly-assembly.log",
+        "sizeBytes": 253,
+        "sha256": "4a4e2c99d6622602fa85a9ac2377b2fabc44ea1e1f2f0ddfa4190d5ca8ee7a2c"
+      },
+      {
         "path": "artifacts/5c03-evidence/publish-guard-Debug.log",
-        "sizeBytes": 3301,
-        "sha256": "4209654aefdd786e221e2a0aa2b10f1671ef6a2ebd4c3ad4b2597491264cd965"
+        "sizeBytes": 3778,
+        "sha256": "182b8e6ec814ef01e28451a01d74cac6623d7eaae16c347f557f87e0e38709c8"
       },
       {
         "path": "artifacts/5c03-evidence/publish-guard-Release.log",
-        "sizeBytes": 3337,
-        "sha256": "bcf0a526a8d5fc03a67b100449fa5063c6e8c80e5b3de07b42cd5214a805422d"
+        "sizeBytes": 3820,
+        "sha256": "c49116ed9d437f0bebccac1e3f2bb28d58816b528506d8e3b7c26dda277ae185"
       },
       {
         "path": "artifacts/5c03-evidence/publish-guard-platforms.log",

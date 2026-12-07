@@ -22,10 +22,10 @@ and compiled only in isolated `-p:HighlightLayoutProbe=true` builds (`bin/layout
 `obj/layout-probe/` in [Rug.UI.csproj](Rug.UI.csproj)), leaving production Debug/Release builds
 completely free of probe code, while `BlockHighlightLayoutProbePublishEarly` /
 `BlockHighlightLayoutProbePublish` (`RUG5C03`, prepended ahead of `Build`, `PrepareForPublish`,
-and publish clean/copy targets) reject `dotnet publish`, `dotnet publish --no-build`, and direct
-`dotnet msbuild -t:Publish` whenever `HighlightLayoutProbe=true` across
-`win-x64`/`win-x86`/`win-arm64` and `-o`/`PublishDir` outputs. It
-constrains the badge with an inner `Auto,*,Auto` `Grid` so
+`PublishOnlyDependsOn`, and publish clean/copy targets) reject `dotnet publish`,
+`dotnet publish --no-build`, and direct `dotnet msbuild -t:Publish` / `-t:PublishOnly` whenever
+`HighlightLayoutProbe=true` across `win-x64`/`win-x86`/`win-arm64` and `-o`/`PublishDir` outputs.
+It constrains the badge with an inner `Auto,*,Auto` `Grid` so
 only the middle node ID ellipsizes under narrow windows while `#<Sequence>` stays visible and full
 UIA text remains intact, highlights **「已暂停 · `<NodeId>` · `#<Sequence>`」**
 (`AutomationProperties.ItemStatus="highlighted"`) only when the selected instance is confirmed in

@@ -120,10 +120,11 @@
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 
   <PropertyGroup Condition="'$(HighlightLayoutProbe)' == 'true'">
-    <!-- Prepend guard to SDK publish chains so direct `msbuild -t:Publish` (without _IsPublishing)
-         fails before Build or PrepareForPublish creates PublishDir or any clean/copy target runs. -->
+    <!-- Prepend guard to SDK publish chains so direct `msbuild -t:Publish` and `msbuild -t:PublishOnly`
+         (without _IsPublishing) fail before Build, PrepareForPublish, or ClickOnce copy targets run. -->
     <_CorePublishTargets>BlockHighlightLayoutProbePublish;$(_CorePublishTargets)</_CorePublishTargets>
     <_PublishNoBuildAlternativeDependsOn>BlockHighlightLayoutProbePublish;$(_PublishNoBuildAlternativeDependsOn)</_PublishNoBuildAlternativeDependsOn>
+    <PublishOnlyDependsOn>BlockHighlightLayoutProbePublish;$(PublishOnlyDependsOn)</PublishOnlyDependsOn>
   </PropertyGroup>
 
   <Target Name="_PublishBuildAlternative"
@@ -138,7 +139,7 @@
   </Target>
 
   <Target Name="BlockHighlightLayoutProbePublish"
-          BeforeTargets="_IncrementalCleanPublishDirectory;_CopyResolvedFilesToPublishPreserveNewest;_CopyResolvedFilesToPublishAlways;_CopyResolvedFilesToPublishIfDifferent;CopyFilesToPublishDirectory;Publish;PublishOnly"
+          BeforeTargets="_IncrementalCleanPublishDirectory;_CopyResolvedFilesToPublishPreserveNewest;_CopyResolvedFilesToPublishAlways;_CopyResolvedFilesToPublishIfDifferent;_CopyFilesToPublishFolder;CopyFilesToPublishDirectory;Publish;PublishOnly"
           Condition="'$(HighlightLayoutProbe)' == 'true'">
     <Error Code="RUG5C03"
            Text="布局探针仅供本地验收，请用正式构建发布（HighlightLayoutProbe=true 禁止用于 dotnet publish）。" />
