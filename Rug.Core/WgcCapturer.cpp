@@ -59,10 +59,42 @@ void EnsureApartment() {
     (void)s_done;
 }
 
-// Given any HWND of the target process, pick the largest visible, titled main
-// render window, skipping WS_EX_LAYERED / WS_EX_TRANSPARENT overlays.
+bool IsEligibleRenderWindow(HWND hwnd, long& outArea, bool& outHasTitle) {
+    if (!hwnd || !IsWindow(hwnd)) return false;
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return false;
+
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0)
+        return false;
+
+    LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+    if (ex & WS_EX_TRANSPARENT) return false;  // click-through overlay
+    if (ex & WS_EX_LAYERED)     return false;  // layered overlay (CEF etc.)
+
+    RECT rect{};
+    if (!GetWindowRect(hwnd, &rect)) return false;
+    long w = rect.right - rect.left;
+    long h = rect.bottom - rect.top;
+    if (w <= kMinWindowDimension || h <= kMinWindowDimension) return false;
+
+    wchar_t title[256] = {};
+    GetWindowTextW(hwnd, title, 256);
+    outHasTitle = title[0] != L'\0';
+    outArea = w * h;
+    return true;
+}
+
+// Given any HWND of the target process, preserve an already-eligible titled top-level
+// window (preventing multi-app hosts like ApplicationFrameHost.exe from jumping to
+// another UWP app), otherwise pick the largest visible, uncloaked main render window.
 HWND ResolveRenderWindow(HWND input) {
     if (!input || !IsWindow(input)) return nullptr;
+
+    HWND root = GetAncestor(input, GA_ROOT);
+    long rootArea = 0;
+    bool rootTitled = false;
+    if (root && IsEligibleRenderWindow(root, rootArea, rootTitled) && rootTitled)
+        return root;
 
     DWORD pid = 0;
     GetWindowThreadProcessId(input, &pid);
@@ -76,22 +108,10 @@ HWND ResolveRenderWindow(HWND input) {
         DWORD windowPid = 0;
         GetWindowThreadProcessId(hwnd, &windowPid);
         if (windowPid != d->pid) return TRUE;
-        if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
 
-        LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-        if (ex & WS_EX_TRANSPARENT) return TRUE;  // click-through overlay
-        if (ex & WS_EX_LAYERED)     return TRUE;  // layered overlay (CEF etc.)
-
-        RECT rect{};
-        GetWindowRect(hwnd, &rect);
-        long w = rect.right - rect.left;
-        long h = rect.bottom - rect.top;
-        if (w <= kMinWindowDimension || h <= kMinWindowDimension) return TRUE;
-
-        wchar_t title[256] = {};
-        GetWindowTextW(hwnd, title, 256);
-        bool hasTitle = title[0] != L'\0';
-        long area = w * h;
+        long area = 0;
+        bool hasTitle = false;
+        if (!IsEligibleRenderWindow(hwnd, area, hasTitle)) return TRUE;
 
         bool better = (hasTitle && !d->titled) || (hasTitle == d->titled && area > d->area);
         if (better || !d->best) {

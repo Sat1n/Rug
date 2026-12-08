@@ -1,0 +1,1 @@
+{"type":"Page","id":"calculator_minimal","children":[{"type":"InfoBanner","id":"contract","title":"Windows Calculator minimal loop","message":"Requires Standard mode showing 0. Visually locates 7, submits one Win32SendInput click, and verifies 7 on a new frame."}]}

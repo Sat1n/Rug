@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "task": "5D-01",
+  "title": "Windows Calculator minimal closed loop",
+  "baseCommit": "38783877b3efa2120130d46ad9205e897c39c2aa",
+  "baseShortSha": "3878387",
+  "branch": "codex/phase4-vlm-base",
+  "configuration": "Release",
+  "platform": "x64",
+  "environment": {
+    "hostVersion": "1.0.0.0",
+    "cliVersion": "1.0.0.0",
+    "calculatorVersion": "11.2607.0.0",
+    "calculatorMode": "Standard",
+    "inputMode": "Win32SendInput",
+    "dpi": 144,
+    "dpiScale": "150%",
+    "screen": "3840x2160"
+  },
+  "implementation": {
+    "taskDoc": "docs/phase5/5D-01.md",
+    "taskDocSha256": "8f90647ba093a01f3c7159cf44dac9d1c2a3ec8cf1204ab91f971b557093f55a",
+    "files": [
+      {
+        "path": "Rug.Core/WgcCapturer.cpp",
+        "sizeBytes": 20980,
+        "sha256": "a167b258d3b1505005337ba3320ccd07e5f7b8a95f67ed5651d3eb0af350b640"
+      },
+      {
+        "path": "samples/calculator-minimal/README.md",
+        "sizeBytes": 2859,
+        "sha256": "c096ca8994dd8784c540a7798897fc6beb3224d3676a183f4c6ea989b17dad30"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/manifest.json",
+        "sizeBytes": 274,
+        "sha256": "0f5ff88c886054e90e58a079bf29535ebc48a44ec755e82ffdbddbb664eac2b2"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/main.lua",
+        "sizeBytes": 5352,
+        "sha256": "6fcad5a216096747c9b035409fc19be04d8df63e4def1b1519f624f1391e87a3"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/ui.json",
+        "sizeBytes": 266,
+        "sha256": "57623d7741a7eabdea409370dfd0d9370ca4e8d37b8a891088cb3f2e8e7b1121"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/display_0.png",
+        "sizeBytes": 878,
+        "sha256": "b5fc07656a3e390f9f34a92d37d63a364e191a4053af2337f9b8fe2c5823ac62"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/key_7.png",
+        "sizeBytes": 346,
+        "sha256": "cdc4c7becc8f09b27ddc588306c91259bf7439f9372a72570a11cee040dd9f45"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/display_7.png",
+        "sizeBytes": 621,
+        "sha256": "036214117f30adb96a4ce58dfcc2942d5dbc373962710daf0e8a2a6279b4f6a2"
+      }
+    ],
+    "documentation": [
+      {
+        "path": "Rug.Core/README.md",
+        "sizeBytes": 12252,
+        "sha256": "99a639662fc9ef26585bafc4126fe9743f6e04b46944245e698a78dc5438f84e"
+      },
+      {
+        "path": "docs/phase5/5D-01.md",
+        "sizeBytes": 6590,
+        "sha256": "8f90647ba093a01f3c7159cf44dac9d1c2a3ec8cf1204ab91f971b557093f55a"
+      }
+    ]
+  },
+  "verification": {
+    "pluginValidate": {
+      "schemaVersion": 1,
+      "command": "plugin.validate",
+      "ok": true,
+      "exitCode": 0,
+      "targetDirectory": "F:\\Cardinal\\Rug\\Rug\\samples\\calculator-minimal\\plugin",
+      "plugin": {
+        "id": "calculator_minimal",
+        "name": "Windows Calculator minimal loop",
+        "version": "1.0.0",
+        "entry": "main.lua",
+        "targetProcess": "ApplicationFrameHost",
+        "permissions": [
+          "vision.capture",
+          "vision.match",
+          "input",
+          "timer"
+        ],
+        "contentVersion": "339bb26fdaf1de90e9820fa73e3fbc403d00a93e8fe881b18daaf561bbda7e29",
+        "runtimeVersion": "b76b63ba2a05bcf18f4b566a6f567f1d8cea53225fdb5ac75972ca2cb29d3345",
+        "files": {
+          "captured": 3,
+          "luaCompiled": 1,
+          "hasConfig": false,
+          "hasUi": true
+        }
+      },
+      "diagnostics": []
+    },
+    "liveRun": {
+      "runName": "run-live-8",
+      "sessionId": "8eb6ee78-17f8-45ee-9109-dba050bf25a7",
+      "hostExitCode": 0,
+      "positive": {
+        "traceId": "c7db31fa-a0af-4c3a-a341-2b08c1f2c30f",
+        "readStatus": "Valid",
+        "eventsReturned": 112,
+        "clickDispatched": 1,
+        "sourceFrame": "5489b349-b9fa-4b3a-b0c4-a9a8a8924e05",
+        "confirmFrame": "55714dd9-971e-4838-b661-216a659eafe1",
+        "locatedHit": "50,471",
+        "clickCenter": "66,490",
+        "confirmScore": 0.8781,
+        "uiaBefore": "Display is 0",
+        "uiaAfter": "Display is 7"
+      },
+      "negative": {
+        "traceId": "fa6c20ce-17aa-4e31-9c82-e22021848cca",
+        "readStatus": "Valid",
+        "eventsReturned": 34,
+        "clickDispatched": 0,
+        "frame": "4d3a63fb-f2c0-4d80-98da-b93203e86fb4",
+        "reason": "unexpected_initial_display",
+        "uiaBefore": "Display is 7",
+        "uiaAfter": "Display is 7"
+      }
+    },
+    "publishedArtifacts": [
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.exe",
+        "sizeBytes": 350208,
+        "sha256": "6c85640b869cca633397a2b3668513ed51d3315d4618a61b9af3584f6e6b5771"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.dll",
+        "sizeBytes": 1511424,
+        "sha256": "5d9a39412eb1f80db5aaf3ec1dece9f576417a08e8711c98bb931cf5c7810be5"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.Core.dll",
+        "sizeBytes": 176128,
+        "sha256": "51111075b4b2c52ab99f0d90c4f65b602c74b4071fe058684155b24415f368bd"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.exe",
+        "sizeBytes": 162816,
+        "sha256": "40cc635fdc6ca6e7c76e2545f0a38d470dfeab29657c4e496ceeca3d2f56aa54"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.dll",
+        "sizeBytes": 137728,
+        "sha256": "1a56e4aae39593a2b696de4acbcafe1330408422b9c81245a4af6895d6e6d99c"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/Rug.Core.dll",
+        "sizeBytes": 176128,
+        "sha256": "51111075b4b2c52ab99f0d90c4f65b602c74b4071fe058684155b24415f368bd"
+      }
+    ],
+    "artifacts": [
+      {
+        "path": "artifacts/5d01-evidence/plugin-validate.json",
+        "sizeBytes": 780,
+        "sha256": "97fbee120b3f595b6ca6f78509dea404c4b4e44b4955e881bb08186d0d649608"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-1-first-failure.log",
+        "sizeBytes": 468,
+        "sha256": "dd944b2fe325c84d1dfd67d889a2d574ba5491a46054ec60b3bf9154ae7e2f30"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-8/host.log",
+        "sizeBytes": 11485,
+        "sha256": "a72a676b11a60dc6d6ac42cd1990bc62f7adeec42d3be411eb28a1f482a279b5"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-8/frames/01-positive-before.png",
+        "sizeBytes": 65096,
+        "sha256": "89145d9d706c6ab833086fb5a81c8ba6990a8993e17cb57c43784bbbbe1a8a92"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-8/frames/02-positive-after.png",
+        "sizeBytes": 56811,
+        "sha256": "3f294b14b76e51dd60060a0dd82bd7cdaab4478b3890bab162b86b5ff89fc40d"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-8/frames/03-negative-before.png",
+        "sizeBytes": 61994,
+        "sha256": "cb541886de13754af8ebb7055b478159854ba9f0b257c0efb18e5325e5aa00f1"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-8/frames/04-negative-after.png",
+        "sizeBytes": 50637,
+        "sha256": "7497054ea12ef3266e53e93e2a1999c631d4af88d5e025deea052334ae8a615b"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-8/trace-inspect-c7db31fa-a0af-4c3a-a341-2b08c1f2c30f.json",
+        "sizeBytes": 169394,
+        "sha256": "f64f66de4e6cf3eed044fca8dd43cfb82264419d989b617f954de8bba4c89641"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-8/trace-inspect-fa6c20ce-17aa-4e31-9c82-e22021848cca.json",
+        "sizeBytes": 50064,
+        "sha256": "94041c03db39b656adb53868f9cbace8da01a473f16136f4c593723ccc8c4457"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-8/trace-inspect-5efd233b-abc4-459c-bb34-cfecba23ee65.json",
+        "sizeBytes": 30255,
+        "sha256": "ac6a4408fe68906fbcde437ab45c8ca8821f44ae0e98aceef142bc775a42ca15"
+      }
+    ]
+  }
+}
