@@ -1,7 +1,8 @@
--- 5D-01: Windows Calculator minimal visual + input + fresh-frame verification loop.
--- Uses official Release x64 host WGC capture, OpenCV template matching (rug.find_image),
--- single Win32SendInput click (coordinates derived strictly from key_7.png match),
--- and fresh-frame visual verification (display_7.png). No hard-coded button position, no retry.
+-- 5D-01: Windows Calculator minimal visual + observed-input + fresh-frame verification loop.
+-- Uses official Release x64 host exact-window WGC capture (RUG_EXACT_BOUND_CAPTURE=1),
+-- full-width OpenCV display templates (440x66 display_0.png / display_7.png so multi-digit
+-- values like 70 or 77 cannot match), single observed Win32SendInput click (rug.click_observed
+-- with roi-consistency-v1), and fresh-frame visual confirmation. No hard-coded coordinates, no retry.
 
 local KEY_7_HALF_W = 16  -- center offset of 32x39 key_7.png template
 local KEY_7_HALF_H = 19
@@ -32,10 +33,12 @@ function on_init()
 
   local w = capture.width
   local h = capture.height
+  -- Full-width display ROI paired with 440x66 templates guarantees exact single-digit display match
+  -- (multi-digit values such as 70 or 77 fail to match display_0.png / display_7.png).
   local display_roi = {
-    x = math.floor(w * 0.45),
+    x = 0,
     y = math.floor(h * 0.14),
-    width = math.max(1, w - math.floor(w * 0.45)),
+    width = w,
     height = math.max(1, math.floor(h * 0.24))
   }
   local keypad_roi = {
@@ -46,15 +49,25 @@ function on_init()
   }
 
   local initial_zero = rug.find_image('display_0.png', 0.90, display_roi)
-  local source_frame_id = capture.observation.frameId
-  rug.set_state('source_frame', source_frame_id)
-  rug.log(string.format('[calculator-minimal] INITIAL_CHECK frame=%s matchedZero=%s frameSize=%dx%d',
-    tostring(source_frame_id), tostring(initial_zero ~= nil), w, h))
+  local initial_frame_id = capture.observation.frameId
+  rug.set_state('source_frame', initial_frame_id)
+  rug.log(string.format('[calculator-minimal] INITIAL_CHECK frame=%s matchedExactZero=%s frameSize=%dx%d',
+    tostring(initial_frame_id), tostring(initial_zero ~= nil), w, h))
 
   if initial_zero == nil then
     rug.log(string.format('[calculator-minimal] REJECT reason=unexpected_initial_display expected=0 frame=%s input_submitted=false',
-      tostring(source_frame_id)))
+      tostring(initial_frame_id)))
     rug.set_state('business', 'rejected_unexpected_initial_display')
+    rug.set_state('done', true)
+    return
+  end
+
+  -- Take a fresh frame right before keypad matching so roi-consistency-v1's 1000ms source age
+  -- budget covers the entire Win32SendInput foreground/move/verify sequence.
+  local locate_cap = rug.capture()
+  if locate_cap == nil or locate_cap.observation == nil then
+    rug.log('[calculator-minimal] REJECT reason=locate_no_frame input_submitted=false')
+    rug.set_state('business', 'rejected_no_frame')
     rug.set_state('done', true)
     return
   end
@@ -62,7 +75,7 @@ function on_init()
   local hit = rug.find_image('key_7.png', 0.90, keypad_roi)
   if hit == nil then
     rug.log(string.format('[calculator-minimal] REJECT reason=key_7_not_located frame=%s input_submitted=false',
-      tostring(source_frame_id)))
+      tostring(initial_frame_id)))
     rug.set_state('business', 'rejected_key_not_located')
     rug.set_state('done', true)
     return
@@ -71,41 +84,40 @@ function on_init()
   local source = hit.observation
   local cx = math.floor(hit.x + KEY_7_HALF_W)
   local cy = math.floor(hit.y + KEY_7_HALF_H)
+  rug.set_state('source_frame', source.frameId)
   rug.set_state('source_observation', source.observationId)
   rug.set_state('click_x', cx)
   rug.set_state('click_y', cy)
   rug.log(string.format('[calculator-minimal] LOCATED key=7 hit=(%d,%d) score=%.4f center=(%d,%d) sourceFrame=%s',
     hit.x, hit.y, hit.similarity, cx, cy, tostring(source.frameId)))
 
-  -- Submit exactly ONE foreground Win32SendInput click. No retry on failure.
+  -- Submit exactly ONE observation-bound foreground Win32SendInput click (mode=0, roi-consistency-sendinput-v1).
+  local request = string.format(
+    '{"frameReference":"%s","observationId":"%s","frameId":"%s","runGeneration":%d,"x":%d,"y":%d,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1"}',
+    source.frameReference, source.observationId, source.frameId, source.run.runGeneration, cx, cy)
   rug.set_state('input_submitted', true)
-  local ok, err = pcall(function()
-    return rug.click(cx, cy, 'left', 'sendinput')
-  end)
-  if not ok then
-    rug.set_state('input_status', 'failed')
-    rug.set_state('input_reason', tostring(err))
-    rug.set_state('business', 'stopped_input_error')
-    rug.log(string.format('[calculator-minimal] INPUT_ERROR reason=%s x=%d y=%d sourceFrame=%s',
-      tostring(err), cx, cy, tostring(source.frameId)))
+  local result = rug.click_observed(request)
+  rug.set_state('input_status', result.status)
+  rug.set_state('input_reason', result.reason)
+  rug.log(string.format('[calculator-minimal] INPUT_RESULT status=%s reason=%s mode=Win32SendInput x=%d y=%d sourceFrame=%s',
+    tostring(result.status), tostring(result.reason), cx, cy, tostring(source.frameId)))
+
+  if result.status ~= 'completed' then
+    rug.set_state('business', 'stopped_input_' .. tostring(result.reason))
     rug.set_state('done', true)
     return
   end
 
-  rug.set_state('input_status', 'completed')
-  rug.log(string.format('[calculator-minimal] INPUT_COMPLETED mode=Win32SendInput x=%d y=%d sourceFrame=%s',
-    cx, cy, tostring(source.frameId)))
-
-  -- Verify display == '7' on a NEW frame captured after the click.
+  -- Verify exact display == '7' on a NEW frame captured after the click.
   local saw_new_frame = false
   for attempt = 1, 10 do
     rug.sleep(200)
     local after_cap = rug.capture()
     if after_cap ~= nil and after_cap.observation ~= nil and after_cap.observation.frameId ~= source.frameId then
       saw_new_frame = true
-      local after_seven = rug.find_image('display_7.png', 0.78, display_roi)
+      local after_seven = rug.find_image('display_7.png', 0.90, display_roi)
       local after_zero = rug.find_image('display_0.png', 0.90, display_roi)
-      rug.log(string.format('[calculator-minimal] VERIFY_ATTEMPT attempt=%d frame=%s matchedSeven=%s matchedZero=%s',
+      rug.log(string.format('[calculator-minimal] VERIFY_ATTEMPT attempt=%d frame=%s matchedExactSeven=%s matchedExactZero=%s',
         attempt, tostring(after_cap.observation.frameId), tostring(after_seven ~= nil), tostring(after_zero ~= nil)))
       if after_seven ~= nil and after_zero == nil then
         rug.set_state('confirmation_frame', after_cap.observation.frameId)

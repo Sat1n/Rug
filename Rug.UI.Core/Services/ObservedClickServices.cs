@@ -18,7 +18,10 @@ public sealed class ObservedClickServices
     private readonly IReadOnlyDictionary<string,ObservedClickPolicy> _policies;
     public ObservedClickServices(IEnumerable<ObservedClickPolicy>? policies = null, IObservedInputEnvironment? environment = null)
     {
-        var items=(policies??[new ObservedClickPolicy()]).ToArray();
+        var items=(policies??[
+            new ObservedClickPolicy(),
+            new ObservedClickPolicy("roi-consistency-sendinput-v1", MaxAgeMs: 1000, Radius: 8, MaxChannelDifference: 16, MaxMeanDifference: 8, VerificationTimeoutMs: 750)
+        ]).ToArray();
         if(items.Length is <1 or >16 || items.Select(p=>p.Id).Distinct().Count()!=items.Length || items.Any(p=>
             p.Id is not {Length: >0 and <=64} || p.MaxAgeMs is <1 or >2000 || p.Radius is <1 or >32 ||
             p.MaxChannelDifference is <0 or >32 || !double.IsFinite(p.MaxMeanDifference) || p.MaxMeanDifference is <0 or >8 ||

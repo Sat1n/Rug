@@ -224,9 +224,9 @@ struct WgcCapturer::Impl {
             winrtDevice, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, poolSize);
     }
 
-    Direct3D11CaptureFrame TryGetLatestFrame() {
+    Direct3D11CaptureFrame TryGetLatestFrame(int maxTries = kFirstFrameMaxTries) {
         Direct3D11CaptureFrame frame{ nullptr };
-        for (int i = 0; i < kFirstFrameMaxTries && !frame; ++i) {
+        for (int i = 0; i < maxTries && !frame; ++i) {
             frame = framePool.TryGetNextFrame();
             if (!frame) Sleep(kFirstFramePollMs);
         }
@@ -293,7 +293,7 @@ struct WgcCapturer::Impl {
         dpiScale = WindowDpiScale(resolved);
         struct Candidate { SoftwareBitmap pixels{ nullptr }; SizeInt32 content{}; int64_t time100ns = 0; };
         auto read = [&]() -> Candidate {
-            auto frame = TryGetLatestFrame();
+            auto frame = TryGetLatestFrame(cfg.exactWindow ? 2 : kFirstFrameMaxTries);
             if (!frame) return {};
             Candidate c;
             try {
@@ -309,10 +309,31 @@ struct WgcCapturer::Impl {
                 frame.Close(); return c;
             } catch (...) { frame.Close(); throw; }
         };
+        int waitAttempt = 0;
+        const int maxRetries = cfg.exactWindow ? (kBlackFrameMaxRetries * 4) : kBlackFrameMaxRetries;
         auto candidate = ReadCaptureCandidate<Candidate>(read,
             [&](const Candidate& c) { return c.pixels && !IsAllBlack(c.pixels) &&
                 (!cfg.exactWindow || FrameAtOrAfter(c.time100ns, beforeQpc, [] { LARGE_INTEGER f{}; QueryPerformanceFrequency(&f); return f.QuadPart; }())); },
-            [] { Sleep(100); }, kBlackFrameMaxRetries);
+            [&] {
+                waitAttempt++;
+                // Static windows (e.g. idle UWP apps) do not emit new WGC frames until repainted.
+                // Restarting the capture session on the same item forces WGC to composite and
+                // deliver the current live DWM surface with SystemRelativeTime >= beforeQpc.
+                if (cfg.exactWindow && (waitAttempt == 1 || waitAttempt == 12) && item && winrtDevice) {
+                    try {
+                        if (session) { session.Close(); session = nullptr; }
+                        if (framePool) { framePool.Close(); framePool = nullptr; }
+                        poolSize = item.Size();
+                        if (poolSize.Width > 0 && poolSize.Height > 0) {
+                            framePool = CreatePool();
+                            session = framePool.CreateCaptureSession(item);
+                            try { session.IsCursorCaptureEnabled(cfg.captureCursor); } catch (...) {}
+                            session.StartCapture();
+                        }
+                    } catch (...) {}
+                }
+                Sleep(cfg.exactWindow ? 25 : 100);
+            }, maxRetries);
         auto raw = candidate.pixels;
         if (!raw || IsAllBlack(raw)) return RUG_ERR_CAPTURE_FAILED;
 

@@ -76,6 +76,7 @@ internal static partial class CheckpointTests
         await ObservedFinalGeometryAsync();
         await ObservedTimeDiagnosticsAsync();
         await ObservedConcurrentAsync();await ObservedPauseAsync();await ObservedCleanupFailureAsync();await ObservedLuaAsync();
+        await CalculatorMinimalObservedSendInputSceneChangedAsync();
         await RunPrivateCandidatesAsync();
         Console.WriteLine("Observed clicks PASS: actual Lua/Gateway, input arbitration, trusted QPC/ROI, all execution boundaries, one-shot sources, cancellation/Stop/release and bounded resources");
     }
@@ -419,5 +420,62 @@ internal static partial class CheckpointTests
         f.CaptureNext=()=>Task.FromResult<CapturedFrame?>(clock.Frame());var c=await f.StartAsync();
         await Until(()=>f.StoreState.GetState(c.InstanceScope,"observed_done",0)==1||c.TaskStatus==AutomationTaskStatus.Faulted);
         Check(c.TaskStatus!=AutomationTaskStatus.Faulted&&f.Inputs[0].MouseDownCalls==1&&f.Inputs[0].MouseUpCalls==1,"actual Lua observed click: "+c.LastError);
+    }
+    private sealed class CalcSceneMatcher(Func<string, IReadOnlyList<TemplateMatchResult>> match) : Rug.UI.Core.Contracts.Services.ITemplateMatchService
+    {
+        public Task<IReadOnlyList<TemplateMatchResult>> MatchAsync(string targetImagePath, string templateImagePath, float threshold = 0.8f, CancellationToken cancellationToken = default)
+            => Task.FromResult(match(templateImagePath));
+        public Task<IReadOnlyList<TemplateMatchResult>> MatchFrameAsync(CapturedFrame frame, string templateImagePath, float threshold = 0.8f, CancellationToken cancellationToken = default)
+            => Task.FromResult(match(templateImagePath));
+    }
+    private static async Task CalculatorMinimalObservedSendInputSceneChangedAsync()
+    {
+        string repo=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","..",".."));
+        string pluginDir=Path.Combine(repo,"samples","calculator-minimal","plugin");
+        string script=await File.ReadAllTextAsync(Path.Combine(pluginDir,"main.lua"));
+        var clock=new ClickEnvironment();
+        var pool=new ObservationFramePool(new(4*1024*1024,16*1024*1024));
+        int captures=0;
+        CapturedFrame MakeCalcFrame(byte fill)
+        {
+            const int w=320,h=240,stride=w*4;
+            byte[] px=new byte[stride*h];
+            Array.Fill(px,fill);
+            var baseFrame=clock.Frame(fill);
+            var f=baseFrame.CaptureFacts!;
+            var geom=f.Geometry with
+            {
+                ClientWidth=w,ClientHeight=h,
+                ImageToClient=new("capture-image-pixels","client-physical-pixels",new(0,0,w,h),new(0,0,w,h),1,1,0,0),
+                ClientToScreen=new("client-physical-pixels","screen-physical-pixels",new(0,0,w,h),new(100,100,w,h),1,1,100,100)
+            };
+            return new CapturedFrame(px,w,h,stride)
+            {
+                CaptureFacts=f with{ContentWidth=w,ContentHeight=h,BufferWidth=w,BufferHeight=h,Geometry=geom}
+            };
+        }
+        var traceRoot=Path.Combine(Path.GetTempPath(),"rug-calc-scene-"+Guid.NewGuid().ToString("N"));
+        var traces=new ExecutionTraceRecorder(traceRoot);
+        await using var f=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:script,
+            observationFrames:pool,observedClicks:new(environment:clock),traces:traces,
+            templateMatcher:new CalcSceneMatcher(path=>path.EndsWith("display_0.png",StringComparison.OrdinalIgnoreCase)
+                ?[new TemplateMatchResult(22,10,1.0f)]
+                :path.EndsWith("key_7.png",StringComparison.OrdinalIgnoreCase)?[new TemplateMatchResult(50,40,1.0f)]:[]));
+        // Copy shipped template files into the fixture's isolated plugin dir so TemplateResourcePath resolves them.
+        string fixturePluginDir=Path.Combine(f.Root,"plugins","probe");
+        foreach(string tpl in new[]{"display_0.png","key_7.png","display_7.png"})
+            File.Copy(Path.Combine(pluginDir,tpl),Path.Combine(fixturePluginDir,tpl),true);
+        // Captures #1 (initial display check) & #2 (fresh locate_cap right before key_7 match) return
+        // initial scene (0xF3); capture #3+ (during click_observed ROI verification) return mutated scene (0x20).
+        f.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakeCalcFrame(Interlocked.Increment(ref captures)<=2?(byte)0xF3:(byte)0x20));
+        var c=await f.StartAsync();
+        await Until(()=>f.StoreState.GetState(c.InstanceScope,"done",false)||c.TaskStatus==AutomationTaskStatus.Faulted);
+        string traceOps=c.Trace is null?"":string.Join(";",traces.Query(c.Trace.TraceId,limit:64).Events.Select(e=>$"{e.Kind}:{e.Operation}:{e.Status}:{e.Reason}"));
+        Check(c.TaskStatus!=AutomationTaskStatus.Faulted,"calculator_minimal scene-changed faulted: "+c.LastError+" | "+traceOps);
+        Check(f.StoreState.GetState(c.InstanceScope,"input_status","")=="rejected"&&
+            f.StoreState.GetState(c.InstanceScope,"input_reason","")=="SceneChanged"&&
+            f.StoreState.GetState(c.InstanceScope,"business","")=="stopped_input_SceneChanged"&&
+            f.Inputs[0].MouseDownCalls==0&&f.Inputs[0].MouseUpCalls==0,
+            $"calculator_minimal scene-changed expected rejected/SceneChanged/0 clicks, got status={f.StoreState.GetState(c.InstanceScope,"input_status","")} reason={f.StoreState.GetState(c.InstanceScope,"input_reason","")} business={f.StoreState.GetState(c.InstanceScope,"business","")} down={f.Inputs[0].MouseDownCalls}");
     }
 }

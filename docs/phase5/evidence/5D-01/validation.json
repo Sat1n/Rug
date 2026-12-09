@@ -4,6 +4,7 @@
   "title": "Windows Calculator minimal closed loop",
   "baseCommit": "38783877b3efa2120130d46ad9205e897c39c2aa",
   "baseShortSha": "3878387",
+  "candidateBaseline": "a2a62f2fa5916db4daecd35a0c6e9683ee9c5501",
   "branch": "codex/phase4-vlm-base",
   "configuration": "Release",
   "platform": "x64",
@@ -12,24 +13,41 @@
     "cliVersion": "1.0.0.0",
     "calculatorVersion": "11.2607.0.0",
     "calculatorMode": "Standard",
+    "exactBoundCapture": true,
     "inputMode": "Win32SendInput",
+    "observedClickPolicy": "roi-consistency-sendinput-v1",
     "dpi": 144,
     "dpiScale": "150%",
     "screen": "3840x2160"
   },
   "implementation": {
     "taskDoc": "docs/phase5/5D-01.md",
-    "taskDocSha256": "8f90647ba093a01f3c7159cf44dac9d1c2a3ec8cf1204ab91f971b557093f55a",
+    "taskDocSha256": "c201d95595ab8cc69e1c6d1cf14e2a334c89567dd6b1d630edc524341b32e9c7",
     "files": [
       {
         "path": "Rug.Core/WgcCapturer.cpp",
-        "sizeBytes": 20980,
-        "sha256": "a167b258d3b1505005337ba3320ccd07e5f7b8a95f67ed5651d3eb0af350b640"
+        "sizeBytes": 22333,
+        "sha256": "e4ae8ae38ebc0a86516c31838b9b5d3bfc335990a5b410a7b86e08725117fe78"
+      },
+      {
+        "path": "Rug.UI.Core/Services/ObservedClickServices.cs",
+        "sizeBytes": 20459,
+        "sha256": "66b08b520f24492d5fe12e18750fcaaef18ea68cacbaafd0189762ec759348c5"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/CheckpointTests.cs",
+        "sizeBytes": 51270,
+        "sha256": "cc8a837d32111e63a68b16c289aeb2e0ae0b658a71d6f766185ac70ec231e384"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/ObservedClickTests.cs",
+        "sizeBytes": 37567,
+        "sha256": "66a32357d0ff584a70d9acfb1f2816173718a343ad96ea15bb13fc31aa744747"
       },
       {
         "path": "samples/calculator-minimal/README.md",
-        "sizeBytes": 2859,
-        "sha256": "c096ca8994dd8784c540a7798897fc6beb3224d3676a183f4c6ea989b17dad30"
+        "sizeBytes": 3236,
+        "sha256": "788644b62ad19774ed27258f2e4120965a0018eb52dd732fb40ff4eccb2ea532"
       },
       {
         "path": "samples/calculator-minimal/plugin/manifest.json",
@@ -38,18 +56,18 @@
       },
       {
         "path": "samples/calculator-minimal/plugin/main.lua",
-        "sizeBytes": 5352,
-        "sha256": "6fcad5a216096747c9b035409fc19be04d8df63e4def1b1519f624f1391e87a3"
+        "sizeBytes": 6373,
+        "sha256": "65b7775082854243d47abe402d7fcb1cf4b8161dfed182d1537bfaf1869c1ef3"
       },
       {
         "path": "samples/calculator-minimal/plugin/ui.json",
-        "sizeBytes": 266,
-        "sha256": "57623d7741a7eabdea409370dfd0d9370ca4e8d37b8a891088cb3f2e8e7b1121"
+        "sizeBytes": 348,
+        "sha256": "17d1120c60c7d18407867ed75eadf45d80fb06a0e788070ffba9165b609f8b8a"
       },
       {
         "path": "samples/calculator-minimal/plugin/display_0.png",
-        "sizeBytes": 878,
-        "sha256": "b5fc07656a3e390f9f34a92d37d63a364e191a4053af2337f9b8fe2c5823ac62"
+        "sizeBytes": 1842,
+        "sha256": "0b9619b71a722224598dad7bf33131ab5327ecdead89f4d34e499326ad1d4b0b"
       },
       {
         "path": "samples/calculator-minimal/plugin/key_7.png",
@@ -58,20 +76,20 @@
       },
       {
         "path": "samples/calculator-minimal/plugin/display_7.png",
-        "sizeBytes": 621,
-        "sha256": "036214117f30adb96a4ce58dfcc2942d5dbc373962710daf0e8a2a6279b4f6a2"
+        "sizeBytes": 1535,
+        "sha256": "a0779410004dc1821f77f304b655a94b647237674eb722b6356a27ebb3ba154b"
       }
     ],
     "documentation": [
       {
         "path": "Rug.Core/README.md",
-        "sizeBytes": 12252,
-        "sha256": "99a639662fc9ef26585bafc4126fe9743f6e04b46944245e698a78dc5438f84e"
+        "sizeBytes": 12415,
+        "sha256": "76d8b7283bd53aa8cf3d3c98687aa7d3aa461bdd6c25e1a7cabed386538da6f6"
       },
       {
         "path": "docs/phase5/5D-01.md",
-        "sizeBytes": 6590,
-        "sha256": "8f90647ba093a01f3c7159cf44dac9d1c2a3ec8cf1204ab91f971b557093f55a"
+        "sizeBytes": 11118,
+        "sha256": "c201d95595ab8cc69e1c6d1cf14e2a334c89567dd6b1d630edc524341b32e9c7"
       }
     ]
   },
@@ -94,8 +112,8 @@
           "input",
           "timer"
         ],
-        "contentVersion": "339bb26fdaf1de90e9820fa73e3fbc403d00a93e8fe881b18daaf561bbda7e29",
-        "runtimeVersion": "b76b63ba2a05bcf18f4b566a6f567f1d8cea53225fdb5ac75972ca2cb29d3345",
+        "contentVersion": "e22c37ee20ad2d32038c1f280e895f8769330d24c8807efcfc13bb790051441b",
+        "runtimeVersion": "5c78724c8f5585cc3a90d93faf17f41054fea078507c6b01ee4dbdab38279724",
         "files": {
           "captured": 3,
           "luaCompiled": 1,
@@ -105,71 +123,102 @@
       },
       "diagnostics": []
     },
+    "offlineRegressions": {
+      "observedClickTestsDebug": "PASS (exit 0, includes CalculatorMinimalObservedSendInputSceneChangedAsync)",
+      "observedClickTestsRelease": "PASS (exit 0, includes CalculatorMinimalObservedSendInputSceneChangedAsync)"
+    },
     "liveRun": {
-      "runName": "run-live-8",
-      "sessionId": "8eb6ee78-17f8-45ee-9109-dba050bf25a7",
+      "runName": "run-live-14",
+      "sessionId": "72c81872-b352-4cf9-8528-7cb9768c42f6",
       "hostExitCode": 0,
       "positive": {
-        "traceId": "c7db31fa-a0af-4c3a-a341-2b08c1f2c30f",
+        "traceId": "ae7f3928-4f6c-4651-b049-5454a7a6af48",
         "readStatus": "Valid",
-        "eventsReturned": 112,
+        "eventsReturned": 104,
         "clickDispatched": 1,
-        "sourceFrame": "5489b349-b9fa-4b3a-b0c4-a9a8a8924e05",
-        "confirmFrame": "55714dd9-971e-4838-b661-216a659eafe1",
+        "observedClickValidationState": "Present",
+        "observedClickStatus": "Success",
+        "sourceFrame": "832dc89f-7916-49f7-bde5-a7652ac1b127",
+        "confirmFrame": "c0aba9b8-ccc1-4c58-96f0-a81b271d9adb",
         "locatedHit": "50,471",
         "clickCenter": "66,490",
-        "confirmScore": 0.8781,
+        "confirmScore": 1.0,
         "uiaBefore": "Display is 0",
         "uiaAfter": "Display is 7"
       },
-      "negative": {
-        "traceId": "fa6c20ce-17aa-4e31-9c82-e22021848cca",
+      "negativeNonZero7": {
+        "traceId": "c2a61ca8-f866-4820-abf1-352563abd834",
         "readStatus": "Valid",
         "eventsReturned": 34,
         "clickDispatched": 0,
-        "frame": "4d3a63fb-f2c0-4d80-98da-b93203e86fb4",
+        "frame": "01997b44-6066-4bf9-9c14-72ca15e1cacb",
         "reason": "unexpected_initial_display",
         "uiaBefore": "Display is 7",
         "uiaAfter": "Display is 7"
+      },
+      "negativeContainsZero70": {
+        "traceId": "a3124508-791d-4e46-9aca-69285732688f",
+        "readStatus": "Valid",
+        "eventsReturned": 34,
+        "clickDispatched": 0,
+        "frame": "831007f5-93f9-410e-a145-3e91b2cdc24f",
+        "reason": "unexpected_initial_display",
+        "uiaBefore": "Display is 70",
+        "uiaAfter": "Display is 70"
       }
     },
     "publishedArtifacts": [
       {
         "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.exe",
         "sizeBytes": 350208,
-        "sha256": "6c85640b869cca633397a2b3668513ed51d3315d4618a61b9af3584f6e6b5771"
+        "sha256": "83f8c3800f8b5579ee2bce95c02efd94b5ef8179e60644e9be35034538b97348"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.dll",
         "sizeBytes": 1511424,
-        "sha256": "5d9a39412eb1f80db5aaf3ec1dece9f576417a08e8711c98bb931cf5c7810be5"
+        "sha256": "4fea28b819de4215dfba031ea9aba25540c14d340eaedcc53e94f8dd3e16d848"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.Core.dll",
-        "sizeBytes": 176128,
-        "sha256": "51111075b4b2c52ab99f0d90c4f65b602c74b4071fe058684155b24415f368bd"
+        "sizeBytes": 176640,
+        "sha256": "a95be1277ae0a69e68c7f3b07b6873570a0a3ca902e1341f9cd34e93c8114644"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.exe",
         "sizeBytes": 162816,
-        "sha256": "40cc635fdc6ca6e7c76e2545f0a38d470dfeab29657c4e496ceeca3d2f56aa54"
+        "sha256": "ac792cf95015c9d697f1a38f2c8a6a7bdceacf3155221196407f3a659150d504"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.dll",
         "sizeBytes": 137728,
-        "sha256": "1a56e4aae39593a2b696de4acbcafe1330408422b9c81245a4af6895d6e6d99c"
+        "sha256": "22112e654b0c07c6afcff09fb207d6c38c515ba41b3a1fe8db57a9b87b0399d8"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.Cli/Rug.Core.dll",
-        "sizeBytes": 176128,
-        "sha256": "51111075b4b2c52ab99f0d90c4f65b602c74b4071fe058684155b24415f368bd"
+        "sizeBytes": 176640,
+        "sha256": "a95be1277ae0a69e68c7f3b07b6873570a0a3ca902e1341f9cd34e93c8114644"
       }
     ],
     "artifacts": [
       {
         "path": "artifacts/5d01-evidence/plugin-validate.json",
         "sizeBytes": 780,
-        "sha256": "97fbee120b3f595b6ca6f78509dea404c4b4e44b4955e881bb08186d0d649608"
+        "sha256": "092e69a3a0532a23a16a4a91237ed107b17342c4ce4fbb38417ccc064da0593d"
+      },
+      {
+        "path": "artifacts/5d01-evidence/observed-click-tests-debug.log",
+        "sizeBytes": 1631,
+        "sha256": "0bdc78d810950d5e03d339b17f5140a01ee9029dae7e78bf7bee86102dd23aa4"
+      },
+      {
+        "path": "artifacts/5d01-evidence/observed-click-tests-release.log",
+        "sizeBytes": 1631,
+        "sha256": "0bdc78d810950d5e03d339b17f5140a01ee9029dae7e78bf7bee86102dd23aa4"
+      },
+      {
+        "path": "artifacts/review-5d01-a2a62f2/synthetic-70-exact-zero.json",
+        "sizeBytes": 1166,
+        "sha256": "bd5aa1db86b203176f6a266b8497b85e99080e4053acf549102f46eea3c5516c"
       },
       {
         "path": "artifacts/5d01-evidence/live/run-1-first-failure.log",
@@ -177,44 +226,59 @@
         "sha256": "dd944b2fe325c84d1dfd67d889a2d574ba5491a46054ec60b3bf9154ae7e2f30"
       },
       {
-        "path": "artifacts/5d01-evidence/live/run-live-8/host.log",
-        "sizeBytes": 11485,
-        "sha256": "a72a676b11a60dc6d6ac42cd1990bc62f7adeec42d3be411eb28a1f482a279b5"
+        "path": "artifacts/5d01-evidence/live/run-live-14/host.log",
+        "sizeBytes": 12632,
+        "sha256": "38301b83b9992f94b45cb7a1db0b1a5bda27a9a989c986b12c92ec44d0bb7513"
       },
       {
-        "path": "artifacts/5d01-evidence/live/run-live-8/frames/01-positive-before.png",
-        "sizeBytes": 65096,
-        "sha256": "89145d9d706c6ab833086fb5a81c8ba6990a8993e17cb57c43784bbbbe1a8a92"
+        "path": "artifacts/5d01-evidence/live/run-live-14/frames/01-positive-before.png",
+        "sizeBytes": 49994,
+        "sha256": "1ba6540f9e17dc94b707cb00fb3b2ca0787fad955d499e3aaec22dfd027f41e7"
       },
       {
-        "path": "artifacts/5d01-evidence/live/run-live-8/frames/02-positive-after.png",
-        "sizeBytes": 56811,
-        "sha256": "3f294b14b76e51dd60060a0dd82bd7cdaab4478b3890bab162b86b5ff89fc40d"
+        "path": "artifacts/5d01-evidence/live/run-live-14/frames/02-positive-after.png",
+        "sizeBytes": 35567,
+        "sha256": "aedd4e410ad6bc8b65050a3857b790b5f43d2fcf9c4de3323ff626d0da7aa7e0"
       },
       {
-        "path": "artifacts/5d01-evidence/live/run-live-8/frames/03-negative-before.png",
-        "sizeBytes": 61994,
-        "sha256": "cb541886de13754af8ebb7055b478159854ba9f0b257c0efb18e5325e5aa00f1"
+        "path": "artifacts/5d01-evidence/live/run-live-14/frames/03-negative-before.png",
+        "sizeBytes": 36096,
+        "sha256": "d106988285a8864d5dfe8a2b401432afee2d197bd7ca3a5c246cafec3c8743f4"
       },
       {
-        "path": "artifacts/5d01-evidence/live/run-live-8/frames/04-negative-after.png",
-        "sizeBytes": 50637,
-        "sha256": "7497054ea12ef3266e53e93e2a1999c631d4af88d5e025deea052334ae8a615b"
+        "path": "artifacts/5d01-evidence/live/run-live-14/frames/04-negative-after.png",
+        "sizeBytes": 35455,
+        "sha256": "15732a319f8173be2ce0e60db40918556a40b96070dd9fd3e81c23c5870ebb2b"
       },
       {
-        "path": "artifacts/5d01-evidence/live/run-live-8/trace-inspect-c7db31fa-a0af-4c3a-a341-2b08c1f2c30f.json",
-        "sizeBytes": 169394,
-        "sha256": "f64f66de4e6cf3eed044fca8dd43cfb82264419d989b617f954de8bba4c89641"
+        "path": "artifacts/5d01-evidence/live/run-live-14/frames/05-negative70-before.png",
+        "sizeBytes": 49837,
+        "sha256": "a18f2fb92d8384f50fcfd14b4e18d8d22e397b59e08d25b8d09977408449f783"
       },
       {
-        "path": "artifacts/5d01-evidence/live/run-live-8/trace-inspect-fa6c20ce-17aa-4e31-9c82-e22021848cca.json",
-        "sizeBytes": 50064,
-        "sha256": "94041c03db39b656adb53868f9cbace8da01a473f16136f4c593723ccc8c4457"
+        "path": "artifacts/5d01-evidence/live/run-live-14/frames/06-negative70-after.png",
+        "sizeBytes": 27665,
+        "sha256": "e938add2de6e4bb7b68c85841682684057ceab2f102840bc91e130e888cb709a"
       },
       {
-        "path": "artifacts/5d01-evidence/live/run-live-8/trace-inspect-5efd233b-abc4-459c-bb34-cfecba23ee65.json",
-        "sizeBytes": 30255,
-        "sha256": "ac6a4408fe68906fbcde437ab45c8ca8821f44ae0e98aceef142bc775a42ca15"
+        "path": "artifacts/5d01-evidence/live/run-live-14/trace-inspect-ae7f3928-4f6c-4651-b049-5454a7a6af48.json",
+        "sizeBytes": 163320,
+        "sha256": "c2a7c6085d6efec368a1782e2aec4e67a734173980ebd1b750cd044f5c9d05ca"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-14/trace-inspect-c2a61ca8-f866-4820-abf1-352563abd834.json",
+        "sizeBytes": 50034,
+        "sha256": "b95abc2af1623ebf9702b3bde6211d47a13506aac90c842f4223b3360243ce88"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-14/trace-inspect-a3124508-791d-4e46-9aca-69285732688f.json",
+        "sizeBytes": 50028,
+        "sha256": "206ca1196a0d01850954dcba0178ae1ce84d03ce41c76a5141b1491eb5d73252"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-14/trace-inspect-a7f66daf-39fa-4c4f-9468-db94aeff4e20.json",
+        "sizeBytes": 37266,
+        "sha256": "df156c32b6ab6a9f5d69f4c0ec544fcdd5ef2f6940e357253409d25195100d32"
       }
     ]
   }
