@@ -62,16 +62,8 @@ function on_init()
     return
   end
 
-  -- Take a fresh frame right before keypad matching so roi-consistency-v1's 1000ms source age
-  -- budget covers the entire Win32SendInput foreground/move/verify sequence.
-  local locate_cap = rug.capture()
-  if locate_cap == nil or locate_cap.observation == nil then
-    rug.log('[calculator-minimal] REJECT reason=locate_no_frame input_submitted=false')
-    rug.set_state('business', 'rejected_no_frame')
-    rug.set_state('done', true)
-    return
-  end
-
+  -- Locate key_7.png on the EXACT SAME held frame that confirmed display == 0 so the
+  -- display value cannot drift between initial check and key localization.
   local hit = rug.find_image('key_7.png', 0.90, keypad_roi)
   if hit == nil then
     rug.log(string.format('[calculator-minimal] REJECT reason=key_7_not_located frame=%s input_submitted=false',
@@ -82,6 +74,7 @@ function on_init()
   end
 
   local source = hit.observation
+  assert(source.frameId == initial_zero.observation.frameId, 'display check and key_7 match must share the same frame')
   local cx = math.floor(hit.x + KEY_7_HALF_W)
   local cy = math.floor(hit.y + KEY_7_HALF_H)
   rug.set_state('source_frame', source.frameId)

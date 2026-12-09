@@ -465,9 +465,9 @@ internal static partial class CheckpointTests
         string fixturePluginDir=Path.Combine(f.Root,"plugins","probe");
         foreach(string tpl in new[]{"display_0.png","key_7.png","display_7.png"})
             File.Copy(Path.Combine(pluginDir,tpl),Path.Combine(fixturePluginDir,tpl),true);
-        // Captures #1 (initial display check) & #2 (fresh locate_cap right before key_7 match) return
-        // initial scene (0xF3); capture #3+ (during click_observed ROI verification) return mutated scene (0x20).
-        f.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakeCalcFrame(Interlocked.Increment(ref captures)<=2?(byte)0xF3:(byte)0x20));
+        // Capture #1 (initial display_0 check + key_7 match on the SAME held frame) returns initial
+        // scene (0xF3); capture #2+ (during click_observed ROI verification) returns mutated scene (0x20).
+        f.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakeCalcFrame(Interlocked.Increment(ref captures)==1?(byte)0xF3:(byte)0x20));
         var c=await f.StartAsync();
         await Until(()=>f.StoreState.GetState(c.InstanceScope,"done",false)||c.TaskStatus==AutomationTaskStatus.Faulted);
         string traceOps=c.Trace is null?"":string.Join(";",traces.Query(c.Trace.TraceId,limit:64).Events.Select(e=>$"{e.Kind}:{e.Operation}:{e.Status}:{e.Reason}"));
@@ -477,5 +477,27 @@ internal static partial class CheckpointTests
             f.StoreState.GetState(c.InstanceScope,"business","")=="stopped_input_SceneChanged"&&
             f.Inputs[0].MouseDownCalls==0&&f.Inputs[0].MouseUpCalls==0,
             $"calculator_minimal scene-changed expected rejected/SceneChanged/0 clicks, got status={f.StoreState.GetState(c.InstanceScope,"input_status","")} reason={f.StoreState.GetState(c.InstanceScope,"input_reason","")} business={f.StoreState.GetState(c.InstanceScope,"business","")} down={f.Inputs[0].MouseDownCalls}");
+
+        // Display-changed / non-zero display (e.g. 70) while key_7 ROI remains unchanged:
+        // main.lua checks display_0 and key_7 on the SAME single capture, so a non-zero display
+        // rejects immediately with zero input and never reaches click_observed.
+        int negCaptures=0;
+        await using var fNeg=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:script,
+            observationFrames:new ObservationFramePool(new(4*1024*1024,16*1024*1024)),
+            observedClicks:new(environment:clock),
+            templateMatcher:new CalcSceneMatcher(path=>path.EndsWith("key_7.png",StringComparison.OrdinalIgnoreCase)
+                ?[new TemplateMatchResult(50,40,1.0f)]:[]));
+        string negPluginDir=Path.Combine(fNeg.Root,"plugins","probe");
+        foreach(string tpl in new[]{"display_0.png","key_7.png","display_7.png"})
+            File.Copy(Path.Combine(pluginDir,tpl),Path.Combine(negPluginDir,tpl),true);
+        fNeg.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakeCalcFrame(Interlocked.Increment(ref negCaptures)>=1?(byte)0xF3:(byte)0xF3));
+        var cNeg=await fNeg.StartAsync();
+        await Until(()=>fNeg.StoreState.GetState(cNeg.InstanceScope,"done",false)||cNeg.TaskStatus==AutomationTaskStatus.Faulted);
+        Check(cNeg.TaskStatus!=AutomationTaskStatus.Faulted,"calculator_minimal display-70 faulted: "+cNeg.LastError);
+        Check(negCaptures==1&&
+            fNeg.StoreState.GetState(cNeg.InstanceScope,"business","")=="rejected_unexpected_initial_display"&&
+            !fNeg.StoreState.GetState(cNeg.InstanceScope,"input_submitted",true)&&
+            fNeg.Inputs[0].MouseDownCalls==0&&fNeg.Inputs[0].MouseUpCalls==0,
+            $"calculator_minimal display-70 expected 1 capture + rejected_unexpected_initial_display + 0 clicks, got captures={negCaptures} business={fNeg.StoreState.GetState(cNeg.InstanceScope,"business","")} down={fNeg.Inputs[0].MouseDownCalls}");
     }
 }
