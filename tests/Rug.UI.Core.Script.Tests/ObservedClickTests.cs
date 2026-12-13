@@ -499,5 +499,45 @@ internal static partial class CheckpointTests
             !fNeg.StoreState.GetState(cNeg.InstanceScope,"input_submitted",true)&&
             fNeg.Inputs[0].MouseDownCalls==0&&fNeg.Inputs[0].MouseUpCalls==0,
             $"calculator_minimal display-70 expected 1 capture + rejected_unexpected_initial_display + 0 clicks, got captures={negCaptures} business={fNeg.StoreState.GetState(cNeg.InstanceScope,"business","")} down={fNeg.Inputs[0].MouseDownCalls}");
+
+        // Post-match display drift (0 -> 70) while key_7 ROI stays 100% identical:
+        // Capture #1 matches BOTH display_0.png and key_7.png (keypad_roi y=108 + match y=40 ->
+        // hit (50,148) -> click center (66,167), completely disjoint from display_roi y=[33,89]).
+        // Capture #2+ mutates ONLY pixels inside display_roi (simulating 0 -> 70) while leaving
+        // the entire keypad / key_7 ROI unchanged. ObservedClickTransaction must reject with
+        // SceneChanged via guardRegion before mouse down/up.
+        int driftCaptures=0;
+        CapturedFrame MakeDriftFrame(bool mutateDisplayOnly)
+        {
+            var frame=MakeCalcFrame(0xF3);
+            if(mutateDisplayOnly)
+            {
+                for(int y=40;y<76;y++)
+                for(int x=200;x<290;x++)
+                {
+                    int idx=y*frame.Stride+x*4;
+                    frame.Pixels[idx]=0x1A;frame.Pixels[idx+1]=0x1A;frame.Pixels[idx+2]=0x1A;
+                }
+            }
+            return frame;
+        }
+        await using var fDrift=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:script,
+            observationFrames:new ObservationFramePool(new(4*1024*1024,16*1024*1024)),
+            observedClicks:new(environment:clock),
+            templateMatcher:new CalcSceneMatcher(path=>path.EndsWith("display_0.png",StringComparison.OrdinalIgnoreCase)
+                ?[new TemplateMatchResult(22,10,1.0f)]
+                :path.EndsWith("key_7.png",StringComparison.OrdinalIgnoreCase)?[new TemplateMatchResult(50,40,1.0f)]:[]));
+        string driftPluginDir=Path.Combine(fDrift.Root,"plugins","probe");
+        foreach(string tpl in new[]{"display_0.png","key_7.png","display_7.png"})
+            File.Copy(Path.Combine(pluginDir,tpl),Path.Combine(driftPluginDir,tpl),true);
+        fDrift.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakeDriftFrame(Interlocked.Increment(ref driftCaptures)>1));
+        var cDrift=await fDrift.StartAsync();
+        await Until(()=>fDrift.StoreState.GetState(cDrift.InstanceScope,"done",false)||cDrift.TaskStatus==AutomationTaskStatus.Faulted);
+        Check(cDrift.TaskStatus!=AutomationTaskStatus.Faulted,"calculator_minimal display-drift faulted: "+cDrift.LastError);
+        Check(fDrift.StoreState.GetState(cDrift.InstanceScope,"input_status","")=="rejected"&&
+            fDrift.StoreState.GetState(cDrift.InstanceScope,"input_reason","")=="SceneChanged"&&
+            fDrift.StoreState.GetState(cDrift.InstanceScope,"business","")=="stopped_input_SceneChanged"&&
+            fDrift.Inputs[0].MouseDownCalls==0&&fDrift.Inputs[0].MouseUpCalls==0,
+            $"calculator_minimal display-drift expected rejected/SceneChanged/0 clicks, got status={fDrift.StoreState.GetState(cDrift.InstanceScope,"input_status","")} reason={fDrift.StoreState.GetState(cDrift.InstanceScope,"input_reason","")} business={fDrift.StoreState.GetState(cDrift.InstanceScope,"business","")} down={fDrift.Inputs[0].MouseDownCalls} up={fDrift.Inputs[0].MouseUpCalls}");
     }
 }

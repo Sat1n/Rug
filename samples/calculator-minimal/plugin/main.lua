@@ -6,6 +6,8 @@
 
 local KEY_7_HALF_W = 16  -- center offset of 32x39 key_7.png template
 local KEY_7_HALF_H = 19
+local DISPLAY_TPL_W = 440 -- full-width display_0.png / display_7.png template width
+local DISPLAY_TPL_H = 66  -- full-width display_0.png / display_7.png template height
 
 local function capture_with_warmup(max_attempts, interval_ms)
   for _ = 1, max_attempts do
@@ -84,10 +86,17 @@ function on_init()
   rug.log(string.format('[calculator-minimal] LOCATED key=7 hit=(%d,%d) score=%.4f center=(%d,%d) sourceFrame=%s',
     hit.x, hit.y, hit.similarity, cx, cy, tostring(source.frameId)))
 
-  -- Submit exactly ONE observation-bound foreground Win32SendInput click (mode=0, roi-consistency-sendinput-v1).
+  -- Submit exactly ONE observation-bound foreground Win32SendInput click (mode=0, roi-consistency-sendinput-v1),
+  -- guarding BOTH the key_7 target ROI and the matched full-width display_0.png client region so any
+  -- display drift (e.g. 0 -> 70) between initial matching and click submission is rejected with SceneChanged.
+  local guard_x = math.max(0, math.floor(initial_zero.x))
+  local guard_y = math.max(0, math.floor(initial_zero.y))
+  local guard_w = math.max(1, math.min(DISPLAY_TPL_W, w - guard_x))
+  local guard_h = math.max(1, math.min(DISPLAY_TPL_H, h - guard_y))
   local request = string.format(
-    '{"frameReference":"%s","observationId":"%s","frameId":"%s","runGeneration":%d,"x":%d,"y":%d,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1"}',
-    source.frameReference, source.observationId, source.frameId, source.run.runGeneration, cx, cy)
+    '{"frameReference":"%s","observationId":"%s","frameId":"%s","runGeneration":%d,"x":%d,"y":%d,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1","guardRegion":{"x":%d,"y":%d,"width":%d,"height":%d}}',
+    source.frameReference, source.observationId, source.frameId, source.run.runGeneration, cx, cy,
+    guard_x, guard_y, guard_w, guard_h)
   rug.set_state('input_submitted', true)
   local result = rug.click_observed(request)
   rug.set_state('input_status', result.status)
