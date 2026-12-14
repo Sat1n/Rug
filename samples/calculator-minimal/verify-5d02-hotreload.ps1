@@ -14,10 +14,37 @@ $pubCliExe = [System.IO.Path]::Combine($repo, 'artifacts\5d01-evidence\published
 $srcPluginDir = [System.IO.Path]::Combine($repo, 'samples\calculator-minimal\plugin')
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+
+public static class RunDirClaimNative {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool CreateDirectory(string lpPathName, IntPtr lpSecurityAttributes);
+
+    public static int[] RaceCreateDirectory(string path) {
+        using (var barrier = new Barrier(2)) {
+            Func<int> contender = () => {
+                barrier.SignalAndWait();
+                if (CreateDirectory(path, IntPtr.Zero)) return 0;
+                return Marshal.GetLastWin32Error();
+            };
+            var t1 = Task.Run(contender);
+            var t2 = Task.Run(contender);
+            Task.WaitAll(t1, t2);
+            return new[] { t1.Result, t2.Result };
+        }
+    }
+}
+"@
+
 function Resolve-5D02RunRoot {
     param(
         [string]$BaseDir,
-        [string]$RequestedName
+        [string]$RequestedName,
+        [switch]$CreateAtomic
     )
     if ([string]::IsNullOrWhiteSpace($RequestedName)) {
         $RequestedName = "run-live-$(Get-Date -Format 'yyyyMMdd-HHmmss')-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
@@ -32,8 +59,19 @@ function Resolve-5D02RunRoot {
     if (-not [string]::Equals($parent, $fullBase, [System.StringComparison]::OrdinalIgnoreCase)) {
         throw "Resolved run path escapes live base directory: '$candidate'"
     }
-    if ([System.IO.Directory]::Exists($candidate) -or [System.IO.File]::Exists($candidate)) {
-        throw "Target run directory already exists and will not be overwritten: '$candidate'"
+    if ($CreateAtomic) {
+        [System.IO.Directory]::CreateDirectory($fullBase) | Out-Null
+        if (-not [RunDirClaimNative]::CreateDirectory($candidate, [IntPtr]::Zero)) {
+            $win32Err = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+            if ($win32Err -eq 183) {
+                throw "Target run directory already exists and will not be overwritten: '$candidate'"
+            }
+            throw "Failed to atomically claim run directory '$candidate' (Win32 error $win32Err)"
+        }
+    } else {
+        if ([System.IO.Directory]::Exists($candidate) -or [System.IO.File]::Exists($candidate)) {
+            throw "Target run directory already exists and will not be overwritten: '$candidate'"
+        }
     }
     return [pscustomobject]@{
         RunName = $RequestedName
@@ -96,8 +134,25 @@ function Assert-5D02TraceRecords {
 
         $events = @($rec.Parsed.events)
         $ops = @($events | Where-Object { $_.operation } | Select-Object -ExpandProperty operation -Unique)
-        $clickDispatched = @($events | Where-Object { ($_.operation -eq 'Click' -or $_.operation -eq 'ClickObserved') -and $_.kind -eq 'Dispatch' }).Count
-        $obsClickSuccess = @($events | Where-Object { $_.operation -eq 'ClickObserved' -and $_.kind -eq 'CallerReturned' -and $_.validationState -eq 'Present' -and $_.status -eq 'Success' }).Count
+        $inputDispatches = @($events | Where-Object { ($_.operation -eq 'Click' -or $_.operation -eq 'ClickObserved') -and $_.kind -eq 'Dispatch' })
+        $clickDispatched = $inputDispatches.Count
+        $pairedObsClickSuccess = 0
+        if ($clickDispatched -eq 1) {
+            $disp = $inputDispatches[0]
+            $dispOpId = if ($disp.operationId) { [string]$disp.operationId } else { '' }
+            $dispGuid = [guid]::Empty
+            if ($disp.operation -eq 'ClickObserved' -and [guid]::TryParse($dispOpId, [ref]$dispGuid) -and $dispGuid -ne [guid]::Empty) {
+                $dispSeq = if ($null -ne $disp.sequence) { [long]$disp.sequence } else { -1 }
+                $pairedObsClickSuccess = @($events | Where-Object {
+                    $_.operation -eq 'ClickObserved' -and
+                    $_.kind -eq 'CallerReturned' -and
+                    [string]::Equals([string]$_.operationId, $dispOpId, [System.StringComparison]::OrdinalIgnoreCase) -and
+                    ($null -ne $_.sequence -and [long]$_.sequence -gt $dispSeq) -and
+                    $_.validationState -eq 'Present' -and
+                    $_.status -eq 'Success'
+                }).Count
+            }
+        }
         $runMeta = if ($rec.Parsed.summary) { $rec.Parsed.summary.run } else { $null }
         $instId = if ($runMeta -and $runMeta.instanceId) { ([string]$runMeta.instanceId).ToLowerInvariant() } else { '' }
         $runGen = if ($runMeta -and $null -ne $runMeta.runGeneration) { [int]$runMeta.runGeneration } else { -1 }
@@ -112,10 +167,10 @@ function Assert-5D02TraceRecords {
             }
             if ($instId -eq $V1InstanceId.ToLowerInvariant() -and $runGen -eq $V1RunGen) {
                 if ($null -ne $v1Trace) { throw "Duplicate v1 trace found for instanceId=$V1InstanceId runGen=$V1RunGen" }
-                $v1Trace = [pscustomobject]@{ TraceId = $rec.TraceId; InstanceId = $instId; RunGen = $runGen; ClickDispatched = $clickDispatched; ObsClickSuccess = $obsClickSuccess; Events = $events.Count }
+                $v1Trace = [pscustomobject]@{ TraceId = $rec.TraceId; InstanceId = $instId; RunGen = $runGen; ClickDispatched = $clickDispatched; ObsClickSuccess = $pairedObsClickSuccess; Events = $events.Count }
             } elseif ($instId -eq $V2InstanceId.ToLowerInvariant() -and $runGen -eq $V2RunGen) {
                 if ($null -ne $v2Trace) { throw "Duplicate v2 trace found for instanceId=$V2InstanceId runGen=$V2RunGen" }
-                $v2Trace = [pscustomobject]@{ TraceId = $rec.TraceId; InstanceId = $instId; RunGen = $runGen; ClickDispatched = $clickDispatched; ObsClickSuccess = $obsClickSuccess; Events = $events.Count }
+                $v2Trace = [pscustomobject]@{ TraceId = $rec.TraceId; InstanceId = $instId; RunGen = $runGen; ClickDispatched = $clickDispatched; ObsClickSuccess = $pairedObsClickSuccess; Events = $events.Count }
             } else {
                 throw "Plugin run trace $($rec.TraceId) identity (instanceId=$instId, runGen=$runGen) does not match started v1 ($V1InstanceId/$V1RunGen) or v2 ($V2InstanceId/$V2RunGen)"
             }
@@ -133,7 +188,7 @@ function Assert-5D02TraceRecords {
         throw "Missing Valid trace for v2 instanceId=$V2InstanceId runGen=$V2RunGen"
     }
     if ($v1Trace.ClickDispatched -ne 1 -or $v1Trace.ObsClickSuccess -ne 1) {
-        throw "v1 trace $($v1Trace.TraceId) must have exactly 1 dispatched & Present/Success ClickObserved, got clickDispatched=$($v1Trace.ClickDispatched) obsClickSuccess=$($v1Trace.ObsClickSuccess)"
+        throw "v1 trace $($v1Trace.TraceId) must have exactly 1 ClickObserved dispatch paired by operationId with a later Present/Success CallerReturned, got clickDispatched=$($v1Trace.ClickDispatched) obsClickSuccess=$($v1Trace.ObsClickSuccess)"
     }
     if ($v2Trace.ClickDispatched -ne 0 -or $v2Trace.ObsClickSuccess -ne 0) {
         throw "v2 trace $($v2Trace.TraceId) must have 0 inputs, got clickDispatched=$($v2Trace.ClickDispatched) obsClickSuccess=$($v2Trace.ObsClickSuccess)"
@@ -203,11 +258,11 @@ if ($RunOfflineSelfTests) {
     }
 
     # 1. Existing directory refused (run-live-1 preserved untouched)
-    Assert-Throws { Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName 'run-live-1' } 'existing_dir_refused' 'already exists'
+    Assert-Throws { Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName 'run-live-1' -CreateAtomic } 'existing_dir_refused' 'already exists'
 
     # 2. Multi-segment / traversal names refused
     foreach ($badName in @('..\escape', 'a/b', 'a\b', '.', '..')) {
-        Assert-Throws { Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName $badName } "bad_name_$badName" 'Invalid -RunName'
+        Assert-Throws { Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName $badName -CreateAtomic } "bad_name_$badName" 'Invalid -RunName'
     }
 
     # 3. Default generates a fresh unique name
@@ -217,17 +272,41 @@ if ($RunOfflineSelfTests) {
     }
     Write-Output "SELFTEST_PASS default_unique_name -> $($auto.RunName)"
 
+    # 4. Concurrent same-name directory claim: exactly 1 of 2 parallel contenders succeeds
+    $raceBase = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), 'rug-5d02-race-' + [guid]::NewGuid().ToString('N'))
+    [System.IO.Directory]::CreateDirectory($raceBase) | Out-Null
+    try {
+        for ($round = 1; $round -le 5; $round++) {
+            $targetPath = [System.IO.Path]::Combine($raceBase, "same-run-$round")
+            $codes = [RunDirClaimNative]::RaceCreateDirectory($targetPath)
+            $won = @($codes | Where-Object { $_ -eq 0 }).Count
+            $exists = @($codes | Where-Object { $_ -eq 183 }).Count
+            if ($won -ne 1 -or $exists -ne 1) {
+                throw "Concurrent atomic dir claim round $round expected 1 win + 1 ERROR_ALREADY_EXISTS(183), got codes=$($codes -join ',')"
+            }
+        }
+        Write-Output 'SELFTEST_PASS concurrent_same_name_atomic_claim -> 5/5 rounds strictly 1 winner + 1 ERROR_ALREADY_EXISTS(183)'
+    } finally {
+        if ([System.IO.Directory]::Exists($raceBase)) { [System.IO.Directory]::Delete($raceBase, $true) }
+    }
+
     # Synthetic trace builder for per-instance verdict negative tests
     $g1 = '6d7a50a1-2c73-4d1b-82e2-75517467abd3'
     $g2 = '798a0028-9cf7-4857-87c1-a70aeb15f199'
-    function New-SynthRecord([string]$tid, [string]$instId, $runGen, [string]$readStatus, [bool]$hasMore, [int]$cliExit, [bool]$hasClick, [bool]$obsPresent) {
+    $opA = '79e8575e-8a4b-47d9-aefd-f645b66d8425'
+    $opB = '11111111-2222-3333-4444-555555555555'
+    function New-SynthRecord(
+        [string]$tid, [string]$instId, $runGen, [string]$readStatus, [bool]$hasMore, [int]$cliExit,
+        [bool]$hasClick, [bool]$obsPresent,
+        [string]$dispatchOp = 'ClickObserved', [string]$dispatchOpId = $opA, [string]$returnOpId = $opA, [int]$returnSeq = 4
+    ) {
         $evs = @(
-            [pscustomobject]@{ operation = 'Start'; kind = 'Dispatch'; validationState = $null; status = 'Success' },
-            [pscustomobject]@{ operation = 'Capture'; kind = 'Dispatch'; validationState = $null; status = 'Success' }
+            [pscustomobject]@{ sequence = 1; operation = 'Start'; kind = 'Dispatch'; operationId = '00000000-0000-0000-0000-000000000001'; validationState = $null; status = 'Success' },
+            [pscustomobject]@{ sequence = 2; operation = 'Capture'; kind = 'Dispatch'; operationId = '00000000-0000-0000-0000-000000000002'; validationState = $null; status = 'Success' }
         )
         if ($hasClick) {
-            $evs += [pscustomobject]@{ operation = 'ClickObserved'; kind = 'Dispatch'; validationState = $null; status = 'Success' }
-            $evs += [pscustomobject]@{ operation = 'ClickObserved'; kind = 'CallerReturned'; validationState = $(if ($obsPresent) { 'Present' } else { 'NotApplicable' }); status = 'Success' }
+            $evs += [pscustomobject]@{ sequence = 3; operation = $dispatchOp; kind = 'Dispatch'; operationId = $dispatchOpId; validationState = $null; status = 'Success' }
+            $evs += [pscustomobject]@{ sequence = $returnSeq; operation = 'ClickObserved'; kind = 'CallerReturned'; operationId = $returnOpId; validationState = $(if ($obsPresent) { 'Present' } else { 'NotApplicable' }); status = 'Success' }
         }
         return [pscustomobject]@{
             TraceId = $tid
@@ -296,15 +375,38 @@ if ($RunOfflineSelfTests) {
             (New-SynthRecord 't-v1' $g1 1 'Valid' $false 0 $true $false),
             (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
         ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
-    } 'v1_unobserved_click_rejected' 'Present/Success ClickObserved'
+    } 'v1_unobserved_click_rejected' 'paired by operationId'
+
+    # Negative G: Dispatch and CallerReturned operationId mismatch
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' $g1 1 'Valid' $false 0 $true $true 'ClickObserved' $opA $opB 4),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'v1_operation_id_mismatch_rejected' 'paired by operationId'
+
+    # Negative H: Dispatch itself is legacy Click rather than ClickObserved
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' $g1 1 'Valid' $false 0 $true $true 'Click' $opA $opA 4),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'v1_legacy_click_dispatch_rejected' 'paired by operationId'
+
+    # Negative I: CallerReturned sequence is not after Dispatch sequence
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' $g1 1 'Valid' $false 0 $true $true 'ClickObserved' $opA $opA 2),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'v1_return_before_dispatch_rejected' 'paired by operationId'
 
     Write-Output '5D-02 OFFLINE SELFTESTS PASS'
     exit 0
 }
 
-$resolvedRun = Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName $RunName
+$resolvedRun = Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName $RunName -CreateAtomic
 $runRoot = $resolvedRun.RunRoot
-[System.IO.Directory]::CreateDirectory($runRoot) | Out-Null
 Write-Output "STAGE run_root name=$($resolvedRun.RunName) path=$runRoot"
 
 if (-not [string]::IsNullOrWhiteSpace($VerifyTracesFrom)) {

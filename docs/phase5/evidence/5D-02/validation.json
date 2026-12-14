@@ -21,12 +21,12 @@
   },
   "implementation": {
     "taskDoc": "docs/phase5/5D-02.md",
-    "taskDocSha256": "ce4ee64fcdee34feb40204db0e49650ab618c855286254edf3e2a540f3fa92a2",
+    "taskDocSha256": "da785cea9b0b898c5b9e6180aaec723692d42f62e69c95ed45e125eb3a30f01c",
     "files": [
       {
         "path": "samples/calculator-minimal/verify-5d02-hotreload.ps1",
-        "sizeBytes": 44654,
-        "sha256": "016874b216c0eccd1aaaf7d009520456bfd905045a30d819f98693edba0a9ac5"
+        "sizeBytes": 49960,
+        "sha256": "961e7cc67159036ec3d43c01c537aae01686530a9fa5a2f63ed76a240a4f0c67"
       },
       {
         "path": "samples/calculator-minimal/plugin/manifest.json",
@@ -47,8 +47,8 @@
     "documentation": [
       {
         "path": "docs/phase5/5D-02.md",
-        "sizeBytes": 10517,
-        "sha256": "ce4ee64fcdee34feb40204db0e49650ab618c855286254edf3e2a540f3fa92a2"
+        "sizeBytes": 10915,
+        "sha256": "da785cea9b0b898c5b9e6180aaec723692d42f62e69c95ed45e125eb3a30f01c"
       }
     ]
   },
@@ -173,13 +173,13 @@
       },
       {
         "path": "artifacts/5d02-evidence/offline-selftests.log",
-        "sizeBytes": 1903,
-        "sha256": "df0c3d6c4f7eff298e0d090be7adc7cca1d79bb481bf6830a79bf8ce76bbc3e6"
+        "sizeBytes": 2755,
+        "sha256": "cfd4f12b7dcd0b8d9ddb50bd1cbf71ac291ee5f0dac7f934451500f74ea5b8cc"
       },
       {
         "path": "artifacts/5d02-evidence/offline-trace-replay.log",
         "sizeBytes": 1423,
-        "sha256": "70a5570ad050768eb22f0e826ae8a3257c4980ae6d09d16df5fdb98c168acb02"
+        "sha256": "da2f8442e75528567f4e98554c49a73bd98493c8e86b5d089d8c1a1c432fa2f8"
       },
       {
         "path": "artifacts/5d02-evidence/existing-dir-guard.log",
