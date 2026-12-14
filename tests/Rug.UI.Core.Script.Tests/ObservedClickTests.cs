@@ -539,5 +539,67 @@ internal static partial class CheckpointTests
             fDrift.StoreState.GetState(cDrift.InstanceScope,"business","")=="stopped_input_SceneChanged"&&
             fDrift.Inputs[0].MouseDownCalls==0&&fDrift.Inputs[0].MouseUpCalls==0,
             $"calculator_minimal display-drift expected rejected/SceneChanged/0 clicks, got status={fDrift.StoreState.GetState(cDrift.InstanceScope,"input_status","")} reason={fDrift.StoreState.GetState(cDrift.InstanceScope,"input_reason","")} business={fDrift.StoreState.GetState(cDrift.InstanceScope,"business","")} down={fDrift.Inputs[0].MouseDownCalls} up={fDrift.Inputs[0].MouseUpCalls}");
+
+        // GuardRegion pixel-boundary contract: fractional guardRegion (e.g. width=1.1) must be rejected
+        // rather than silently truncating pixel (51,73); integer width=2 catches single-pixel change at (51,73).
+        using(var doc=JsonDocument.Parse("""{"frameReference":"ref","observationId":"11111111-1111-1111-1111-111111111111","frameId":"22222222-2222-2222-2222-222222222222","runGeneration":1,"x":66,"y":167,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1","guardRegion":{"x":50,"y":73,"width":1.1,"height":1}}"""))
+        {
+            bool rejected=false;
+            try { _=ObservedClickRequest.Parse(doc.RootElement); }
+            catch(ArgumentException) { rejected=true; }
+            Check(rejected,"fractional guardRegion JSON must be rejected");
+        }
+        int pxCaptures=0;
+        CapturedFrame MakePixelGuardFrame(bool mutatePixel51)
+        {
+            var frame=MakeCalcFrame(0xF3);
+            if(mutatePixel51)
+            {
+                int idx=73*frame.Stride+51*4;
+                frame.Pixels[idx]=0x1A;frame.Pixels[idx+1]=0x1A;frame.Pixels[idx+2]=0x1A;
+            }
+            return frame;
+        }
+        const string fracGuardLua="""
+            function on_init()
+              local c=rug.capture(); local o=c.observation
+              local bad=string.format('{"frameReference":"%s","observationId":"%s","frameId":"%s","runGeneration":%d,"x":66,"y":167,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1","guardRegion":{"x":50,"y":73,"width":1.1,"height":1}}',o.frameReference,o.observationId,o.frameId,o.run.runGeneration)
+              rug.click_observed(bad)
+              rug.set_state('done', true)
+            end
+            function on_tick() rug.sleep(60000) end
+            """;
+        await using var fFrac=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:fracGuardLua,
+            observationFrames:new ObservationFramePool(new(4*1024*1024,16*1024*1024)),
+            observedClicks:new(environment:clock));
+        fFrac.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakePixelGuardFrame(false));
+        var cFrac=await fFrac.StartAsync();
+        await Until(()=>fFrac.StoreState.GetState(cFrac.InstanceScope,"done",false)||cFrac.TaskStatus==AutomationTaskStatus.Faulted);
+        Check(cFrac.TaskStatus==AutomationTaskStatus.Faulted&&(cFrac.LastError?.Message??"").Contains("InvalidParameters")&&
+            fFrac.Inputs[0].MouseDownCalls==0&&fFrac.Inputs[0].MouseUpCalls==0,
+            $"fractional guardRegion Lua expected InvalidParameters + 0 clicks, got status={cFrac.TaskStatus} err={cFrac.LastError} down={fFrac.Inputs[0].MouseDownCalls}");
+
+        const string intGuardLua="""
+            function on_init()
+              local c=rug.capture(); local o=c.observation
+              local good=string.format('{"frameReference":"%s","observationId":"%s","frameId":"%s","runGeneration":%d,"x":66,"y":167,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1","guardRegion":{"x":50,"y":73,"width":2,"height":1}}',o.frameReference,o.observationId,o.frameId,o.run.runGeneration)
+              local res=rug.click_observed(good)
+              rug.set_state('int_status', res.status)
+              rug.set_state('int_reason', res.reason)
+              rug.set_state('done', true)
+            end
+            function on_tick() rug.sleep(60000) end
+            """;
+        await using var fPx=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:intGuardLua,
+            observationFrames:new ObservationFramePool(new(4*1024*1024,16*1024*1024)),
+            observedClicks:new(environment:clock));
+        fPx.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakePixelGuardFrame(Interlocked.Increment(ref pxCaptures)>1));
+        var cPx=await fPx.StartAsync();
+        await Until(()=>fPx.StoreState.GetState(cPx.InstanceScope,"done",false)||cPx.TaskStatus==AutomationTaskStatus.Faulted);
+        Check(cPx.TaskStatus!=AutomationTaskStatus.Faulted,"guardRegion integer boundary test faulted: "+cPx.LastError);
+        Check(fPx.StoreState.GetState(cPx.InstanceScope,"int_status","")=="rejected"&&
+            fPx.StoreState.GetState(cPx.InstanceScope,"int_reason","")=="SceneChanged"&&
+            fPx.Inputs[0].MouseDownCalls==0&&fPx.Inputs[0].MouseUpCalls==0,
+            $"guardRegion integer boundary expected rejected/SceneChanged + 0 clicks, got status={fPx.StoreState.GetState(cPx.InstanceScope,"int_status","")} reason={fPx.StoreState.GetState(cPx.InstanceScope,"int_reason","")} down={fPx.Inputs[0].MouseDownCalls}");
     }
 }

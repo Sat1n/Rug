@@ -89,9 +89,12 @@ internal sealed class ObservedClickTransaction : IDisposable
         Point=new(cx,cy);
         if(request.GuardRegion is { } gr)
         {
+            static bool IsWhole(double v) => double.IsFinite(v) && Math.Truncate(v)==v && v>=int.MinValue && v<=int.MaxValue;
+            if(!IsWhole(gr.X)||!IsWhole(gr.Y)||!IsWhole(gr.Width)||!IsWhole(gr.Height)||
+                gr.X<0||gr.Y<0||gr.Width<1||gr.Height<1)
+                throw new ObservedClickException(ObservedClickReason.CoordinateInvalid);
             double gx1=gr.X,gy1=gr.Y,gx2=gr.X+gr.Width-1,gy2=gr.Y+gr.Height-1;
-            if(!double.IsFinite(gx1)||!double.IsFinite(gy1)||!double.IsFinite(gx2)||!double.IsFinite(gy2)||
-                gr.X<0||gr.Y<0||gr.Width<=0||gr.Height<=0)
+            if(!double.IsFinite(gx2)||!double.IsFinite(gy2))
                 throw new ObservedClickException(ObservedClickReason.CoordinateInvalid);
             if(request.CoordinateSpace=="roi-local-pixels")
             {

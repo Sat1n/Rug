@@ -21,12 +21,11 @@ public sealed record ObservedClickRequest(string FrameReference, Guid Observatio
             var grNames = gr.EnumerateObject().Select(p=>p.Name).ToArray();
             if (grNames.Length != 4 || grNames.Distinct().Count() != 4 || grNames.Any(n=>!grFields.Contains(n)))
                 throw new ArgumentException("Observed click guardRegion shape invalid.");
-            guardRegion = new PixelRegion(gr.GetProperty("x").GetDouble(), gr.GetProperty("y").GetDouble(),
-                gr.GetProperty("width").GetDouble(), gr.GetProperty("height").GetDouble());
-            if (!double.IsFinite(guardRegion.X) || !double.IsFinite(guardRegion.Y) ||
-                !double.IsFinite(guardRegion.Width) || !double.IsFinite(guardRegion.Height) ||
-                guardRegion.X < 0 || guardRegion.Y < 0 || guardRegion.Width <= 0 || guardRegion.Height <= 0)
+            if (!gr.GetProperty("x").TryGetInt32(out int gx) || !gr.GetProperty("y").TryGetInt32(out int gy) ||
+                !gr.GetProperty("width").TryGetInt32(out int gw) || !gr.GetProperty("height").TryGetInt32(out int gh) ||
+                gx < 0 || gy < 0 || gw <= 0 || gh <= 0)
                 throw new ArgumentException("Observed click guardRegion bounds invalid.");
+            guardRegion = new PixelRegion(gx, gy, gw, gh);
         }
         var r = new ObservedClickRequest(json.GetProperty("frameReference").GetString()!, json.GetProperty("observationId").GetGuid(),
             json.GetProperty("frameId").GetGuid(), json.GetProperty("runGeneration").GetInt64(), json.GetProperty("x").GetDouble(),

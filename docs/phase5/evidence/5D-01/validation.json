@@ -4,7 +4,7 @@
   "title": "Windows Calculator minimal closed loop",
   "baseCommit": "38783877b3efa2120130d46ad9205e897c39c2aa",
   "baseShortSha": "3878387",
-  "candidateBaseline": "321f49f1becd81928fa4188ed1625bde49269a5c",
+  "candidateBaseline": "d2b048d12e4944b303a8e52bfbc71ed23939b224",
   "branch": "codex/phase4-vlm-base",
   "configuration": "Release",
   "platform": "x64",
@@ -22,7 +22,7 @@
   },
   "implementation": {
     "taskDoc": "docs/phase5/5D-01.md",
-    "taskDocSha256": "3f5048bb7b71809040ac7295c1c39e2c3c4940d1f3b0d54a27d6e8ab8bcb15f0",
+    "taskDocSha256": "1fa55b7299060449a8d3b4b7c1bef978c56cab96d9c83b5660d2b37258e01a23",
     "files": [
       {
         "path": "Rug.Core/CaptureContract.h",
@@ -36,13 +36,13 @@
       },
       {
         "path": "Rug.UI.Core/Models/ObservedClick.cs",
-        "sizeBytes": 4427,
-        "sha256": "798036287c21c3c226f04c9c4f02a23c43c3bb60491d199de476b4bb6bfbdba4"
+        "sizeBytes": 4285,
+        "sha256": "f769e163e519ce26cfc5cea8e4f53da9bd8ce5da4ea70847a7e182ae2919c4aa"
       },
       {
         "path": "Rug.UI.Core/Services/ObservedClickServices.cs",
-        "sizeBytes": 22807,
-        "sha256": "6c70b4d6437430aa70c3d6106b116279fd6fb0145952389a1bac8cbcc1ad78af"
+        "sizeBytes": 23062,
+        "sha256": "ea0727d6c012662ea3c2b08dd0fef32e10e73c75e7080341667cec4c73121cf0"
       },
       {
         "path": "tests/test_capture_contract.cpp",
@@ -56,8 +56,8 @@
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/ObservedClickTests.cs",
-        "sizeBytes": 42610,
-        "sha256": "451fef310378936a3a5bb41b3191a66cdf470679ab441ed4b64a7a8b6986e423"
+        "sizeBytes": 47379,
+        "sha256": "e3df0019fd4016a2b0b246c8f0e9b803a86e15f86997f51d4403b01843e11423"
       },
       {
         "path": "samples/calculator-minimal/README.md",
@@ -103,8 +103,8 @@
       },
       {
         "path": "docs/phase5/5D-01.md",
-        "sizeBytes": 19346,
-        "sha256": "3f5048bb7b71809040ac7295c1c39e2c3c4940d1f3b0d54a27d6e8ab8bcb15f0"
+        "sizeBytes": 21784,
+        "sha256": "1fa55b7299060449a8d3b4b7c1bef978c56cab96d9c83b5660d2b37258e01a23"
       }
     ]
   },
@@ -141,8 +141,8 @@
     "offlineRegressions": {
       "captureContractTestsDebug": "PASS (exit 0, includes WGC restart invalid-size and CreatePool-exception regressions)",
       "captureContractTestsRelease": "PASS (exit 0, includes WGC restart invalid-size and CreatePool-exception regressions)",
-      "observedClickTestsDebug": "PASS (exit 0, includes single-frame display_0/key_7 + post-match 0->70 display-drift guardRegion zero-input regression)",
-      "observedClickTestsRelease": "PASS (exit 0, includes single-frame display_0/key_7 + post-match 0->70 display-drift guardRegion zero-input regression)",
+      "observedClickTestsDebug": "PASS (exit 0, includes single-frame display_0/key_7 + post-match 0->70 display-drift + integer guardRegion boundary regressions)",
+      "observedClickTestsRelease": "PASS (exit 0, includes single-frame display_0/key_7 + post-match 0->70 display-drift + integer guardRegion boundary regressions)",
       "observationTestsDebug": "PASS (exit 0)",
       "observationTestsRelease": "PASS (exit 0)"
     },
@@ -190,12 +190,12 @@
       {
         "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.exe",
         "sizeBytes": 350208,
-        "sha256": "5c87d509976200b7be6abbb41d05c3b3b30cc51bba8f44bf4fa638518f84e5ff"
+        "sha256": "040a6556966eecbd54e94a93ac8ba6fe1311791c84b9b60ffe6906812b602ca7"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.dll",
         "sizeBytes": 1511424,
-        "sha256": "efae9433005bac1ad2d6c52e76f2be27bb6440865c3aa26abeacb600c3b2c1fe"
+        "sha256": "0074ac2e4f8587da55a55cd1f53b2e83acc1784262daa6f97b0e70d52bfeb932"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.Core.dll",
@@ -205,12 +205,12 @@
       {
         "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.exe",
         "sizeBytes": 162816,
-        "sha256": "a814f62177e709ecabfb811240f163c70363604b0792f6f0d20ad1223a9af8bf"
+        "sha256": "daa030c75a294602742f13682d20cfdf6ede4b68edee5e6ef1b4a4b93dfe2c3c"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.dll",
         "sizeBytes": 137728,
-        "sha256": "1caf2df96da8ccd3e92ca560618ca531f5a7c63b4b737796c0699b5575d29df5"
+        "sha256": "7d0f2228c4457c241d824912296bb07e9c75f63a227e13eade835465f48d5c7b"
       },
       {
         "path": "artifacts/5d01-evidence/published/Rug.Cli/Rug.Core.dll",
@@ -278,6 +278,16 @@
         "path": "artifacts/review-5d01-321f49f/Release-display-changes-after-match.log",
         "sizeBytes": 1588,
         "sha256": "577f1db9d445fd26f0956fd5b10b80711c616890e3df2a6c491a22fe7df8463a"
+      },
+      {
+        "path": "artifacts/review-5d01-d2b048d/Release-fractional-guard.log",
+        "sizeBytes": 1588,
+        "sha256": "577f1db9d445fd26f0956fd5b10b80711c616890e3df2a6c491a22fe7df8463a"
+      },
+      {
+        "path": "artifacts/review-5d01-d2b048d/Release-integer-guard-control.log",
+        "sizeBytes": 315,
+        "sha256": "3c4238a5facbc8e65031fca30a2d5caf35faea0d381692c9cda00bcb4923bcce"
       },
       {
         "path": "artifacts/5d01-evidence/live/run-1-first-failure.log",
