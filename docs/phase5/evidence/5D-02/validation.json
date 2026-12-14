@@ -21,12 +21,12 @@
   },
   "implementation": {
     "taskDoc": "docs/phase5/5D-02.md",
-    "taskDocSha256": "3946839d5c32b590c88bdeb465fd5cca8be82911595f4c32f196908b6a0e4120",
+    "taskDocSha256": "ce4ee64fcdee34feb40204db0e49650ab618c855286254edf3e2a540f3fa92a2",
     "files": [
       {
         "path": "samples/calculator-minimal/verify-5d02-hotreload.ps1",
-        "sizeBytes": 31187,
-        "sha256": "07a053585a993db2539f7353f6f10f50ef4f1108a488771c83235b0b5d873eca"
+        "sizeBytes": 44654,
+        "sha256": "016874b216c0eccd1aaaf7d009520456bfd905045a30d819f98693edba0a9ac5"
       },
       {
         "path": "samples/calculator-minimal/plugin/manifest.json",
@@ -47,8 +47,8 @@
     "documentation": [
       {
         "path": "docs/phase5/5D-02.md",
-        "sizeBytes": 7767,
-        "sha256": "3946839d5c32b590c88bdeb465fd5cca8be82911595f4c32f196908b6a0e4120"
+        "sizeBytes": 10517,
+        "sha256": "ce4ee64fcdee34feb40204db0e49650ab618c855286254edf3e2a540f3fa92a2"
       }
     ]
   },
@@ -57,7 +57,9 @@
       "pluginUpdateTestsDebug": "PASS (exit 0)",
       "pluginUpdateTestsRelease": "PASS (exit 0)",
       "uiTestsDebug": "PASS (exit 0, 0 Warning(s), 0 Error(s))",
-      "uiTestsRelease": "PASS (exit 0, 0 Warning(s), 0 Error(s))"
+      "uiTestsRelease": "PASS (exit 0, 0 Warning(s), 0 Error(s))",
+      "offlineScriptSelfTests": "PASS (exit 0, existing-dir/traversal refusal + Incomplete/v2-click/missing-id/hasMore/cli-exit/unobserved-click rejected)",
+      "offlineTraceReplay": "PASS (exit 0, verified run-live-1 traces into fresh run dir; run-live-1 untouched)"
     },
     "versionMarkers": {
       "v1Initial": {
@@ -168,6 +170,21 @@
         "path": "artifacts/5d02-evidence/ui-tests-release.log",
         "sizeBytes": 3957,
         "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
+      },
+      {
+        "path": "artifacts/5d02-evidence/offline-selftests.log",
+        "sizeBytes": 1903,
+        "sha256": "df0c3d6c4f7eff298e0d090be7adc7cca1d79bb481bf6830a79bf8ce76bbc3e6"
+      },
+      {
+        "path": "artifacts/5d02-evidence/offline-trace-replay.log",
+        "sizeBytes": 1423,
+        "sha256": "70a5570ad050768eb22f0e826ae8a3257c4980ae6d09d16df5fdb98c168acb02"
+      },
+      {
+        "path": "artifacts/5d02-evidence/existing-dir-guard.log",
+        "sizeBytes": 499,
+        "sha256": "b433b61c0d1754b66eae92c8ec5dc08799eddedd6c123b0cf6f289b45e2a0e94"
       },
       {
         "path": "artifacts/5d02-evidence/live/run-live-1-first-failure.log",

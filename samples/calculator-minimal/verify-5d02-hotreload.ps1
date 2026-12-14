@@ -1,7 +1,329 @@
 ﻿param(
-    [string]$RunName = 'run-live-1'
+    [string]$RunName = '',
+    [string]$VerifyTracesFrom = '',
+    [string]$VerifyHostLog = '',
+    [switch]$RunOfflineSelfTests
 )
 $ErrorActionPreference = 'Stop'
+
+$repo = 'F:\Cardinal\Rug\Rug'
+$liveBaseDir = [System.IO.Path]::Combine($repo, 'artifacts\5d02-evidence\live')
+$pubUiDir = [System.IO.Path]::Combine($repo, 'artifacts\5d01-evidence\published\Rug.UI')
+$pubUiExe = [System.IO.Path]::Combine($pubUiDir, 'Rug.UI.exe')
+$pubCliExe = [System.IO.Path]::Combine($repo, 'artifacts\5d01-evidence\published\Rug.Cli\rug.exe')
+$srcPluginDir = [System.IO.Path]::Combine($repo, 'samples\calculator-minimal\plugin')
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+
+function Resolve-5D02RunRoot {
+    param(
+        [string]$BaseDir,
+        [string]$RequestedName
+    )
+    if ([string]::IsNullOrWhiteSpace($RequestedName)) {
+        $RequestedName = "run-live-$(Get-Date -Format 'yyyyMMdd-HHmmss')-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
+    } else {
+        if ($RequestedName -in @('.', '..') -or $RequestedName -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$') {
+            throw "Invalid -RunName '$RequestedName': only a single-segment directory name ([A-Za-z0-9][A-Za-z0-9._-]{0,63}) is allowed."
+        }
+    }
+    $fullBase = [System.IO.Path]::GetFullPath($BaseDir).TrimEnd('\', '/')
+    $candidate = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($fullBase, $RequestedName))
+    $parent = [System.IO.Path]::GetDirectoryName($candidate).TrimEnd('\', '/')
+    if (-not [string]::Equals($parent, $fullBase, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Resolved run path escapes live base directory: '$candidate'"
+    }
+    if ([System.IO.Directory]::Exists($candidate) -or [System.IO.File]::Exists($candidate)) {
+        throw "Target run directory already exists and will not be overwritten: '$candidate'"
+    }
+    return [pscustomobject]@{
+        RunName = $RequestedName
+        RunRoot = $candidate
+    }
+}
+
+function Get-StartedRunIdentitiesFromHostLog {
+    param([string[]]$Lines)
+    $starts = @()
+    foreach ($line in $Lines) {
+        if ($line -match 'PluginId = calculator_minimal, InstanceId = ([0-9a-fA-F\-]{36}), RunGeneration = (\d+), .* type=Start result=Success') {
+            $starts += [pscustomobject]@{
+                InstanceId = $Matches[1].ToLowerInvariant()
+                RunGeneration = [int]$Matches[2]
+            }
+        }
+    }
+    return $starts
+}
+
+function Assert-5D02TraceRecords {
+    param(
+        [object[]]$Records,
+        [string]$V1InstanceId,
+        [int]$V1RunGen,
+        [string]$V2InstanceId,
+        [int]$V2RunGen,
+        [int]$HostExitCode
+    )
+    if ($HostExitCode -ne 0) {
+        throw "Host exit code must be 0, got $HostExitCode"
+    }
+    $g1 = [guid]::Empty
+    $g2 = [guid]::Empty
+    if (-not [guid]::TryParse($V1InstanceId, [ref]$g1) -or -not [guid]::TryParse($V2InstanceId, [ref]$g2)) {
+        throw "Expected valid GUIDs for v1/v2 instanceId, got v1='$V1InstanceId' v2='$V2InstanceId'"
+    }
+    if ($g1 -eq $g2) {
+        throw "v2 instanceId must differ from v1 instanceId ($V1InstanceId)"
+    }
+    if ($V1RunGen -lt 1 -or $V2RunGen -le $V1RunGen) {
+        throw "Expected strictly increasing runGeneration (v1=$V1RunGen, v2=$V2RunGen)"
+    }
+
+    $v1Trace = $null
+    $v2Trace = $null
+    $totalClicks = 0
+
+    foreach ($rec in $Records) {
+        if ($rec.InspectExit -ne 0 -or -not $rec.Parsed.ok -or $rec.Parsed.exitCode -ne 0) {
+            throw "CLI trace inspect failed for trace=$($rec.TraceId): processExit=$($rec.InspectExit) ok=$($rec.Parsed.ok) jsonExit=$($rec.Parsed.exitCode)"
+        }
+        if ($rec.Parsed.readStatus -ne 'Valid') {
+            throw "Trace $($rec.TraceId) readStatus must be Valid, got '$($rec.Parsed.readStatus)'"
+        }
+        if ($null -eq $rec.Parsed.page -or $rec.Parsed.page.hasMore -ne $false) {
+            throw "Trace $($rec.TraceId) pagination did not complete (hasMore=$($rec.Parsed.page.hasMore))"
+        }
+
+        $events = @($rec.Parsed.events)
+        $ops = @($events | Where-Object { $_.operation } | Select-Object -ExpandProperty operation -Unique)
+        $clickDispatched = @($events | Where-Object { ($_.operation -eq 'Click' -or $_.operation -eq 'ClickObserved') -and $_.kind -eq 'Dispatch' }).Count
+        $obsClickSuccess = @($events | Where-Object { $_.operation -eq 'ClickObserved' -and $_.kind -eq 'CallerReturned' -and $_.validationState -eq 'Present' -and $_.status -eq 'Success' }).Count
+        $runMeta = if ($rec.Parsed.summary) { $rec.Parsed.summary.run } else { $null }
+        $instId = if ($runMeta -and $runMeta.instanceId) { ([string]$runMeta.instanceId).ToLowerInvariant() } else { '' }
+        $runGen = if ($runMeta -and $null -ne $runMeta.runGeneration) { [int]$runMeta.runGeneration } else { -1 }
+        $isPluginRunTrace = ($ops -contains 'Capture') -or ($ops -contains 'FindImage') -or ($ops -contains 'Click') -or ($ops -contains 'ClickObserved')
+
+        $totalClicks += $clickDispatched
+
+        $parsedInstGuid = [guid]::Empty
+        if ($isPluginRunTrace) {
+            if (-not [guid]::TryParse($instId, [ref]$parsedInstGuid) -or $runGen -lt 1) {
+                throw "Plugin run trace $($rec.TraceId) is missing a valid instanceId/runGeneration (instanceId='$instId', runGeneration=$runGen)"
+            }
+            if ($instId -eq $V1InstanceId.ToLowerInvariant() -and $runGen -eq $V1RunGen) {
+                if ($null -ne $v1Trace) { throw "Duplicate v1 trace found for instanceId=$V1InstanceId runGen=$V1RunGen" }
+                $v1Trace = [pscustomobject]@{ TraceId = $rec.TraceId; InstanceId = $instId; RunGen = $runGen; ClickDispatched = $clickDispatched; ObsClickSuccess = $obsClickSuccess; Events = $events.Count }
+            } elseif ($instId -eq $V2InstanceId.ToLowerInvariant() -and $runGen -eq $V2RunGen) {
+                if ($null -ne $v2Trace) { throw "Duplicate v2 trace found for instanceId=$V2InstanceId runGen=$V2RunGen" }
+                $v2Trace = [pscustomobject]@{ TraceId = $rec.TraceId; InstanceId = $instId; RunGen = $runGen; ClickDispatched = $clickDispatched; ObsClickSuccess = $obsClickSuccess; Events = $events.Count }
+            } else {
+                throw "Plugin run trace $($rec.TraceId) identity (instanceId=$instId, runGen=$runGen) does not match started v1 ($V1InstanceId/$V1RunGen) or v2 ($V2InstanceId/$V2RunGen)"
+            }
+        } else {
+            if ($clickDispatched -ne 0) {
+                throw "Non-plugin trace $($rec.TraceId) unexpectedly dispatched $clickDispatched clicks"
+            }
+        }
+    }
+
+    if ($null -eq $v1Trace) {
+        throw "Missing Valid trace for v1 instanceId=$V1InstanceId runGen=$V1RunGen"
+    }
+    if ($null -eq $v2Trace) {
+        throw "Missing Valid trace for v2 instanceId=$V2InstanceId runGen=$V2RunGen"
+    }
+    if ($v1Trace.ClickDispatched -ne 1 -or $v1Trace.ObsClickSuccess -ne 1) {
+        throw "v1 trace $($v1Trace.TraceId) must have exactly 1 dispatched & Present/Success ClickObserved, got clickDispatched=$($v1Trace.ClickDispatched) obsClickSuccess=$($v1Trace.ObsClickSuccess)"
+    }
+    if ($v2Trace.ClickDispatched -ne 0 -or $v2Trace.ObsClickSuccess -ne 0) {
+        throw "v2 trace $($v2Trace.TraceId) must have 0 inputs, got clickDispatched=$($v2Trace.ClickDispatched) obsClickSuccess=$($v2Trace.ObsClickSuccess)"
+    }
+    if ($totalClicks -ne 1) {
+        throw "Total clicks across all traces must be 1, got $totalClicks"
+    }
+
+    return [pscustomobject]@{
+        V1 = $v1Trace
+        V2 = $v2Trace
+        TotalClicks = $totalClicks
+    }
+}
+
+function Invoke-5D02TraceInspection {
+    param(
+        [string]$TracesRoot,
+        [string]$OutputDir,
+        [string]$CliExe,
+        [string]$V1InstanceId,
+        [int]$V1RunGen,
+        [string]$V2InstanceId,
+        [int]$V2RunGen,
+        [int]$HostExitCode
+    )
+    $traceFiles = @(Get-ChildItem -Path $TracesRoot -File -Filter 'rugtrace-*.events' -ErrorAction SilentlyContinue | Sort-Object Name)
+    Write-Output ("STAGE trace_files count=" + $traceFiles.Count)
+    $records = @()
+    foreach ($tf in $traceFiles) {
+        if ($tf.Name -match '^rugtrace-([0-9a-f]{32})-([0-9a-f]{32})\.events$') {
+            $sid = [guid]::Parse($Matches[1]).ToString()
+            $tid = [guid]::Parse($Matches[2]).ToString()
+            $inspectOut = & $CliExe trace inspect --root $TracesRoot --session $sid --trace $tid --limit 256 --json
+            $inspectExit = $LASTEXITCODE
+            $outFile = [System.IO.Path]::Combine($OutputDir, "trace-inspect-$tid.json")
+            [System.IO.File]::WriteAllText($outFile, ($inspectOut -join "`n") + "`n", $utf8NoBom)
+            $parsed = ($inspectOut -join "`n") | ConvertFrom-Json
+            $ops = @($parsed.events | Where-Object { $_.operation } | Select-Object -ExpandProperty operation -Unique) -join ','
+            $clickCount = @($parsed.events | Where-Object { ($_.operation -eq 'Click' -or $_.operation -eq 'ClickObserved') -and $_.kind -eq 'Dispatch' }).Count
+            $obsClickEv = $parsed.events | Where-Object { $_.operation -eq 'ClickObserved' -and $_.kind -eq 'CallerReturned' } | Select-Object -First 1
+            $valState = if ($obsClickEv) { "$($obsClickEv.validationState)/$($obsClickEv.status)" } else { 'none' }
+            $runMeta = if ($parsed.summary) { $parsed.summary.run } else { $null }
+            $instId = if ($runMeta -and $runMeta.instanceId) { [string]$runMeta.instanceId } else { 'none' }
+            $runGen = if ($runMeta -and $null -ne $runMeta.runGeneration) { [string]$runMeta.runGeneration } else { 'none' }
+            Write-Output ("TRACE_INSPECT session=$sid trace=$tid instanceId=$instId runGen=$runGen exit=$inspectExit readStatus=$($parsed.readStatus) hasMore=$($parsed.page.hasMore) events=$($parsed.page.returned) clickDispatched=$clickCount observedClick=$valState ops=[$ops]")
+            $records += [pscustomobject]@{
+                SessionId = $sid
+                TraceId = $tid
+                InspectExit = $inspectExit
+                Parsed = $parsed
+            }
+        }
+    }
+    $verified = Assert-5D02TraceRecords -Records $records -V1InstanceId $V1InstanceId -V1RunGen $V1RunGen -V2InstanceId $V2InstanceId -V2RunGen $V2RunGen -HostExitCode $HostExitCode
+    Write-Output ("SUMMARY totalClicks=$($verified.TotalClicks) v1=($($verified.V1.InstanceId)/gen=$($verified.V1.RunGen)/clicks=$($verified.V1.ClickDispatched)/obs=$($verified.V1.ObsClickSuccess)) v2=($($verified.V2.InstanceId)/gen=$($verified.V2.RunGen)/clicks=$($verified.V2.ClickDispatched)) hostExitCode=$HostExitCode")
+}
+
+if ($RunOfflineSelfTests) {
+    function Assert-Throws([scriptblock]$Action, [string]$Label, [string]$ExpectedPattern) {
+        $threw = $false
+        $msg = ''
+        try { & $Action | Out-Null } catch { $threw = $true; $msg = $_.Exception.Message }
+        if (-not $threw) { throw "Self-test '$Label' expected exception matching '$ExpectedPattern' but succeeded" }
+        if ($msg -notmatch $ExpectedPattern) { throw "Self-test '$Label' threw unexpected message: '$msg'" }
+        Write-Output "SELFTEST_PASS $Label -> $msg"
+    }
+
+    # 1. Existing directory refused (run-live-1 preserved untouched)
+    Assert-Throws { Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName 'run-live-1' } 'existing_dir_refused' 'already exists'
+
+    # 2. Multi-segment / traversal names refused
+    foreach ($badName in @('..\escape', 'a/b', 'a\b', '.', '..')) {
+        Assert-Throws { Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName $badName } "bad_name_$badName" 'Invalid -RunName'
+    }
+
+    # 3. Default generates a fresh unique name
+    $auto = Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName ''
+    if ($auto.RunName -eq 'run-live-1' -or [System.IO.Directory]::Exists($auto.RunRoot)) {
+        throw "Default run name collision: $($auto.RunName)"
+    }
+    Write-Output "SELFTEST_PASS default_unique_name -> $($auto.RunName)"
+
+    # Synthetic trace builder for per-instance verdict negative tests
+    $g1 = '6d7a50a1-2c73-4d1b-82e2-75517467abd3'
+    $g2 = '798a0028-9cf7-4857-87c1-a70aeb15f199'
+    function New-SynthRecord([string]$tid, [string]$instId, $runGen, [string]$readStatus, [bool]$hasMore, [int]$cliExit, [bool]$hasClick, [bool]$obsPresent) {
+        $evs = @(
+            [pscustomobject]@{ operation = 'Start'; kind = 'Dispatch'; validationState = $null; status = 'Success' },
+            [pscustomobject]@{ operation = 'Capture'; kind = 'Dispatch'; validationState = $null; status = 'Success' }
+        )
+        if ($hasClick) {
+            $evs += [pscustomobject]@{ operation = 'ClickObserved'; kind = 'Dispatch'; validationState = $null; status = 'Success' }
+            $evs += [pscustomobject]@{ operation = 'ClickObserved'; kind = 'CallerReturned'; validationState = $(if ($obsPresent) { 'Present' } else { 'NotApplicable' }); status = 'Success' }
+        }
+        return [pscustomobject]@{
+            TraceId = $tid
+            InspectExit = $cliExit
+            Parsed = [pscustomobject]@{
+                ok = ($cliExit -eq 0)
+                exitCode = $cliExit
+                readStatus = $readStatus
+                page = [pscustomobject]@{ returned = $evs.Count; hasMore = $hasMore }
+                summary = [pscustomobject]@{ run = [pscustomobject]@{ instanceId = $instId; runGeneration = $runGen } }
+                events = $evs
+            }
+        }
+    }
+
+    # Positive control
+    $pos = Assert-5D02TraceRecords -Records @(
+        (New-SynthRecord 't-v1' $g1 1 'Valid' $false 0 $true $true),
+        (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+    ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    Write-Output "SELFTEST_PASS synthetic_positive_control -> totalClicks=$($pos.TotalClicks)"
+
+    # Negative A: v1 trace is Incomplete
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' $g1 1 'Incomplete' $false 0 $true $true),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'v1_incomplete_rejected' 'readStatus must be Valid'
+
+    # Negative B: only click happened in v2 (v1=0, v2=1)
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' $g1 1 'Valid' $false 0 $false $false),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $true $true)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'click_on_v2_rejected' 'v1 trace .* must have exactly 1'
+
+    # Negative C: missing instanceId on plugin run trace
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' '' 1 'Valid' $false 0 $true $true),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'missing_instance_id_rejected' 'missing a valid instanceId'
+
+    # Negative D: pagination incomplete (hasMore=true)
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' $g1 1 'Valid' $true 0 $true $true),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'truncated_pagination_rejected' 'pagination did not complete'
+
+    # Negative E: CLI non-zero exit
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' $g1 1 'Valid' $false 1 $true $true),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'cli_nonzero_exit_rejected' 'CLI trace inspect failed'
+
+    # Negative F: v1 click lacks Present/Success observed validation
+    Assert-Throws {
+        Assert-5D02TraceRecords -Records @(
+            (New-SynthRecord 't-v1' $g1 1 'Valid' $false 0 $true $false),
+            (New-SynthRecord 't-v2' $g2 2 'Valid' $false 0 $false $false)
+        ) -V1InstanceId $g1 -V1RunGen 1 -V2InstanceId $g2 -V2RunGen 2 -HostExitCode 0
+    } 'v1_unobserved_click_rejected' 'Present/Success ClickObserved'
+
+    Write-Output '5D-02 OFFLINE SELFTESTS PASS'
+    exit 0
+}
+
+$resolvedRun = Resolve-5D02RunRoot -BaseDir $liveBaseDir -RequestedName $RunName
+$runRoot = $resolvedRun.RunRoot
+[System.IO.Directory]::CreateDirectory($runRoot) | Out-Null
+Write-Output "STAGE run_root name=$($resolvedRun.RunName) path=$runRoot"
+
+if (-not [string]::IsNullOrWhiteSpace($VerifyTracesFrom)) {
+    if ([string]::IsNullOrWhiteSpace($VerifyHostLog) -or -not [System.IO.File]::Exists($VerifyHostLog)) {
+        throw "VerifyHostLog is required and must exist when -VerifyTracesFrom is specified."
+    }
+    $hostLines = [System.IO.File]::ReadAllLines($VerifyHostLog, [System.Text.Encoding]::UTF8)
+    $starts = Get-StartedRunIdentitiesFromHostLog -Lines $hostLines
+    if ($starts.Count -lt 2) {
+        throw "Expected at least 2 calculator_minimal Start result=Success entries in $VerifyHostLog, found $($starts.Count)"
+    }
+    $v1 = $starts[0]
+    $v2 = $starts[1]
+    Write-Output "STAGE offline_identities v1=$($v1.InstanceId)/gen=$($v1.RunGeneration) v2=$($v2.InstanceId)/gen=$($v2.RunGeneration)"
+    Invoke-5D02TraceInspection -TracesRoot $VerifyTracesFrom -OutputDir $runRoot -CliExe $pubCliExe `
+        -V1InstanceId $v1.InstanceId -V1RunGen $v1.RunGeneration -V2InstanceId $v2.InstanceId -V2RunGen $v2.RunGeneration -HostExitCode 0
+    Write-Output '5D-02 OFFLINE TRACE VERIFICATION PASS'
+    exit 0
+}
 
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName System.Windows.Forms
@@ -59,16 +381,6 @@ public static class CalcHotReloadNative {
 
 $null = [CalcHotReloadNative]::SetThreadDpiAwarenessContext([IntPtr](-4))
 
-$repo = 'F:\Cardinal\Rug\Rug'
-$pubUiDir = [System.IO.Path]::Combine($repo, 'artifacts\5d01-evidence\published\Rug.UI')
-$pubUiExe = [System.IO.Path]::Combine($pubUiDir, 'Rug.UI.exe')
-$pubCliExe = [System.IO.Path]::Combine($repo, 'artifacts\5d01-evidence\published\Rug.Cli\rug.exe')
-$srcPluginDir = [System.IO.Path]::Combine($repo, 'samples\calculator-minimal\plugin')
-
-$runRoot = [System.IO.Path]::Combine($repo, "artifacts\5d02-evidence\live\$RunName")
-if ([System.IO.Directory]::Exists($runRoot)) {
-    [System.IO.Directory]::Delete($runRoot, $true)
-}
 $pluginsRoot = [System.IO.Path]::Combine($runRoot, 'plugins')
 $pluginDir = [System.IO.Path]::Combine($pluginsRoot, 'calculator_minimal')
 $tracesRoot = [System.IO.Path]::Combine($runRoot, 'traces')
@@ -83,8 +395,6 @@ foreach ($d in @($pluginDir, $tracesRoot, $recordsRoot, $anomaliesRoot, $appdata
 foreach ($f in (Get-ChildItem -Path $srcPluginDir -File)) {
     [System.IO.File]::Copy($f.FullName, [System.IO.Path]::Combine($pluginDir, $f.Name), $true)
 }
-
-$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 function Invoke-CliValidate([string]$outName) {
     $outPath = [System.IO.Path]::Combine($runRoot, $outName)
@@ -254,6 +564,10 @@ function Await-HostLog([string]$pattern, [int]$skipCount, [double]$timeoutSec = 
 $originalLuaText = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($pluginDir, 'main.lua'), [System.Text.Encoding]::UTF8)
 $hostExitCode = -1
 $mainHwnd = [IntPtr]::Zero
+$v1InstanceId = ''
+$v1RunGen = 0
+$v2InstanceId = ''
+$v2RunGen = 0
 
 try {
     $mainEl = Get-MainUiWindow $hostProc.Id
@@ -309,24 +623,17 @@ try {
     $calcBaseUia = Get-CalcDisplayUia $calcHwnd
     if ($calcBaseUia -notmatch '7$') { throw "Baseline Calculator UIA expected 7, got '$calcBaseUia'" }
 
-    # Capture original instance identity from host log & UIA
-    $baseLines = Read-SharedLines $hostOutPath
-    $v1IdentityLine = $baseLines | Where-Object { $_ -match 'InstanceId = ([0-9a-f\-]+), RunGeneration = (\d+)' } | Select-Object -Last 1
-    if ($null -eq $v1IdentityLine -or $v1IdentityLine -notmatch 'InstanceId = ([0-9a-f\-]+), RunGeneration = (\d+)') {
-        throw 'Could not extract v1 InstanceId/RunGeneration from host log'
-    }
-    $v1InstanceId = $Matches[1]
-    $v1RunGen = [int]$Matches[2]
+    $v1Starts = Get-StartedRunIdentitiesFromHostLog -Lines (Read-SharedLines $hostOutPath)
+    if ($v1Starts.Count -lt 1) { throw 'Could not extract v1 Start identity from host log' }
+    $v1InstanceId = $v1Starts[0].InstanceId
+    $v1RunGen = $v1Starts[0].RunGeneration
     $v1Lifecycle = (Find-UiByAutoId $hostProc.Id 'LifecycleStatus').Current.Name
     Write-Output "STAGE baseline_running v1InstanceId=$v1InstanceId v1RunGen=$v1RunGen lifecycle='$v1Lifecycle' calcUia='$calcBaseUia'"
 
-    # Bring WinUI to foreground so screenshots show WinUI clearly during hot-reload scenarios
     $null = [CalcHotReloadNative]::SetForegroundWindow($mainHwnd)
     Start-Sleep -Milliseconds 200
 
-    # =========================================================================
-    # Scenario 1: Modify ONLY ui.json -> new text visible, same instanceId/runGen, calc=7, 0 new clicks
-    # =========================================================================
+    # Scenario 1: Modify ONLY ui.json
     $s1LogStart = @(Read-SharedLines $hostOutPath).Count
     $uiV2Title = 'Windows Calculator minimal loop [UI-v2-5D02]'
     $uiV2Json = '{"type":"Page","id":"calculator_minimal","children":[{"type":"InfoBanner","id":"contract","title":"Windows Calculator minimal loop [UI-v2-5D02]","message":"UI-only hot reload verified for 5D-02 while original instance stays running."}]}'
@@ -350,9 +657,7 @@ try {
     }
     Write-Output "STAGE scenario1_ui_only_pass title='$uiV2Title' lifecycle='$s1Lifecycle' calcUia='$s1CalcUia' newClicks=$s1Clicks"
 
-    # =========================================================================
-    # Scenario 2: Save syntax-broken main.lua -> CLI locatable error, host error banner, old UI & instance alive, 0 new clicks
-    # =========================================================================
+    # Scenario 2: Save syntax-broken main.lua
     $s2LogStart = @(Read-SharedLines $hostOutPath).Count
     $brokenLua = $originalLuaText + "`n-- 5D-02 intentional syntax error`nfunction broken_syntax_5d02( end`n"
     [System.IO.File]::WriteAllText([System.IO.Path]::Combine($pluginDir, 'main.lua'), $brokenLua, $utf8NoBom)
@@ -377,9 +682,7 @@ try {
     }
     Write-Output "STAGE scenario2_syntax_error_pass banner='热重载失败' oldUiPreserved=true calcUia='$s2CalcUia' newClicks=$s2Clicks"
 
-    # =========================================================================
-    # Scenario 3: Fix Lua & save distinguishable v2 -> shows 更新待应用, old instance still running, v2 marker NOT logged, 0 new clicks
-    # =========================================================================
+    # Scenario 3: Fix Lua and save distinguishable v2
     $s3LogStart = @(Read-SharedLines $hostOutPath).Count
     $v2Lua = $originalLuaText.Replace(
         "function on_init()`n",
@@ -413,16 +716,13 @@ try {
     }
     Write-Output "STAGE scenario3_runtime_pending_pass banner='更新待应用' v2MarkerPresent=false calcUia='$s3CalcUia' newClicks=$s3Clicks"
 
-    # =========================================================================
-    # Scenario 4: Explicit Stop -> save valid candidate again -> RuntimeApplied -> manual Start -> new identity + v2 marker + non-zero reject + 0 new clicks
-    # =========================================================================
+    # Scenario 4: Explicit Stop -> save valid candidate again -> RuntimeApplied -> manual Start
     $s4StopStart = @(Read-SharedLines $hostOutPath).Count
     Invoke-Ui (Await-UiByName $hostProc.Id 'Stop instance') 'Stop instance (v1)'
     $null = Await-UiByName $hostProc.Id '无运行实例' 15
     $null = Await-HostLog '\[calculator-minimal\] stopped' $s4StopStart 10
     Write-Output 'STAGE scenario4_v1_stopped'
 
-    # Save valid v2 candidate again to trigger RuntimeApplied (now that no active instance exists)
     $v2ApplyLua = $v2Lua + "`n-- 5D-02 apply trigger after v1 stopped`n"
     [System.IO.File]::WriteAllText([System.IO.Path]::Combine($pluginDir, 'main.lua'), $v2ApplyLua, $utf8NoBom)
     $valV2Applied = Invoke-CliValidate 'validate-s4-v2-applied.json'
@@ -433,7 +733,6 @@ try {
     Save-WindowScreenshot -Hwnd $mainHwnd -OutPath ([System.IO.Path]::Combine($framesDir, '06-s4-host-runtime-applied.png'))
     Write-Output "STAGE scenario4_v2_applied banner='自动更新完成'"
 
-    # Manually start v2 instance
     $s4StartLog = @(Read-SharedLines $hostOutPath).Count
     Invoke-Ui (Await-UiByName $hostProc.Id 'Start bound task') 'Start bound task (v2)'
     Start-Sleep -Milliseconds 350
@@ -447,14 +746,18 @@ try {
     Save-WindowScreenshot -Hwnd $calcHwnd -OutPath ([System.IO.Path]::Combine($framesDir, '07-s4-calc-after-v2.png'))
     Save-WindowScreenshot -Hwnd $mainHwnd -OutPath ([System.IO.Path]::Combine($framesDir, '07-s4-host-after-v2.png'))
 
+    $allStarts = Get-StartedRunIdentitiesFromHostLog -Lines (Read-SharedLines $hostOutPath)
+    if ($allStarts.Count -lt 2) { throw 'Could not extract v2 Start identity from host log' }
+    $v2InstanceId = $allStarts[1].InstanceId
+    $v2RunGen = $allStarts[1].RunGeneration
+
     $s4NewLines = (Read-SharedLines $hostOutPath)[$s4StartLog..999999] | Where-Object { $_ }
     $s4Clicks = @($s4NewLines | Where-Object { $_ -match 'type=ClickObserved' }).Count
     if ($s4Clicks -gt 0 -or $s4CalcUia -notmatch '7$') {
         throw "Scenario 4 invariant failed: clicks=$s4Clicks calc='$s4CalcUia'"
     }
-    Write-Output "STAGE scenario4_v2_started marker='$v2MarkerLine' reject='$v2RejectLine' calcUia='$s4CalcUia' newClicks=$s4Clicks"
+    Write-Output "STAGE scenario4_v2_started v2InstanceId=$v2InstanceId v2RunGen=$v2RunGen marker='$v2MarkerLine' reject='$v2RejectLine' calcUia='$s4CalcUia' newClicks=$s4Clicks"
 
-    # Stop v2 cleanly before exiting host
     Invoke-Ui (Await-UiByName $hostProc.Id 'Stop instance') 'Stop instance (v2)'
     $null = Await-UiByName $hostProc.Id '无运行实例' 15
     Write-Output 'STAGE scenario4_v2_stopped'
@@ -475,37 +778,6 @@ try {
     Write-Output "STAGE host_exit code=$hostExitCode"
 }
 
-# Inspect all produced traces with published Release x64 rug.exe
-$traceFiles = Get-ChildItem -Path $tracesRoot -File -Filter 'rugtrace-*.events' -ErrorAction SilentlyContinue
-Write-Output ("STAGE trace_files count=" + @($traceFiles).Count)
-$totalClicks = 0
-$pluginRunTraces = @()
-foreach ($tf in $traceFiles) {
-    if ($tf.Name -match '^rugtrace-([0-9a-f]{32})-([0-9a-f]{32})\.events$') {
-        $sid = [guid]::Parse($Matches[1]).ToString()
-        $tid = [guid]::Parse($Matches[2]).ToString()
-        $inspectOut = & $pubCliExe trace inspect --root $tracesRoot --session $sid --trace $tid --limit 256 --json
-        $inspectExit = $LASTEXITCODE
-        $outFile = [System.IO.Path]::Combine($runRoot, "trace-inspect-$tid.json")
-        [System.IO.File]::WriteAllText($outFile, ($inspectOut -join "`n") + "`n", $utf8NoBom)
-        $parsed = ($inspectOut -join "`n") | ConvertFrom-Json
-        $ops = @($parsed.events | Where-Object { $_.operation } | Select-Object -ExpandProperty operation -Unique) -join ','
-        $clickCount = @($parsed.events | Where-Object { ($_.operation -eq 'Click' -or $_.operation -eq 'ClickObserved') -and $_.kind -eq 'Dispatch' }).Count
-        $obsClickEv = $parsed.events | Where-Object { $_.operation -eq 'ClickObserved' -and $_.kind -eq 'CallerReturned' } | Select-Object -First 1
-        $valState = if ($obsClickEv) { "$($obsClickEv.validationState)/$($obsClickEv.status)" } else { 'none' }
-        $runMeta = $parsed.summary.run
-        $instId = if ($runMeta -and $runMeta.instanceId) { [string]$runMeta.instanceId } else { 'none' }
-        $runGen = if ($runMeta -and $null -ne $runMeta.runGeneration) { [string]$runMeta.runGeneration } else { 'none' }
-        $totalClicks += $clickCount
-        if ($ops -match 'Capture') {
-            $pluginRunTraces += [pscustomobject]@{ TraceId = $tid; InstanceId = $instId; RunGen = $runGen; Clicks = $clickCount; ReadStatus = $parsed.readStatus }
-        }
-        Write-Output ("TRACE_INSPECT session=$sid trace=$tid instanceId=$instId runGen=$runGen exit=$inspectExit readStatus=$($parsed.readStatus) events=$($parsed.page.returned) clickDispatched=$clickCount observedClick=$valState ops=[$ops]")
-    }
-}
-$distinctInst = @($pluginRunTraces | Select-Object -ExpandProperty InstanceId -Unique).Count
-Write-Output "SUMMARY totalClicks=$totalClicks pluginRunTraces=$(@($pluginRunTraces).Count) distinctInstances=$distinctInst hostExitCode=$hostExitCode"
-if ($hostExitCode -ne 0 -or $totalClicks -ne 1 -or @($pluginRunTraces).Count -ne 2 -or $distinctInst -ne 2) {
-    throw "5D-02 summary assertion failed: hostExit=$hostExitCode totalClicks=$totalClicks pluginRuns=$(@($pluginRunTraces).Count) distinctInstances=$distinctInst"
-}
+Invoke-5D02TraceInspection -TracesRoot $tracesRoot -OutputDir $runRoot -CliExe $pubCliExe `
+    -V1InstanceId $v1InstanceId -V1RunGen $v1RunGen -V2InstanceId $v2InstanceId -V2RunGen $v2RunGen -HostExitCode $hostExitCode
 Write-Output '5D-02 LIVE ACCEPTANCE PASS'
