@@ -92,6 +92,10 @@ With `--json`, stdout emits exactly one UTF-8 (no BOM) JSON object (`schemaVersi
 - `events`: array of host `ExecutionTraceEvent` records (enum names serialized as strings, missing fields serialized as `null`)
 - `diagnostics`: array of `{ severity, code, stage, file, line, column, message }`
 
+### Declarative recovery validation (`recovery.json`, 5D-03)
+
+When a plugin includes an optional `recovery.json` (`schemaVersion: 1`, `validators` array of `template_match` entries), `rug plugin validate --json` validates it through the shared `PluginUpdatePipeline` (exit `1` on failure, `stage: "recovery"`), reporting stable codes: `RECOVERY_JSON_INVALID` (with line/column), `RECOVERY_SCHEMA_INVALID`, `RECOVERY_VALIDATOR_TYPE_UNSUPPORTED`, `RECOVERY_SCENARIO_DUPLICATE`, `RECOVERY_TEMPLATE_PATH_INVALID`, `RECOVERY_TEMPLATE_MISSING`, `RECOVERY_TEMPLATE_INVALID`, and `RECOVERY_THRESHOLD_INVALID`. Plugins without `recovery.json` remain unaffected.
+
 ## 5A-03 — Fixed-image template matching (`rug vision match`)
 
 [CliApp](CliApp.cs#class:CliApp) parses `rug vision --help` and

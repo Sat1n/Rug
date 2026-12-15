@@ -468,6 +468,48 @@ try
             $"mismatched snapshot text should leave column null, got {mismatchCol}");
     }
 
+    // 5D-03: Declarative recovery.json CLI validation (positive + negative diagnostics).
+    {
+        string calcRecSrc = Path.Combine(repoRoot, "samples", "calculator-recovery", "plugin");
+        var (validExit, validOut, _) = await RunCliAsync(["plugin", "validate", calcRecSrc, "--json"]);
+        Check(validExit == CliExitCodes.Valid, $"calculator-recovery validate expected exit 0, got {validExit}: {validOut}");
+        using (var doc = JsonDocument.Parse(validOut))
+        {
+            Check(doc.RootElement.GetProperty("ok").GetBoolean() &&
+                  doc.RootElement.GetProperty("plugin").GetProperty("id").GetString() == "calculator_recovery" &&
+                  doc.RootElement.GetProperty("plugin").GetProperty("files").GetProperty("captured").GetInt32() == 5,
+                $"calculator-recovery validate JSON unexpected: {validOut}");
+        }
+
+        async Task CheckRecoveryInvalidAsync(string name, string recJson, string expectedCode, bool corruptPng = false, bool expectLine = false)
+        {
+            string dir = Path.Combine(tempRoot, "rec-cli-" + name);
+            Directory.CreateDirectory(dir);
+            foreach (string f in new[] { "manifest.json", "main.lua", "ui.json", "display_0.png" })
+                File.Copy(Path.Combine(calcRecSrc, f), Path.Combine(dir, f), true);
+            await File.WriteAllTextAsync(Path.Combine(dir, "recovery.json"), recJson);
+            if (corruptPng) await File.WriteAllBytesAsync(Path.Combine(dir, "display_0.png"), [0x89, 0x50, 0x4E, 0x47, 0x00]);
+            var (code, stdout, _) = await RunCliAsync(["plugin", "validate", dir, "--json"]);
+            Check(code == CliExitCodes.PluginInvalid, $"CLI recovery case '{name}' expected exit 1, got {code}: {stdout}");
+            using var d = JsonDocument.Parse(stdout);
+            var diag = d.RootElement.GetProperty("diagnostics")[0];
+            Check(!d.RootElement.GetProperty("ok").GetBoolean() &&
+                  diag.GetProperty("code").GetString() == expectedCode &&
+                  diag.GetProperty("stage").GetString() == "recovery",
+                $"CLI recovery case '{name}' expected {expectedCode}/recovery, got: {stdout}");
+            if (expectLine)
+                Check(diag.GetProperty("line").GetInt32() >= 1, $"CLI recovery case '{name}' expected line number: {stdout}");
+        }
+
+        await CheckRecoveryInvalidAsync("bad-json", "{\n  \"schemaVersion\": ,\n}", CliErrorCodes.RecoveryJsonInvalid, expectLine: true);
+        await CheckRecoveryInvalidAsync("bad-type", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"script","template":"display_0.png","threshold":0.9}]}""", CliErrorCodes.RecoveryValidatorTypeUnsupported);
+        await CheckRecoveryInvalidAsync("dup", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":0.9},{"reason":"r1","type":"template_match","template":"display_0.png","threshold":0.9}]}""", CliErrorCodes.RecoveryScenarioDuplicate);
+        await CheckRecoveryInvalidAsync("escape", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"../display_0.png","threshold":0.9}]}""", CliErrorCodes.RecoveryTemplatePathInvalid);
+        await CheckRecoveryInvalidAsync("missing", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"missing.png","threshold":0.9}]}""", CliErrorCodes.RecoveryTemplateMissing);
+        await CheckRecoveryInvalidAsync("corrupt", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":0.9}]}""", CliErrorCodes.RecoveryTemplateInvalid, corruptPng: true);
+        await CheckRecoveryInvalidAsync("threshold", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":0}]}""", CliErrorCodes.RecoveryThresholdInvalid);
+    }
+
     Console.WriteLine($"5A-01 Rug.Cli.Tests PASS ({checks} checks): help/usage, env errors, Chinese+space paths, controlled plugin fix loop, manifest/config/ui/entry/limits, BOM encoding, snapshot-only JSON columns, compile-only Lua and CLI/Host parity.");
 
     int traceChecks = await TraceInspectTests.RunAsync(repoRoot, tempRoot);

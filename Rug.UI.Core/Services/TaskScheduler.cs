@@ -324,9 +324,26 @@ public sealed partial class TaskScheduler : ITaskScheduler
                 await capture.StartAsync(hwnd, cancellation.Token).ConfigureAwait(false);
             cancellation.Token.ThrowIfCancellationRequested();
             if (restore is null && _snapshots?.GetValueOrDefault(pluginId) is { } effective)
+            {
+                context.RecoverySpec = effective.Recovery;
                 await runtime.InitializeLoadedAsync(effective.EntryCode, manifest, cancellation.Token).ConfigureAwait(false);
-            else if (restore is null) await runtime.InitializeAsync(Path.Combine(source.PluginDirectory, source.Entry), manifest, cancellation.Token).ConfigureAwait(false);
-            else await runtime.InitializeLoadedAsync(restore.Metadata.Code, manifest, cancellation.Token).ConfigureAwait(false);
+            }
+            else if (restore is null)
+            {
+                if (File.Exists(Path.Combine(source.PluginDirectory, "recovery.json")))
+                {
+                    var pipeline = new PluginUpdatePipeline();
+                    var candidate = await pipeline.PrepareAsync(source.PluginDirectory, 0, cancellation.Token).ConfigureAwait(false);
+                    var validated = await pipeline.ValidateAsync(candidate, cancellation.Token).ConfigureAwait(false);
+                    context.RecoverySpec = validated.Recovery;
+                }
+                await runtime.InitializeAsync(Path.Combine(source.PluginDirectory, source.Entry), manifest, cancellation.Token).ConfigureAwait(false);
+            }
+            else
+            {
+                context.RecoverySpec = _snapshots?.GetValueOrDefault(pluginId)?.Recovery;
+                await runtime.InitializeLoadedAsync(restore.Metadata.Code, manifest, cancellation.Token).ConfigureAwait(false);
+            }
             if (source.Permissions.Contains(Permission.Checkpoint))
             {
                 if (source.Version.Length > 128) throw new InvalidDataException("Checkpoint plugin version exceeds 128 characters.");

@@ -144,10 +144,116 @@ public sealed class PluginUpdatePipeline
             Tag(ex, "manifest", "manifest.json", "ENTRY_PATH_INVALID");
             throw ex;
         }
+        async Task ReadBinary(string fullPath, string relative, string stage)
+        {
+            token.ThrowIfCancellationRequested();
+            if (files.ContainsKey(relative)) return;
+            if (files.Count >= MaxFiles)
+            {
+                var ex = new InvalidDataException("Candidate file capacity exceeded.");
+                Tag(ex, stage, relative, "FILE_COUNT_EXCEEDED");
+                throw ex;
+            }
+            try
+            {
+                if (File.GetAttributes(fullPath).HasFlag(FileAttributes.ReparsePoint))
+                {
+                    var ex = new InvalidDataException("Recovery template file is a link.");
+                    Tag(ex, stage, relative, "RECOVERY_TEMPLATE_PATH_INVALID");
+                    throw ex;
+                }
+                await using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous);
+                if (stream.Length <= 0 || stream.Length > MaxFileBytes || stream.Length > MaxTotalBytes - total)
+                {
+                    var ex = new InvalidDataException("Recovery template size is invalid or exceeds candidate limits.");
+                    Tag(ex, stage, relative, "RECOVERY_TEMPLATE_INVALID");
+                    throw ex;
+                }
+                byte[] bytes = new byte[(int)stream.Length];
+                await stream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
+                if (stream.ReadByte() != -1)
+                {
+                    var ex = new IOException("Recovery template file grew during capture.");
+                    Tag(ex, stage, relative, "IO_READ_FAILED");
+                    throw ex;
+                }
+                total += bytes.Length;
+                files.Add(relative, new(relative, true, null, CheckpointJson.Hash(bytes), bytes.Length, bytes));
+            }
+            catch (FileNotFoundException)
+            {
+                var ex = new InvalidDataException($"Declared recovery template '{relative}' was not found.");
+                Tag(ex, stage, relative, "RECOVERY_TEMPLATE_MISSING");
+                throw ex;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                var ex = new InvalidDataException($"Declared recovery template '{relative}' was not found.");
+                Tag(ex, stage, relative, "RECOVERY_TEMPLATE_MISSING");
+                throw ex;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Tag(ex, stage, relative);
+                throw;
+            }
+        }
         await Walk(directory, 0).ConfigureAwait(false);
         await Read(Path.Combine(directory, entry), true, "entry").ConfigureAwait(false);
         await Read(Path.Combine(directory, "config.json"), false, "config").ConfigureAwait(false);
         await Read(Path.Combine(directory, "ui.json"), false, "ui").ConfigureAwait(false);
+        string recoveryPath = Path.Combine(directory, "recovery.json");
+        if (File.Exists(recoveryPath))
+        {
+            await Read(recoveryPath, true, "recovery").ConfigureAwait(false);
+            string recText = files["recovery.json"].Text!;
+            try
+            {
+                using var recDoc = JsonDocument.Parse(recText);
+                if (recDoc.RootElement.ValueKind == JsonValueKind.Object &&
+                    recDoc.RootElement.TryGetProperty("validators", out var validatorsEl) &&
+                    validatorsEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in validatorsEl.EnumerateArray())
+                    {
+                        if (item.ValueKind != JsonValueKind.Object ||
+                            !item.TryGetProperty("template", out var tplEl) ||
+                            tplEl.ValueKind != JsonValueKind.String) continue;
+                        string rawTpl = tplEl.GetString() ?? "";
+                        string resolved;
+                        try
+                        {
+                            resolved = TemplateResourcePath.ResolveInside(directory, rawTpl);
+                        }
+                        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                        {
+                            var missing = new InvalidDataException($"Declared recovery template '{rawTpl}' was not found.", ex);
+                            Tag(missing, "recovery", rawTpl, "RECOVERY_TEMPLATE_MISSING");
+                            throw missing;
+                        }
+                        catch (Exception ex)
+                        {
+                            var invalid = new InvalidDataException($"Recovery template path '{rawTpl}' is invalid: {ex.Message}", ex);
+                            Tag(invalid, "recovery", "recovery.json", "RECOVERY_TEMPLATE_PATH_INVALID");
+                            throw invalid;
+                        }
+                        string rel = Path.GetRelativePath(directory, resolved).Replace('\\', '/');
+                        if (!rel.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var invalid = new InvalidDataException($"Recovery template '{rel}' must be a .png image.");
+                            Tag(invalid, "recovery", "recovery.json", "RECOVERY_TEMPLATE_PATH_INVALID");
+                            throw invalid;
+                        }
+                        await ReadBinary(resolved, rel, "recovery").ConfigureAwait(false);
+                    }
+                }
+            }
+            catch (JsonException ex)
+            {
+                Tag(ex, "recovery", "recovery.json", sourceText: recText);
+                throw;
+            }
+        }
         return new(directory, revision, files);
     }
     public async Task<PluginSnapshot> ValidateAsync(PluginCandidate candidate, CancellationToken token = default)
@@ -201,11 +307,171 @@ public sealed class PluginUpdatePipeline
                 }
             }
         }, token).ConfigureAwait(false);
+        PluginRecoverySpec? recovery = null;
+        if (candidate.Files.TryGetValue("recovery.json", out var recFile) && recFile.Exists)
+        {
+            recovery = ParseAndValidateRecovery(candidate, recFile.Text!);
+        }
         string Hash(bool runtime) => CheckpointJson.Hash(JsonSerializer.SerializeToUtf8Bytes(candidate.Files.Values
             .Where(f => !runtime || !f.Path.Equals("ui.json", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f.Path, StringComparer.Ordinal)
             .Select(f => new { f.Path, f.Exists, f.ContentHash })));
-        var snapshot = new PluginSnapshot(candidate, manifest, Hash(false), Hash(true));
+        var snapshot = new PluginSnapshot(candidate, manifest, Hash(false), Hash(true), recovery);
         if (AfterValidation is not null) await AfterValidation(snapshot, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested(); return snapshot;
+    }
+
+    private static PluginRecoverySpec ParseAndValidateRecovery(PluginCandidate candidate, string jsonText)
+    {
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(jsonText); }
+        catch (JsonException ex)
+        {
+            Tag(ex, "recovery", "recovery.json", sourceText: jsonText);
+            throw;
+        }
+        using (doc)
+        {
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                var ex = new InvalidDataException("recovery.json root must be a JSON object.");
+                Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                throw ex;
+            }
+            string[] allowedRoot = ["schemaVersion", "validators"];
+            var rootNames = root.EnumerateObject().Select(p => p.Name).ToArray();
+            if (rootNames.Length != rootNames.Distinct(StringComparer.Ordinal).Count() ||
+                rootNames.Any(n => !allowedRoot.Contains(n, StringComparer.Ordinal)))
+            {
+                var ex = new InvalidDataException("recovery.json contains unsupported or duplicate root properties.");
+                Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                throw ex;
+            }
+            if (!root.TryGetProperty("schemaVersion", out var verEl) || verEl.ValueKind != JsonValueKind.Number ||
+                !verEl.TryGetInt32(out int schemaVersion) || schemaVersion != 1)
+            {
+                var ex = new InvalidDataException("recovery.json schemaVersion must be integer 1.");
+                Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                throw ex;
+            }
+            if (!root.TryGetProperty("validators", out var validatorsEl) || validatorsEl.ValueKind != JsonValueKind.Array)
+            {
+                var ex = new InvalidDataException("recovery.json validators must be a non-empty array.");
+                Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                throw ex;
+            }
+            int count = validatorsEl.GetArrayLength();
+            if (count is < 1 or > 32)
+            {
+                var ex = new InvalidDataException("recovery.json validators must contain between 1 and 32 entries.");
+                Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                throw ex;
+            }
+            string[] allowedItem = ["reason", "type", "template", "threshold"];
+            var seenReasons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var specs = new List<PluginRecoveryValidatorSpec>(count);
+            foreach (var item in validatorsEl.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    var ex = new InvalidDataException("Each recovery validator entry must be a JSON object.");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                    throw ex;
+                }
+                var itemNames = item.EnumerateObject().Select(p => p.Name).ToArray();
+                if (itemNames.Length != itemNames.Distinct(StringComparer.Ordinal).Count() ||
+                    itemNames.Any(n => !allowedItem.Contains(n, StringComparer.Ordinal)))
+                {
+                    var ex = new InvalidDataException("Recovery validator entry contains unsupported or duplicate properties.");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                    throw ex;
+                }
+                if (!item.TryGetProperty("reason", out var reasonEl) || reasonEl.ValueKind != JsonValueKind.String)
+                {
+                    var ex = new InvalidDataException("Recovery validator reason must be a non-empty string.");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                    throw ex;
+                }
+                string reason = reasonEl.GetString() ?? "";
+                if (string.IsNullOrWhiteSpace(reason) || reason.Length > 256 || !string.Equals(reason, reason.Trim(), StringComparison.Ordinal))
+                {
+                    var ex = new InvalidDataException("Recovery validator reason must be a trimmed non-empty string (<= 256 chars).");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                    throw ex;
+                }
+                if (!seenReasons.Add(reason))
+                {
+                    var ex = new InvalidDataException($"Duplicate recovery scenario '{reason}' in recovery.json.");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_SCENARIO_DUPLICATE");
+                    throw ex;
+                }
+                if (!item.TryGetProperty("type", out var typeEl) || typeEl.ValueKind != JsonValueKind.String)
+                {
+                    var ex = new InvalidDataException("Recovery validator type must be a string.");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_SCHEMA_INVALID");
+                    throw ex;
+                }
+                string type = typeEl.GetString() ?? "";
+                if (!string.Equals(type, "template_match", StringComparison.Ordinal))
+                {
+                    var ex = new InvalidDataException($"Unsupported recovery validator type '{type}'. Supported types: template_match.");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_VALIDATOR_TYPE_UNSUPPORTED");
+                    throw ex;
+                }
+                if (!item.TryGetProperty("template", out var tplEl) || tplEl.ValueKind != JsonValueKind.String)
+                {
+                    var ex = new InvalidDataException("Recovery validator template must be a relative .png path.");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_TEMPLATE_PATH_INVALID");
+                    throw ex;
+                }
+                string rawTpl = tplEl.GetString() ?? "";
+                string normalizedTpl;
+                try
+                {
+                    string resolved = TemplateResourcePath.ResolveInside(candidate.Directory, rawTpl);
+                    normalizedTpl = Path.GetRelativePath(candidate.Directory, resolved).Replace('\\', '/');
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    var missing = new InvalidDataException($"Declared recovery template '{rawTpl}' was not found.", ex);
+                    Tag(missing, "recovery", rawTpl, "RECOVERY_TEMPLATE_MISSING");
+                    throw missing;
+                }
+                catch (Exception ex)
+                {
+                    var invalid = new InvalidDataException($"Recovery template path '{rawTpl}' is invalid: {ex.Message}", ex);
+                    Tag(invalid, "recovery", "recovery.json", "RECOVERY_TEMPLATE_PATH_INVALID");
+                    throw invalid;
+                }
+                if (!normalizedTpl.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                {
+                    var ex = new InvalidDataException($"Recovery template '{normalizedTpl}' must be a .png image.");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_TEMPLATE_PATH_INVALID");
+                    throw ex;
+                }
+                if (!item.TryGetProperty("threshold", out var thrEl) || thrEl.ValueKind != JsonValueKind.Number ||
+                    !thrEl.TryGetDouble(out double thr) || !double.IsFinite(thr) || thr <= 0.0 || thr > 1.0)
+                {
+                    var ex = new InvalidDataException("Recovery validator threshold must be a finite number in (0, 1].");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_THRESHOLD_INVALID");
+                    throw ex;
+                }
+                if (!candidate.Files.TryGetValue(normalizedTpl, out var tplSnap) || !tplSnap.Exists || tplSnap.BinaryContent is not { } pngMem)
+                {
+                    var ex = new InvalidDataException($"Declared recovery template '{normalizedTpl}' was not captured.");
+                    Tag(ex, "recovery", normalizedTpl, "RECOVERY_TEMPLATE_MISSING");
+                    throw ex;
+                }
+                PngSnapshotResult pngCheck = PngSnapshotValidator.ValidateBytes(pngMem.ToArray(), "Recovery template", PngValidationLimits.Default with { MaxFileBytes = MaxFileBytes });
+                if (!pngCheck.IsValid)
+                {
+                    var ex = new InvalidDataException($"Recovery template '{normalizedTpl}' is invalid PNG ({pngCheck.ErrorKind}): {pngCheck.ErrorMessage}");
+                    Tag(ex, "recovery", normalizedTpl, "RECOVERY_TEMPLATE_INVALID");
+                    throw ex;
+                }
+                specs.Add(new PluginRecoveryValidatorSpec(reason, type, normalizedTpl, (float)thr, pngMem, pngCheck.Width, pngCheck.Height));
+            }
+            return new PluginRecoverySpec(specs);
+        }
     }
 }

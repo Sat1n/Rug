@@ -43,6 +43,7 @@ internal static partial class RecoveryTests
             await FreshPanelAsync(scenario);
         foreach (string mode in new[] { "caller", "validation-deadline", "request-deadline", "stop", "changed", "fault", "success" })
             await CommitBoundaryAsync(mode);
+        await RunDeclarativeRecoveryMatrixAsync();
         Console.WriteLine("Recovery PASS: real Lua init/tick locals, explicit tables, frozen mainline, trusted validation, dedup, Stop/late work, grants/identity, planned handoff and epoch isolation");
     }
     private sealed class CommitClock : TimeProvider

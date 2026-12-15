@@ -43,6 +43,15 @@ public static class CliErrorCodes
     public const string UiSchemaJsonInvalid = "UI_SCHEMA_JSON_INVALID";
     public const string UiSchemaInvalid = "UI_SCHEMA_INVALID";
 
+    public const string RecoveryJsonInvalid = "RECOVERY_JSON_INVALID";
+    public const string RecoverySchemaInvalid = "RECOVERY_SCHEMA_INVALID";
+    public const string RecoveryValidatorTypeUnsupported = "RECOVERY_VALIDATOR_TYPE_UNSUPPORTED";
+    public const string RecoveryScenarioDuplicate = "RECOVERY_SCENARIO_DUPLICATE";
+    public const string RecoveryTemplatePathInvalid = "RECOVERY_TEMPLATE_PATH_INVALID";
+    public const string RecoveryTemplateMissing = "RECOVERY_TEMPLATE_MISSING";
+    public const string RecoveryTemplateInvalid = "RECOVERY_TEMPLATE_INVALID";
+    public const string RecoveryThresholdInvalid = "RECOVERY_THRESHOLD_INVALID";
+
     public const string LuaSyntaxError = "LUA_SYNTAX_ERROR";
     public const string PluginInvalid = "PLUGIN_INVALID";
 

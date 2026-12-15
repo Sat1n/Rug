@@ -20,6 +20,7 @@ public sealed class HotReloadService : IHotReloadService
     private readonly Dictionary<string, long> _latest = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _knownIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _entryFiles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, HashSet<string>> _recoveryAssets = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<long, Func<PluginSnapshot, CancellationToken, Task<IPluginUiUpdate>>>> _handlers = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _shutdown = new();
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -85,7 +86,12 @@ public sealed class HotReloadService : IHotReloadService
         if (parts.Length < 2 || parts[0] is "." or "..") return;
         string directory = Path.Combine(_root, parts[0]);
         if (Path.GetExtension(path).ToLowerInvariant() is not (".json" or ".lua"))
-            lock (_gate) if (!_entryFiles.TryGetValue(directory, out var entry) || !entry.Equals(path, StringComparison.OrdinalIgnoreCase)) return;
+            lock (_gate)
+            {
+                bool isEntry = _entryFiles.TryGetValue(directory, out var entry) && entry.Equals(path, StringComparison.OrdinalIgnoreCase);
+                bool isRecoveryAsset = _recoveryAssets.TryGetValue(directory, out var assets) && assets.Contains(Path.GetFullPath(path));
+                if (!isEntry && !isRecoveryAsset) return;
+            }
         RequestReload(directory);
     }
     /// <summary>Trusted host retry after a pending update; never accepts a Lua-supplied path.</summary>
@@ -110,7 +116,12 @@ public sealed class HotReloadService : IHotReloadService
             lock (_gate)
             {
                 _shutdown.Token.ThrowIfCancellationRequested();
-                foreach (var snapshot in snapshots) { _knownIds[snapshot.Directory] = snapshot.PluginId; _entryFiles[snapshot.Directory] = Path.GetFullPath(Path.Combine(snapshot.Directory, snapshot.EntryCode.Entry)); }
+                foreach (var snapshot in snapshots)
+                {
+                    _knownIds[snapshot.Directory] = snapshot.PluginId;
+                    _entryFiles[snapshot.Directory] = Path.GetFullPath(Path.Combine(snapshot.Directory, snapshot.EntryCode.Entry));
+                    TrackRecoveryAssetsLocked(snapshot);
+                }
             }
             _ready.TrySetResult();
             using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(25));
@@ -159,7 +170,7 @@ public sealed class HotReloadService : IHotReloadService
             foreach (var stage in stages) await stage.CommitAsync(token).ConfigureAwait(false);
             await _scheduler.PublishPluginSnapshotAsync(snapshot, token).ConfigureAwait(false);
             published = true;
-            lock (_gate) { _knownIds[directory] = id; _entryFiles[directory] = Path.GetFullPath(Path.Combine(directory, snapshot.EntryCode.Entry)); }
+            lock (_gate) { _knownIds[directory] = id; _entryFiles[directory] = Path.GetFullPath(Path.Combine(directory, snapshot.EntryCode.Entry)); TrackRecoveryAssetsLocked(snapshot); }
             foreach (var stage in stages) await stage.DisposeAsync().ConfigureAwait(false);
             stages.Clear();
             Notify(snapshot, status);
@@ -176,6 +187,20 @@ public sealed class HotReloadService : IHotReloadService
             lock (_gate) if (!_pending.ContainsKey(directory)) _latest.Remove(directory);
         }
     }
+    private void TrackRecoveryAssetsLocked(PluginSnapshot snapshot)
+    {
+        if (snapshot.Recovery is { TemplatePaths.Count: > 0 } rec)
+        {
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rel in rec.TemplatePaths)
+                set.Add(Path.GetFullPath(Path.Combine(snapshot.Directory, rel)));
+            _recoveryAssets[snapshot.Directory] = set;
+        }
+        else
+        {
+            _recoveryAssets.Remove(snapshot.Directory);
+        }
+    }
     private void Notify(PluginSnapshot snapshot, PluginUpdateStatus status)
     {
         try { Reloaded?.Invoke(this, new(snapshot.PluginId, snapshot.Directory, DateTimeOffset.Now, status: status, revision: snapshot.Revision, contentVersion: snapshot.ContentVersion)); }
@@ -189,7 +214,7 @@ public sealed class HotReloadService : IHotReloadService
     public async ValueTask DisposeAsync()
     {
         Task? worker;
-        lock (_gate) { if (_disposed) return; _disposed = true; _watcher?.Dispose(); _watcher = null; worker = _worker; _pending.Clear(); _latest.Clear(); _knownIds.Clear(); _entryFiles.Clear(); _handlers.Clear(); _handlerCount = 0; }
+        lock (_gate) { if (_disposed) return; _disposed = true; _watcher?.Dispose(); _watcher = null; worker = _worker; _pending.Clear(); _latest.Clear(); _knownIds.Clear(); _entryFiles.Clear(); _recoveryAssets.Clear(); _handlers.Clear(); _handlerCount = 0; }
         _shutdown.Cancel(); _ready.TrySetCanceled(); if (worker is not null) await worker.ConfigureAwait(false); _shutdown.Dispose();
     }
     private sealed class Registration(HotReloadService owner, string pluginId, long id, IDisposable? switching) : IDisposable

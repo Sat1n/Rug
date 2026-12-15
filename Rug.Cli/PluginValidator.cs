@@ -136,12 +136,14 @@ public sealed partial class PluginValidator
                 {
                     "config" => "config.json",
                     "ui" => "ui.json",
+                    "recovery" => "recovery.json",
                     _ => "manifest.json"
                 };
                 string code = stage switch
                 {
                     "config" => CliErrorCodes.ConfigJsonInvalid,
                     "ui" => CliErrorCodes.UiSchemaJsonInvalid,
+                    "recovery" => CliErrorCodes.RecoveryJsonInvalid,
                     _ => CliErrorCodes.ManifestJsonInvalid
                 };
                 string? sourceText = TryGetCapturedSourceText(candidate, ex, jsonFile);

@@ -25,6 +25,7 @@ public sealed partial class TaskExecutionContext
     private AutomationTaskStatus _beforeRecovery;
     internal Task StopSignal => _stopping.Task;
     internal AuthorizationTicket? RecoveryAuthorization { get; set; }
+    internal PluginRecoverySpec? RecoverySpec { get; set; }
     internal Action? ValidateRecovery { get; set; }
     internal Func<Task>? HandoffRecovery { get; set; }
     internal Func<Task>? AcquireRecoveryInput { get; set; }
