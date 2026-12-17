@@ -425,21 +425,9 @@ public sealed class PluginUpdatePipeline
                     throw ex;
                 }
                 string rawTpl = tplEl.GetString() ?? "";
-                string normalizedTpl;
-                try
+                if (!TryNormalizeRelativeTemplatePath(rawTpl, out string normalizedTpl, out string? pathErr))
                 {
-                    string resolved = TemplateResourcePath.ResolveInside(candidate.Directory, rawTpl);
-                    normalizedTpl = Path.GetRelativePath(candidate.Directory, resolved).Replace('\\', '/');
-                }
-                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-                {
-                    var missing = new InvalidDataException($"Declared recovery template '{rawTpl}' was not found.", ex);
-                    Tag(missing, "recovery", rawTpl, "RECOVERY_TEMPLATE_MISSING");
-                    throw missing;
-                }
-                catch (Exception ex)
-                {
-                    var invalid = new InvalidDataException($"Recovery template path '{rawTpl}' is invalid: {ex.Message}", ex);
+                    var invalid = new InvalidDataException($"Recovery template path '{rawTpl}' is invalid: {pathErr}");
                     Tag(invalid, "recovery", "recovery.json", "RECOVERY_TEMPLATE_PATH_INVALID");
                     throw invalid;
                 }
@@ -456,22 +444,60 @@ public sealed class PluginUpdatePipeline
                     Tag(ex, "recovery", "recovery.json", "RECOVERY_THRESHOLD_INVALID");
                     throw ex;
                 }
+                float threshold = (float)thr;
+                if (!float.IsFinite(threshold) || threshold <= 0.0f || threshold > 1.0f)
+                {
+                    var ex = new InvalidDataException("Recovery validator threshold underflows or exceeds finite float range (0, 1].");
+                    Tag(ex, "recovery", "recovery.json", "RECOVERY_THRESHOLD_INVALID");
+                    throw ex;
+                }
                 if (!candidate.Files.TryGetValue(normalizedTpl, out var tplSnap) || !tplSnap.Exists || tplSnap.BinaryContent is not { } pngMem)
                 {
                     var ex = new InvalidDataException($"Declared recovery template '{normalizedTpl}' was not captured.");
                     Tag(ex, "recovery", normalizedTpl, "RECOVERY_TEMPLATE_MISSING");
                     throw ex;
                 }
-                PngSnapshotResult pngCheck = PngSnapshotValidator.ValidateBytes(pngMem.ToArray(), "Recovery template", PngValidationLimits.Default with { MaxFileBytes = MaxFileBytes });
+                byte[] pngArray = pngMem.ToArray();
+                PngSnapshotResult pngCheck = PngSnapshotValidator.ValidateBytes(pngArray, "Recovery template", PngValidationLimits.Default with { MaxFileBytes = MaxFileBytes });
                 if (!pngCheck.IsValid)
                 {
                     var ex = new InvalidDataException($"Recovery template '{normalizedTpl}' is invalid PNG ({pngCheck.ErrorKind}): {pngCheck.ErrorMessage}");
                     Tag(ex, "recovery", normalizedTpl, "RECOVERY_TEMPLATE_INVALID");
                     throw ex;
                 }
-                specs.Add(new PluginRecoveryValidatorSpec(reason, type, normalizedTpl, (float)thr, pngMem, pngCheck.Width, pngCheck.Height));
+                if (!PngSnapshotValidator.HasNonZeroColorVariance(pngArray, out string? varianceErr))
+                {
+                    var ex = new InvalidDataException($"Recovery template '{normalizedTpl}' is degenerate and cannot reliably validate recovery: {varianceErr}");
+                    Tag(ex, "recovery", normalizedTpl, "RECOVERY_TEMPLATE_DEGENERATE");
+                    throw ex;
+                }
+                specs.Add(new PluginRecoveryValidatorSpec(reason, type, normalizedTpl, threshold, pngMem, pngCheck.Width, pngCheck.Height));
             }
             return new PluginRecoverySpec(specs);
         }
+    }
+
+    private static bool TryNormalizeRelativeTemplatePath(string rawPath, out string normalized, out string? error)
+    {
+        normalized = "";
+        error = null;
+        if (string.IsNullOrWhiteSpace(rawPath) || rawPath.Length > 260)
+        {
+            error = "path must be a non-empty relative path (<= 260 chars).";
+            return false;
+        }
+        if (Path.IsPathRooted(rawPath) || rawPath.Contains(':') || rawPath.Any(c => c < 0x20))
+        {
+            error = "path must remain relative inside the plugin directory.";
+            return false;
+        }
+        string[] segments = rawPath.Split(['/', '\\']);
+        if (segments.Length == 0 || segments.Any(s => string.IsNullOrEmpty(s) || s is "." or ".." || s.EndsWith('.') || s.EndsWith(' ')))
+        {
+            error = "path contains empty, traversal, or invalid trailing-dot/space segments.";
+            return false;
+        }
+        normalized = string.Join('/', segments);
+        return true;
     }
 }

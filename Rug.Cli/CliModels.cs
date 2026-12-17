@@ -50,6 +50,7 @@ public static class CliErrorCodes
     public const string RecoveryTemplatePathInvalid = "RECOVERY_TEMPLATE_PATH_INVALID";
     public const string RecoveryTemplateMissing = "RECOVERY_TEMPLATE_MISSING";
     public const string RecoveryTemplateInvalid = "RECOVERY_TEMPLATE_INVALID";
+    public const string RecoveryTemplateDegenerate = "RECOVERY_TEMPLATE_DEGENERATE";
     public const string RecoveryThresholdInvalid = "RECOVERY_THRESHOLD_INVALID";
 
     public const string LuaSyntaxError = "LUA_SYNTAX_ERROR";

@@ -94,7 +94,7 @@ With `--json`, stdout emits exactly one UTF-8 (no BOM) JSON object (`schemaVersi
 
 ### Declarative recovery validation (`recovery.json`, 5D-03)
 
-When a plugin includes an optional `recovery.json` (`schemaVersion: 1`, `validators` array of `template_match` entries), `rug plugin validate --json` validates it through the shared `PluginUpdatePipeline` (exit `1` on failure, `stage: "recovery"`), reporting stable codes: `RECOVERY_JSON_INVALID` (with line/column), `RECOVERY_SCHEMA_INVALID`, `RECOVERY_VALIDATOR_TYPE_UNSUPPORTED`, `RECOVERY_SCENARIO_DUPLICATE`, `RECOVERY_TEMPLATE_PATH_INVALID`, `RECOVERY_TEMPLATE_MISSING`, `RECOVERY_TEMPLATE_INVALID`, and `RECOVERY_THRESHOLD_INVALID`. Plugins without `recovery.json` remain unaffected.
+When a plugin includes an optional `recovery.json` (`schemaVersion: 1`, `validators` array of `template_match` entries), `rug plugin validate --json` validates it through the shared `PluginUpdatePipeline` (exit `1` on failure, `stage: "recovery"`), reporting stable codes: `RECOVERY_JSON_INVALID` (with line/column), `RECOVERY_SCHEMA_INVALID`, `RECOVERY_VALIDATOR_TYPE_UNSUPPORTED`, `RECOVERY_SCENARIO_DUPLICATE`, `RECOVERY_TEMPLATE_PATH_INVALID`, `RECOVERY_TEMPLATE_MISSING`, `RECOVERY_TEMPLATE_INVALID`, `RECOVERY_TEMPLATE_DEGENERATE` (constant RGB / zero-variance / alpha-only-varying templates under `cv::IMREAD_COLOR`), and `RECOVERY_THRESHOLD_INVALID` (including `float` underflow such as `1e-60`). Plugins without `recovery.json` remain unaffected.
 
 ## 5A-03 — Fixed-image template matching (`rug vision match`)
 

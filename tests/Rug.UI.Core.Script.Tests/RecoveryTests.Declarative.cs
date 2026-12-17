@@ -492,7 +492,129 @@ internal static partial class RecoveryTests
                 await ExpectCode("missing-tpl", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"does_not_exist.png","threshold":0.9}]}""", "RECOVERY_TEMPLATE_MISSING");
                 await ExpectCode("corrupt-png", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":0.9}]}""", "RECOVERY_TEMPLATE_INVALID", corruptPng: true);
                 await ExpectCode("bad-threshold", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":1.5}]}""", "RECOVERY_THRESHOLD_INVALID");
+                await ExpectCode("underflow-threshold", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":1e-60}]}""", "RECOVERY_THRESHOLD_INVALID");
+                await ExpectCode("underflow-threshold-46", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":1e-46}]}""", "RECOVERY_THRESHOLD_INVALID");
                 await ExpectCode("bad-schema", """{"schemaVersion":2,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":0.9}]}""", "RECOVERY_SCHEMA_INVALID");
+
+                // P1: Degenerate templates (black, white, solid color, alpha-only-varying RGBA) rejected with RECOVERY_TEMPLATE_DEGENERATE
+                static byte[] MakePng(int w, int h, byte r, byte g, byte b, bool rgba = false, bool varyAlpha = false)
+                {
+                    using var ms = new MemoryStream();
+                    ms.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+                    static void WriteChunk(Stream s, string type, byte[] data)
+                    {
+                        byte[] len = new byte[4];
+                        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(len, (uint)data.Length);
+                        byte[] typeBytes = System.Text.Encoding.ASCII.GetBytes(type);
+                        byte[] crcInput = new byte[4 + data.Length];
+                        Buffer.BlockCopy(typeBytes, 0, crcInput, 0, 4);
+                        Buffer.BlockCopy(data, 0, crcInput, 4, data.Length);
+                        uint crc = 0xFFFFFFFFu;
+                        foreach (byte bt in crcInput) { crc ^= bt; for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1; }
+                        crc ^= 0xFFFFFFFFu;
+                        byte[] crcBytes = new byte[4];
+                        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(crcBytes, crc);
+                        s.Write(len); s.Write(typeBytes); s.Write(data); s.Write(crcBytes);
+                    }
+                    byte[] ihdr = new byte[13];
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(0, 4), (uint)w);
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(4, 4), (uint)h);
+                    ihdr[8] = 8; ihdr[9] = (byte)(rgba ? 6 : 2);
+                    WriteChunk(ms, "IHDR", ihdr);
+                    using var idatMs = new MemoryStream();
+                    using (var z = new System.IO.Compression.ZLibStream(idatMs, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+                    {
+                        int ch = rgba ? 4 : 3;
+                        byte[] row = new byte[1 + w * ch];
+                        for (int y = 0; y < h; y++)
+                        {
+                            row[0] = 0;
+                            for (int x = 0; x < w; x++)
+                            {
+                                int o = 1 + x * ch;
+                                row[o] = r; row[o + 1] = g; row[o + 2] = b;
+                                if (rgba) row[o + 3] = varyAlpha ? (byte)((x * 37 + y * 13) & 0xFF) : (byte)255;
+                            }
+                            z.Write(row);
+                        }
+                    }
+                    WriteChunk(ms, "IDAT", idatMs.ToArray());
+                    WriteChunk(ms, "IEND", []);
+                    return ms.ToArray();
+                }
+
+                async Task ExpectDegenerate(string caseName, byte[] pngBytes)
+                {
+                    string dir = Path.Combine(tmpRoot, "degen-" + caseName);
+                    Directory.CreateDirectory(dir);
+                    foreach (string f in new[] { "manifest.json", "main.lua", "ui.json", "recovery.json" })
+                        File.Copy(Path.Combine(srcDir, f), Path.Combine(dir, f), true);
+                    await File.WriteAllBytesAsync(Path.Combine(dir, "display_0.png"), pngBytes);
+                    string? code = null;
+                    try { _ = await pipeline.ValidateAsync(await pipeline.PrepareAsync(dir, 1)); }
+                    catch (Exception ex) { code = ex.Data[PluginUpdatePipeline.DiagnosticCodeKey] as string ?? ex.GetType().Name; }
+                    Check(code == "RECOVERY_TEMPLATE_DEGENERATE", $"Degenerate case '{caseName}' expected RECOVERY_TEMPLATE_DEGENERATE, got {code}");
+                }
+
+                await ExpectDegenerate("black", MakePng(16, 16, 0, 0, 0));
+                await ExpectDegenerate("white", MakePng(16, 16, 255, 255, 255));
+                await ExpectDegenerate("solid-rgb", MakePng(16, 16, 42, 128, 200));
+                await ExpectDegenerate("alpha-only-rgba", MakePng(16, 16, 100, 100, 100, rgba: true, varyAlpha: true));
+
+                // P2: ValidateAsync uses immutable candidate snapshot only (delete / rename / replace on disk after PrepareAsync)
+                {
+                    string snapDir = Path.Combine(tmpRoot, "immutable-validate");
+                    Directory.CreateDirectory(snapDir);
+                    foreach (string f in new[] { "manifest.json", "main.lua", "ui.json", "recovery.json", "display_0.png", "display_7.png" })
+                        File.Copy(Path.Combine(srcDir, f), Path.Combine(snapDir, f), true);
+                    byte[] origBytes = await File.ReadAllBytesAsync(Path.Combine(snapDir, "display_0.png"));
+
+                    var cand1 = await pipeline.PrepareAsync(snapDir, 1);
+                    var baselineSnap = await pipeline.ValidateAsync(cand1);
+
+                    // 1) Delete template on disk -> re-validating cand1 MUST succeed with identical hashes & bytes
+                    File.Delete(Path.Combine(snapDir, "display_0.png"));
+                    var afterDeleteSnap = await pipeline.ValidateAsync(cand1);
+                    Check(afterDeleteSnap.ContentVersion == baselineSnap.ContentVersion &&
+                        afterDeleteSnap.RuntimeVersion == baselineSnap.RuntimeVersion &&
+                        afterDeleteSnap.Recovery!.Find("calculator-display-not-zero")!.TemplatePngBytes.Span.SequenceEqual(origBytes),
+                        "ValidateAsync drifted after template deleted on disk");
+                    string? nextDelCode = null;
+                    try { _ = await pipeline.PrepareAsync(snapDir, 2); }
+                    catch (Exception ex) { nextDelCode = ex.Data[PluginUpdatePipeline.DiagnosticCodeKey] as string; }
+                    Check(nextDelCode == "RECOVERY_TEMPLATE_MISSING", $"Next PrepareAsync after delete expected RECOVERY_TEMPLATE_MISSING, got {nextDelCode}");
+
+                    // 2) Rename template on disk -> cand1 still validates identically; next Prepare fails missing
+                    await File.WriteAllBytesAsync(Path.Combine(snapDir, "display_0.png"), origBytes);
+                    var cand2 = await pipeline.PrepareAsync(snapDir, 3);
+                    File.Move(Path.Combine(snapDir, "display_0.png"), Path.Combine(snapDir, "display_0_renamed.png"));
+                    var afterRenameSnap = await pipeline.ValidateAsync(cand2);
+                    Check(afterRenameSnap.ContentVersion == baselineSnap.ContentVersion &&
+                        afterRenameSnap.RuntimeVersion == baselineSnap.RuntimeVersion,
+                        "ValidateAsync drifted after template renamed on disk");
+                    string? nextRenCode = null;
+                    try { _ = await pipeline.PrepareAsync(snapDir, 4); }
+                    catch (Exception ex) { nextRenCode = ex.Data[PluginUpdatePipeline.DiagnosticCodeKey] as string; }
+                    Check(nextRenCode == "RECOVERY_TEMPLATE_MISSING", $"Next PrepareAsync after rename expected RECOVERY_TEMPLATE_MISSING, got {nextRenCode}");
+
+                    // 3) Replace template on disk with degenerate black PNG -> cand2 still validates identically; next Prepare+Validate rejects RECOVERY_TEMPLATE_DEGENERATE
+                    await File.WriteAllBytesAsync(Path.Combine(snapDir, "display_0.png"), MakePng(16, 16, 0, 0, 0));
+                    var afterReplaceDegSnap = await pipeline.ValidateAsync(cand2);
+                    Check(afterReplaceDegSnap.ContentVersion == baselineSnap.ContentVersion &&
+                        afterReplaceDegSnap.Recovery!.Find("calculator-display-not-zero")!.TemplatePngBytes.Span.SequenceEqual(origBytes),
+                        "ValidateAsync drifted after template replaced with degenerate PNG on disk");
+                    string? nextDegCode = null;
+                    try { _ = await pipeline.ValidateAsync(await pipeline.PrepareAsync(snapDir, 5)); }
+                    catch (Exception ex) { nextDegCode = ex.Data[PluginUpdatePipeline.DiagnosticCodeKey] as string; }
+                    Check(nextDegCode == "RECOVERY_TEMPLATE_DEGENERATE", $"Next Prepare+Validate after degenerate replace expected RECOVERY_TEMPLATE_DEGENERATE, got {nextDegCode}");
+
+                    // 4) Replace template on disk with another valid template (display_7.png) -> next Prepare+Validate succeeds with NEW hashes
+                    File.Copy(Path.Combine(srcDir, "display_7.png"), Path.Combine(snapDir, "display_0.png"), true);
+                    var nextValidSnap = await pipeline.ValidateAsync(await pipeline.PrepareAsync(snapDir, 6));
+                    Check(nextValidSnap.ContentVersion != baselineSnap.ContentVersion &&
+                        nextValidSnap.RuntimeVersion != baselineSnap.RuntimeVersion,
+                        "Next Prepare+Validate after valid template replacement did not update hashes");
+                }
 
                 await using var fNoVal = await DeclarativeFixture.CreateAsync("calculator_recovery", MakeMatcher(),
                     recoveryJsonOverride: """{"schemaVersion":1,"validators":[{"reason":"other-scenario","type":"template_match","template":"display_0.png","threshold":0.9}]}""");

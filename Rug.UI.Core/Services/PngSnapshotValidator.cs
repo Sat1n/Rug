@@ -170,6 +170,198 @@ public static class PngSnapshotValidator
         return new(pngBytes, width, height, PngSnapshotErrorKind.None, null);
     }
 
+    /// <summary>
+    /// Verifies that a previously validated PNG has non-zero variance in its 8-bit RGB color channels
+    /// (matching OpenCV cv::IMREAD_COLOR / TM_CCOEFF_NORMED, which ignores Alpha). Rejects 1x1,
+    /// all-black, all-white, solid-color, and alpha-only-varying templates without touching disk.
+    /// </summary>
+    public static bool HasNonZeroColorVariance(byte[] pngBytes, out string? error)
+    {
+        error = null;
+        if (pngBytes.Length < 33) { error = "PNG shorter than IHDR"; return false; }
+        int width = (int)BinaryPrimitives.ReadUInt32BigEndian(pngBytes.AsSpan(16, 4));
+        int height = (int)BinaryPrimitives.ReadUInt32BigEndian(pngBytes.AsSpan(20, 4));
+        byte bitDepth = pngBytes[24];
+        byte colorType = pngBytes[25];
+        byte interlace = pngBytes[28];
+        if (width <= 0 || height <= 0) { error = "invalid PNG dimensions"; return false; }
+
+        using var idat = new MemoryStream();
+        byte[]? palette = null;
+        int offset = 33;
+        while (offset + 12 <= pngBytes.Length)
+        {
+            uint len = BinaryPrimitives.ReadUInt32BigEndian(pngBytes.AsSpan(offset, 4));
+            if (len > int.MaxValue || (long)len > pngBytes.Length - offset - 12) { error = "truncated PNG chunk"; return false; }
+            ReadOnlySpan<byte> type = pngBytes.AsSpan(offset + 4, 4);
+            int dataOffset = offset + 8;
+            int dataLen = (int)len;
+            if (type.SequenceEqual("PLTE"u8))
+            {
+                palette = new byte[dataLen];
+                Buffer.BlockCopy(pngBytes, dataOffset, palette, 0, dataLen);
+            }
+            else if (type.SequenceEqual("IDAT"u8) && dataLen > 0)
+            {
+                idat.Write(pngBytes, dataOffset, dataLen);
+            }
+            else if (type.SequenceEqual("IEND"u8))
+            {
+                break;
+            }
+            offset = dataOffset + dataLen + 4;
+        }
+
+        if (colorType == 3 && palette is null) { error = "missing PLTE"; return false; }
+
+        int channels = colorType switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, 6 => 4, _ => 0 };
+        if (channels == 0) { error = "unsupported colorType"; return false; }
+        int bpp = Math.Max(1, (channels * bitDepth) / 8);
+
+        var passes = BuildScanlinePasses(width, height, bitDepth, colorType, interlace, out _);
+        idat.Position = 0;
+        bool hasFirst = false;
+        byte r0 = 0, g0 = 0, b0 = 0;
+
+        static byte Paeth(byte a, byte b, byte c)
+        {
+            int p = a + b - c;
+            int pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
+            return pa <= pb && pa <= pc ? a : (pb <= pc ? b : c);
+        }
+
+        static byte ScaleSubByte(int sample, int bits) => bits switch
+        {
+            1 => sample == 0 ? (byte)0 : (byte)255,
+            2 => (byte)(sample * 85),
+            4 => (byte)(sample * 17),
+            _ => (byte)sample
+        };
+
+        using var zlib = new ZLibStream(idat, CompressionMode.Decompress, leaveOpen: true);
+        foreach (var pass in passes)
+        {
+            int rowDataBytes = checked((int)(pass.RowStride - 1));
+            byte[] prev = new byte[rowDataBytes];
+            byte[] curr = new byte[rowDataBytes];
+            byte[] filterBuf = new byte[1];
+            int pixelCount = pass.PixelWidth;
+
+            for (int row = 0; row < pass.RowCount; row++)
+            {
+                zlib.ReadExactly(filterBuf, 0, 1);
+                zlib.ReadExactly(curr, 0, rowDataBytes);
+                byte filter = filterBuf[0];
+                switch (filter)
+                {
+                    case 0: break;
+                    case 1:
+                        for (int i = bpp; i < rowDataBytes; i++) curr[i] = unchecked((byte)(curr[i] + curr[i - bpp]));
+                        break;
+                    case 2:
+                        for (int i = 0; i < rowDataBytes; i++) curr[i] = unchecked((byte)(curr[i] + prev[i]));
+                        break;
+                    case 3:
+                        for (int i = 0; i < rowDataBytes; i++)
+                        {
+                            byte left = i >= bpp ? curr[i - bpp] : (byte)0;
+                            curr[i] = unchecked((byte)(curr[i] + ((left + prev[i]) >> 1)));
+                        }
+                        break;
+                    case 4:
+                        for (int i = 0; i < rowDataBytes; i++)
+                        {
+                            byte left = i >= bpp ? curr[i - bpp] : (byte)0;
+                            byte up = prev[i];
+                            byte upLeft = i >= bpp ? prev[i - bpp] : (byte)0;
+                            curr[i] = unchecked((byte)(curr[i] + Paeth(left, up, upLeft)));
+                        }
+                        break;
+                    default:
+                        error = $"invalid filter {filter}";
+                        return false;
+                }
+
+                for (int x = 0; x < pixelCount; x++)
+                {
+                    byte r, g, b;
+                    switch (colorType)
+                    {
+                        case 0: // Grayscale
+                            if (bitDepth < 8)
+                            {
+                                int bitPos = x * bitDepth;
+                                int shift = 8 - bitDepth - (bitPos & 7);
+                                int sample = (curr[bitPos >> 3] >> shift) & ((1 << bitDepth) - 1);
+                                r = g = b = ScaleSubByte(sample, bitDepth);
+                            }
+                            else
+                            {
+                                int off = x * (bitDepth / 8);
+                                r = g = b = curr[off];
+                            }
+                            break;
+                        case 2: // RGB
+                        {
+                            int step = bitDepth / 8;
+                            int off = x * 3 * step;
+                            r = curr[off]; g = curr[off + step]; b = curr[off + 2 * step];
+                            break;
+                        }
+                        case 3: // Indexed palette
+                        {
+                            int idx;
+                            if (bitDepth < 8)
+                            {
+                                int bitPos = x * bitDepth;
+                                int shift = 8 - bitDepth - (bitPos & 7);
+                                idx = (curr[bitPos >> 3] >> shift) & ((1 << bitDepth) - 1);
+                            }
+                            else
+                            {
+                                idx = curr[x];
+                            }
+                            int pOff = idx * 3;
+                            if (pOff + 2 >= palette!.Length) { error = "palette index out of bounds"; return false; }
+                            r = palette[pOff]; g = palette[pOff + 1]; b = palette[pOff + 2];
+                            break;
+                        }
+                        case 4: // Grayscale + Alpha (ignore Alpha, matching IMREAD_COLOR)
+                        {
+                            int step = bitDepth / 8;
+                            int off = x * 2 * step;
+                            r = g = b = curr[off];
+                            break;
+                        }
+                        case 6: // RGBA (ignore Alpha, matching IMREAD_COLOR)
+                        {
+                            int step = bitDepth / 8;
+                            int off = x * 4 * step;
+                            r = curr[off]; g = curr[off + step]; b = curr[off + 2 * step];
+                            break;
+                        }
+                        default:
+                            error = "unsupported colorType";
+                            return false;
+                    }
+
+                    if (!hasFirst)
+                    {
+                        hasFirst = true; r0 = r; g0 = g; b0 = b;
+                    }
+                    else if (r != r0 || g != g0 || b != b0)
+                    {
+                        return true;
+                    }
+                }
+                Buffer.BlockCopy(curr, 0, prev, 0, rowDataBytes);
+            }
+        }
+
+        error = $"template has zero color variance in RGB channels (constant RGB=({r0},{g0},{b0}))";
+        return false;
+    }
+
     public static bool TryParsePngIhdr(
         ReadOnlySpan<byte> header,
         out int width,
@@ -435,7 +627,7 @@ public static class PngSnapshotValidator
                         return false;
                     }
 
-                    (long rowStride, int rowCount) = passes[passIdx];
+                    (long rowStride, int rowCount, _) = passes[passIdx];
                     if (posInRow == 0)
                     {
                         byte filterType = scratch[idx];
@@ -487,7 +679,7 @@ public static class PngSnapshotValidator
         return true;
     }
 
-    private static List<(long RowStride, int RowCount)> BuildScanlinePasses(
+    private static List<(long RowStride, int RowCount, int PixelWidth)> BuildScanlinePasses(
         int width, int height, byte bitDepth, byte colorType, byte interlace, out long totalBytes)
     {
         int channels = colorType switch
@@ -500,13 +692,13 @@ public static class PngSnapshotValidator
             _ => 4
         };
         int bitsPerPixel = channels * bitDepth;
-        var passes = new List<(long, int)>(interlace == 0 ? 1 : 7);
+        var passes = new List<(long, int, int)>(interlace == 0 ? 1 : 7);
         totalBytes = 0;
 
         if (interlace == 0)
         {
             long rowStride = 1 + ((long)width * bitsPerPixel + 7) / 8;
-            passes.Add((rowStride, height));
+            passes.Add((rowStride, height, width));
             totalBytes = height * rowStride;
             return passes;
         }
@@ -522,7 +714,7 @@ public static class PngSnapshotValidator
             if (pw > 0 && ph > 0)
             {
                 long rowStride = 1 + ((long)pw * bitsPerPixel + 7) / 8;
-                passes.Add((rowStride, ph));
+                passes.Add((rowStride, ph, pw));
                 totalBytes += ph * rowStride;
             }
         }

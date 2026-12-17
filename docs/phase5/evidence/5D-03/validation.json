@@ -4,6 +4,7 @@
   "title": "Real plugin incident recovery and human intervention acceptance",
   "baseCommit": "5f876b1c6518386a034b588021a2c1ac8df3b6b3",
   "baseShortSha": "5f876b1",
+  "candidateBaseline": "7c0b407b8c0ca049e15fcad268ae2b0daedf1d35",
   "branch": "codex/phase4-vlm-base",
   "configuration": "Release",
   "platform": "x64",
@@ -21,7 +22,7 @@
   },
   "implementation": {
     "taskDoc": "docs/phase5/5D-03.md",
-    "taskDocSha256": "802d568f4392b985c8727c254323bd3e5908712e073080f408f94f10da5a5f15",
+    "taskDocSha256": "95c87c5f9342d6c82a02ba47a96de0e383894a7c13a637df1fd200260547ab86",
     "files": [
       {
         "path": "Rug.UI.Core/Models/PluginSnapshot.cs",
@@ -35,8 +36,13 @@
       },
       {
         "path": "Rug.UI.Core/Services/PluginUpdatePipeline.cs",
-        "sizeBytes": 25935,
-        "sha256": "e932795d1d3af8a1b7dfbe2efff541b537025054a5473edb4b08417341160d22"
+        "sizeBytes": 27200,
+        "sha256": "529eb961be7670251fe17358f9620f2f859186c949d37b4fc196ba47323dca7a"
+      },
+      {
+        "path": "Rug.UI.Core/Services/PngSnapshotValidator.cs",
+        "sizeBytes": 27597,
+        "sha256": "35f4c046922da5f83ee5ae32a71ffd2532dbcbe6150d2eb5c92195e7c6f82554"
       },
       {
         "path": "Rug.UI.Core/Services/HotReloadService.cs",
@@ -55,8 +61,8 @@
       },
       {
         "path": "Rug.Cli/CliModels.cs",
-        "sizeBytes": 7875,
-        "sha256": "48baa318e0cb9395e7fca32b0d9160c2c3ee8cc6dcdebc8e4d41cf5a166db6b5"
+        "sizeBytes": 7960,
+        "sha256": "6eae84dda21bb9a39695dd2016b72a1fecccff741ad539c647b1b5ac223601e4"
       },
       {
         "path": "Rug.Cli/PluginValidator.cs",
@@ -65,8 +71,8 @@
       },
       {
         "path": "Rug.Cli.Tests/Program.cs",
-        "sizeBytes": 34211,
-        "sha256": "c661e9db921fc61ad328f75a639bff0cfa90f18b6a030dda264e49e8cf48c7b7"
+        "sizeBytes": 39963,
+        "sha256": "0de7d1e117e9455aaa80316240c6b7f529afd0fb76872249ccae4c4a051cc2ef"
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.cs",
@@ -75,8 +81,8 @@
       },
       {
         "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Declarative.cs",
-        "sizeBytes": 32145,
-        "sha256": "b4d62436f603366a1af72aa4130cc6c776120409c6222db1c21dd65b88692598"
+        "sizeBytes": 41663,
+        "sha256": "c2f216e8b4010de3dd6582b06ea29ac70c0fca7b076e6a44e297ac83bca53e23"
       },
       {
         "path": "samples/calculator-recovery/README.md",
@@ -132,13 +138,13 @@
       },
       {
         "path": "Rug.Cli/README.md",
-        "sizeBytes": 11563,
-        "sha256": "3f301afe5e5d7ef6cc137dbc288c9474598176f205b557907a74e47869a9a3a9"
+        "sizeBytes": 11728,
+        "sha256": "900538dfe0f4b9318c6d463f48358bd90e93c2175fa0d8a143fbfde5be5a6deb"
       },
       {
         "path": "docs/phase5/5D-03.md",
-        "sizeBytes": 9396,
-        "sha256": "802d568f4392b985c8727c254323bd3e5908712e073080f408f94f10da5a5f15"
+        "sizeBytes": 11878,
+        "sha256": "95c87c5f9342d6c82a02ba47a96de0e383894a7c13a637df1fd200260547ab86"
       }
     ]
   },
@@ -228,12 +234,12 @@
       {
         "path": "artifacts/5d03-evidence/published/Rug.UI/Rug.UI.exe",
         "sizeBytes": 350208,
-        "sha256": "41184bdcd495d2cb4eb7e7db83ac52e01da90cce0032bdf8c502e44de35d4988"
+        "sha256": "28fd2cc10c4ff317447a61ff5b0acde587bec5f390d84ef94892fb368e6c96dc"
       },
       {
         "path": "artifacts/5d03-evidence/published/Rug.UI/Rug.UI.dll",
         "sizeBytes": 1511424,
-        "sha256": "adb84dd3feba44b7ddbd4329e77c3a48582f70e36c240c38317ed4c92ad43f3e"
+        "sha256": "6b6966647ddfd12d8bd652aea5b9308387ee5b0ae66dfd77f2769b3a4f34b1c8"
       },
       {
         "path": "artifacts/5d03-evidence/published/Rug.UI/Rug.Core.dll",
@@ -243,12 +249,12 @@
       {
         "path": "artifacts/5d03-evidence/published/Rug.Cli/rug.exe",
         "sizeBytes": 162816,
-        "sha256": "9b63182e455b7eff734368e9e2ca3e2d67492be904b6896366e4dbfdd1a12d19"
+        "sha256": "ca2ede0a6df22b5b84d46ec0293c15448c74db4d9fce78d28480884bd10e4875"
       },
       {
         "path": "artifacts/5d03-evidence/published/Rug.Cli/rug.dll",
         "sizeBytes": 138752,
-        "sha256": "5f7e0a240862ef21f78c1da6e256616d9245e18277ec72045b387173bbe75c6c"
+        "sha256": "b281dd15477edc53df649305ff42564dc2ca3547d4d412ff327a4d40b8b80be0"
       },
       {
         "path": "artifacts/5d03-evidence/published/Rug.Cli/Rug.Core.dll",
@@ -274,13 +280,13 @@
       },
       {
         "path": "artifacts/5d03-evidence/cli-tests-debug.log",
-        "sizeBytes": 777,
-        "sha256": "ee600572e5aa74f49c72df0a75c362684f8d50d76004b79b2faaca7a274d43b0"
+        "sizeBytes": 778,
+        "sha256": "148de4d14d411539bb952e1107be41eb1eaf8467b3dbcf3ccc5aaf52b208a45a"
       },
       {
         "path": "artifacts/5d03-evidence/cli-tests-release.log",
-        "sizeBytes": 777,
-        "sha256": "ee7f79531a0bcf5b451a60e6b10af09130cb84d591f23609306b6d9abc9c0ed8"
+        "sizeBytes": 778,
+        "sha256": "6e0b2e1b8ae86463c7818604758d4d98b8f946d4744c0800b3357f371319ecec"
       },
       {
         "path": "artifacts/5d03-evidence/observed-click-tests-debug.log",

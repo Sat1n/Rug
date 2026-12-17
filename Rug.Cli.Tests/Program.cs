@@ -508,6 +508,94 @@ try
         await CheckRecoveryInvalidAsync("missing", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"missing.png","threshold":0.9}]}""", CliErrorCodes.RecoveryTemplateMissing);
         await CheckRecoveryInvalidAsync("corrupt", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":0.9}]}""", CliErrorCodes.RecoveryTemplateInvalid, corruptPng: true);
         await CheckRecoveryInvalidAsync("threshold", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":0}]}""", CliErrorCodes.RecoveryThresholdInvalid);
+        await CheckRecoveryInvalidAsync("threshold-underflow", """{"schemaVersion":1,"validators":[{"reason":"r1","type":"template_match","template":"display_0.png","threshold":1e-60}]}""", CliErrorCodes.RecoveryThresholdInvalid);
+
+        // Degenerate templates (black, white, solid color, alpha-only-varying RGBA) rejected via CLI with RECOVERY_TEMPLATE_DEGENERATE (exit 1)
+        static byte[] MakeSolidPngCli(int w, int h, byte r, byte g, byte b, bool rgba = false, bool varyAlpha = false)
+        {
+            using var ms = new MemoryStream();
+            ms.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+            static void WriteChunk(Stream s, string type, byte[] data)
+            {
+                byte[] len = new byte[4];
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(len, (uint)data.Length);
+                byte[] typeBytes = System.Text.Encoding.ASCII.GetBytes(type);
+                byte[] crcInput = new byte[4 + data.Length];
+                Buffer.BlockCopy(typeBytes, 0, crcInput, 0, 4);
+                Buffer.BlockCopy(data, 0, crcInput, 4, data.Length);
+                uint crc = 0xFFFFFFFFu;
+                foreach (byte bt in crcInput) { crc ^= bt; for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1; }
+                crc ^= 0xFFFFFFFFu;
+                byte[] crcBytes = new byte[4];
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(crcBytes, crc);
+                s.Write(len); s.Write(typeBytes); s.Write(data); s.Write(crcBytes);
+            }
+            byte[] ihdr = new byte[13];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(0, 4), (uint)w);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(4, 4), (uint)h);
+            ihdr[8] = 8; ihdr[9] = (byte)(rgba ? 6 : 2);
+            WriteChunk(ms, "IHDR", ihdr);
+            using var idatMs = new MemoryStream();
+            using (var z = new System.IO.Compression.ZLibStream(idatMs, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+            {
+                int ch = rgba ? 4 : 3;
+                byte[] row = new byte[1 + w * ch];
+                for (int y = 0; y < h; y++)
+                {
+                    row[0] = 0;
+                    for (int x = 0; x < w; x++)
+                    {
+                        int o = 1 + x * ch;
+                        row[o] = r; row[o + 1] = g; row[o + 2] = b;
+                        if (rgba) row[o + 3] = varyAlpha ? (byte)((x * 37 + y * 13) & 0xFF) : (byte)255;
+                    }
+                    z.Write(row);
+                }
+            }
+            WriteChunk(ms, "IDAT", idatMs.ToArray());
+            WriteChunk(ms, "IEND", []);
+            return ms.ToArray();
+        }
+
+        foreach (var (name, bytes) in new[]
+        {
+            ("black", MakeSolidPngCli(16, 16, 0, 0, 0)),
+            ("white", MakeSolidPngCli(16, 16, 255, 255, 255)),
+            ("solid", MakeSolidPngCli(16, 16, 10, 200, 30)),
+            ("alpha-only", MakeSolidPngCli(16, 16, 80, 80, 80, rgba: true, varyAlpha: true))
+        })
+        {
+            string dir = Path.Combine(tempRoot, "rec-cli-degen-" + name);
+            Directory.CreateDirectory(dir);
+            foreach (string f in new[] { "manifest.json", "main.lua", "ui.json", "recovery.json" })
+                File.Copy(Path.Combine(calcRecSrc, f), Path.Combine(dir, f), true);
+            await File.WriteAllBytesAsync(Path.Combine(dir, "display_0.png"), bytes);
+            var (code, stdout, _) = await RunCliAsync(["plugin", "validate", dir, "--json"]);
+            Check(code == CliExitCodes.PluginInvalid, $"CLI degenerate '{name}' expected exit 1, got {code}: {stdout}");
+            using var d = JsonDocument.Parse(stdout);
+            var diag = d.RootElement.GetProperty("diagnostics")[0];
+            Check(!d.RootElement.GetProperty("ok").GetBoolean() &&
+                  diag.GetProperty("code").GetString() == CliErrorCodes.RecoveryTemplateDegenerate &&
+                  diag.GetProperty("stage").GetString() == "recovery",
+                $"CLI degenerate '{name}' expected RECOVERY_TEMPLATE_DEGENERATE/recovery, got: {stdout}");
+        }
+
+        // Real OpenCV parity check: valid calculator display_0.png matches real Calculator 0 frame and rejects 70 frame
+        string calc0Frame = Path.Combine(repoRoot, "artifacts", "5d03-evidence", "live", "run-live-20261215-120549-3f922a", "frames", "01-normal-before-0.png");
+        string calc70Frame = Path.Combine(repoRoot, "artifacts", "5d03-evidence", "live", "run-live-20261215-120549-3f922a", "frames", "03-recovery-before-70.png");
+        string calcTpl0 = Path.Combine(calcRecSrc, "display_0.png");
+        if (File.Exists(calc0Frame) && File.Exists(calc70Frame))
+        {
+            var (m0Exit, m0Out, _) = await RunCliAsync(["vision", "match", "--image", calc0Frame, "--template", calcTpl0, "--threshold", "0.90", "--json"]);
+            Check(m0Exit == 0, $"Real OpenCV calculator display_0 positive match failed: {m0Out}");
+            using (var d0 = JsonDocument.Parse(m0Out))
+                Check(d0.RootElement.GetProperty("matchCount").GetInt32() >= 1, $"Expected >=1 match on 0 frame: {m0Out}");
+
+            var (m70Exit, m70Out, _) = await RunCliAsync(["vision", "match", "--image", calc70Frame, "--template", calcTpl0, "--threshold", "0.90", "--json"]);
+            Check(m70Exit == 0, $"Real OpenCV calculator display_0 negative match command failed: {m70Out}");
+            using (var d70 = JsonDocument.Parse(m70Out))
+                Check(d70.RootElement.GetProperty("matchCount").GetInt32() == 0, $"Expected 0 matches on 70 frame: {m70Out}");
+        }
     }
 
     Console.WriteLine($"5A-01 Rug.Cli.Tests PASS ({checks} checks): help/usage, env errors, Chinese+space paths, controlled plugin fix loop, manifest/config/ui/entry/limits, BOM encoding, snapshot-only JSON columns, compile-only Lua and CLI/Host parity.");
