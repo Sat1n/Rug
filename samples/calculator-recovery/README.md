@@ -13,6 +13,14 @@ Real third-party plugin sample demonstrating incident archiving, human intervent
 
 ## Validation
 
+For [5D-04 Webhook acceptance](../../docs/phase5/5D-04.md), use an unpackaged
+PowerShell 7.5+ session. The full desktop flow needs the light Calculator theme
+matching the supplied templates. `verify-5d04-webhook.ps1 -OnlyNQ` exercises Stop
+and host close on two separate held POSTs at display 70. Pause keyboard and mouse
+input during desktop runs. [Offline inspection](verify-5d04-offline.ps1#function:Verify-AreaTraces)
+uses `-RunDir` and creates a sibling output directory. `test-5d04-offline.ps1 -RunDir <historical-full-run>`
+retains the rejected copies separately.
+
 ```powershell
 .\artifacts\5d01-evidence\published\Rug.Cli\rug.exe plugin validate samples/calculator-recovery/plugin --json
 ```

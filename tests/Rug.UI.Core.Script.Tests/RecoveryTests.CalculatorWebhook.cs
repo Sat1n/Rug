@@ -175,7 +175,7 @@ internal static partial class RecoveryTests
         Check(root.GetProperty("type").GetString() == "anomaly.awaiting_human", "type != anomaly.awaiting_human");
         Check(root.GetProperty("incidentId").GetString() == expectedIncidentId.ToString("D"), "incidentId mismatch");
         Check(root.GetProperty("reasonCode").GetString() == NotificationReasonCodes.AwaitingHuman, "reasonCode mismatch");
-        Check(!string.IsNullOrWhiteSpace(root.GetProperty("summary").GetString()), "summary empty");
+        Check(root.GetProperty("summary").GetString() == NotificationSummaries.AwaitingHuman, "summary mismatch");
         Check(DateTimeOffset.TryParse(root.GetProperty("occurredAt").GetString(), out _), "occurredAt invalid");
         Check(!body.Contains("base64", StringComparison.OrdinalIgnoreCase) &&
               !body.Contains("C:\\", StringComparison.OrdinalIgnoreCase) &&
@@ -202,8 +202,7 @@ internal static partial class RecoveryTests
             await using var f = await CalcWebhookFixture.CreateAsync(TrustedHooks());
             f.CaptureNext = () => f.MakeFrame(70);
             var c = await f.StartAsync();
-            await Until(() => c.TaskStatus == AutomationTaskStatus.AwaitingHuman);
-            await Task.Delay(150);
+            await Until(() => c.TaskStatus == AutomationTaskStatus.AwaitingHuman && f.Notifications.HostSnapshot.DisabledPublishes == 1);
             Check(rx.RequestCount == 0 && f.Inputs[0].MouseDownCalls == 0, "5D-04 A expected 0 requests & 0 clicks");
             await f.Scheduler.StopTaskAsync(c.InstanceId);
         }
@@ -216,8 +215,8 @@ internal static partial class RecoveryTests
             f.CaptureNext = () => f.MakeFrame(f.Inputs.Count > 0 && f.Inputs[0].MouseUpCalls > 0 ? (byte)7 : (byte)0);
             var c = await f.StartAsync();
             await Until(() => f.Store.GetState(c.InstanceScope, "done", false));
-            await Task.Delay(150);
-            Check(rx.RequestCount == 0 && f.Inputs[0].MouseDownCalls == 1 && f.Store.GetState(c.InstanceScope, "business", "") == "confirmed",
+            Check(rx.RequestCount == 0 && f.Notifications.Snapshot.Enqueued == 0 &&
+                f.Inputs[0].MouseDownCalls == 1 && f.Store.GetState(c.InstanceScope, "business", "") == "confirmed",
                 "5D-04 B expected 0 requests & 1 confirmed click");
         }
 
@@ -247,7 +246,7 @@ internal static partial class RecoveryTests
             // E: clear to 0 + ReturnControl only -> still waiting, no duplicate POST
             display = 0;
             f.Arbiter.ReturnControl();
-            await Task.Delay(120);
+
             Check(c1.TaskStatus == AutomationTaskStatus.AwaitingHuman && rx.RequestCount == 1 && f.Inputs[0].MouseDownCalls == 0,
                 "5D-04 E expected still waiting & 1 total POST");
 
@@ -284,7 +283,6 @@ internal static partial class RecoveryTests
             f.CaptureNext = () => f.MakeFrame(70);
             var c = await f.StartAsync();
             await Until(() => c.TaskStatus == AutomationTaskStatus.AwaitingHuman && f.WebhookLogger.Lines.Any(l => l.Contains("attempts=1")));
-            await Task.Delay(250);
             Check(rx.RequestCount == 1, $"5D-04 H expected 1 attempt, got {rx.RequestCount}");
             await f.Scheduler.StopTaskAsync(c.InstanceId);
         }
@@ -315,30 +313,69 @@ internal static partial class RecoveryTests
             f.CaptureNext = () => f.MakeFrame(70);
             var c = await f.StartAsync();
             await Until(() => c.TaskStatus == AutomationTaskStatus.AwaitingHuman && f.WebhookLogger.Lines.Any(l => l.Contains("attempts=1")));
-            await Task.Delay(250);
             Check(rx.RequestCount == 1, $"5D-04 J expected 1 attempt on 500, got {rx.RequestCount}");
             await f.Scheduler.StopTaskAsync(c.InstanceId);
         }
 
-        // K, L, M: L = revoke during retry backoff blocks subsequent attempts; M = re-enable new URL does not replay old incident
+        // K: let the real request deadline expire with the response still gated.
         {
-            await using var rx1 = new HttpReceiver { Certificate = cert, Respond = _ => (503, "5") };
-            await using var rx2 = new HttpReceiver { Certificate = cert, Respond = _ => (204, null) };
+            await using var rx = new HttpReceiver { Certificate = cert, Hold = true };
             await using var f = await CalcWebhookFixture.CreateAsync(TrustedHooks());
-            f.Notifications.Enable(rx1.Endpoint(), WebhookOptions.Default with { RetryEnabled = true });
+            f.Notifications.Enable(rx.Endpoint(), new WebhookOptions(TimeSpan.FromSeconds(1), RetryEnabled: true));
             f.CaptureNext = () => f.MakeFrame(70);
             var c = await f.StartAsync();
-            await Until(() => c.TaskStatus == AutomationTaskStatus.AwaitingHuman && rx1.RequestCount == 1);
-            await f.Notifications.RevokeAsync(); // L: revoke during backoff
-            await Task.Delay(200);
-            Check(rx1.RequestCount == 1, "5D-04 L revoked retry still fired");
-            f.Notifications.Enable(rx2.Endpoint()); // M: re-enable new URL
-            await Task.Delay(200);
-            Check(rx2.RequestCount == 0, "5D-04 M old incident replayed to new URL");
+            await Until(() => f.WebhookLogger.Lines.Any(l => l.Contains("Webhook delivery timeout ") && l.EndsWith("attempts=1")));
+            Check(c.TaskStatus == AutomationTaskStatus.AwaitingHuman && rx.RequestCount == 1 && !rx.Release.Task.IsCompleted &&
+                f.Notifications.HostSnapshot.Webhook is { LastOutcome: WebhookDeliveryOutcome.TimedOut, TimedOut: 1, RequestAttempts: 1 },
+                "5D-04 K expected one timed-out POST");
             await f.Scheduler.StopTaskAsync(c.InstanceId);
+            Check(f.StopLogs == 1 && f.Inputs[0].MouseDownCalls == 0, "5D-04 K stop failed");
         }
 
-        // N & O & Q: In-flight HTTP request does NOT block Stop (N), explicit VerifyRecovery (O), or host Dispose (Q)
+        // L: intercept only the retry timer, after the real TLS response was processed.
+        {
+            await using var rx1 = new HttpReceiver { Certificate = cert, StatusCode = 503 };
+            await using var rx2 = new HttpReceiver { Certificate = cert, StatusCode = 204 };
+            var hooks = TrustedHooks();
+            await using var f = await CalcWebhookFixture.CreateAsync(hooks);
+            var clock = new RetryClock();
+            var options = WebhookOptions.Default with { RetryEnabled = true };
+            f.Notifications.SinkFactoryForTest = () => new WebhookNotificationSink(rx1.Endpoint(), options,
+                false, f.WebhookLogger, hooks.HandlerFactory!(rx1.Endpoint()), clock);
+            f.Notifications.Enable(rx1.Endpoint(), options);
+            f.CaptureNext = () => f.MakeFrame(70);
+            var c = await f.StartAsync();
+            var delay = await clock.NextAsync();
+            Check(c.TaskStatus == AutomationTaskStatus.AwaitingHuman && delay.Duration == TimeSpan.FromMilliseconds(500) &&
+                f.WebhookLogger.Lines.Any(l => l.EndsWith("attempt=1 status=503")), "5D-04 L missing backoff");
+            await f.Notifications.RevokeAsync();
+            delay.Fire();
+            Check(rx1.RequestCount == 1 && f.Notifications.HostSnapshot is { CanEnable: true,
+                State: HostNotificationState.Revoked, Webhook: { LastOutcome: WebhookDeliveryOutcome.HostCancelled, RequestAttempts: 1 } },
+                "5D-04 L revoked retry still fired");
+            f.Notifications.SinkFactoryForTest = null;
+            f.Notifications.Enable(rx2.Endpoint());
+            await f.Scheduler.StopTaskAsync(c.InstanceId);
+            Check(rx2.RequestCount == 0 && f.Notifications.Snapshot.Enqueued == 0, "5D-04 M incident replayed");
+        }
+
+        // N: stop directly from AwaitingHuman, then allow the independent POST to finish.
+        {
+            await using var rx = new HttpReceiver { Certificate = cert, Hold = true, StatusCode = 204 };
+            await using var f = await CalcWebhookFixture.CreateAsync(TrustedHooks());
+            f.Notifications.Enable(rx.Endpoint());
+            f.CaptureNext = () => f.MakeFrame(70);
+            var c = await f.StartAsync();
+            await Until(() => c.TaskStatus == AutomationTaskStatus.AwaitingHuman && rx.RequestCount == 1);
+            await f.Scheduler.StopTaskAsync(c.InstanceId);
+            Check(f.StopLogs == 1 && f.Inputs.Single() is { MouseDownCalls: 0, MouseUpCalls: 0, MoveCalls: 0, KeyDownCalls: 0, KeyUpCalls: 0 } &&
+                !rx.Release.Task.IsCompleted && f.Notifications.HostSnapshot.Webhook is { LastOutcome: null },
+                "5D-04 N stop must precede HTTP completion");
+            rx.Release.TrySetResult();
+            await Until(() => f.Notifications.HostSnapshot.Webhook is { LastOutcome: WebhookDeliveryOutcome.Success, LastHttpStatus: 204 });
+        }
+
+        // O: independent recovery while held.
         {
             await using var rx = new HttpReceiver { Certificate = cert, Hold = true, Respond = _ => (204, null) };
             await using var f = await CalcWebhookFixture.CreateAsync(TrustedHooks());
@@ -354,12 +391,42 @@ internal static partial class RecoveryTests
             var ok = await f.VerifyAsync(c, c.Snapshot.Recovery!.RecoveryId);
             Check(ok.Value is RecoveryResult { Status: RecoveryStatus.Resolved }, "5D-04 O blocked HTTP delayed recovery");
             await Until(() => f.Store.GetState(c.InstanceScope, "done", false));
-            Check(f.Inputs[0].MouseDownCalls == 1 && !rx.Release.Task.IsCompleted, "5D-04 O did not complete while HTTP held");
-            await f.Scheduler.StopTaskAsync(c.InstanceId); // N: Stop completes while HTTP held
+            Check(f.Inputs[0].MouseDownCalls == 1 && f.Store.GetState(c.InstanceScope, "locals_preserved", false) &&
+                !rx.Release.Task.IsCompleted && f.Notifications.HostSnapshot.Webhook is { LastOutcome: null },
+                "5D-04 O did not complete while HTTP held");
+            await f.Scheduler.StopTaskAsync(c.InstanceId);
             rx.Release.TrySetResult();
+            await Until(() => f.Notifications.HostSnapshot.Webhook is { LastOutcome: WebhookDeliveryOutcome.Success, LastHttpStatus: 204 });
         }
 
-        // K (timeout) & P (permission revoke while waiting) & Q (dispose while in-flight) & R (formal TLS rejects self-signed) & S (restart default off)
+        // Q: close a fresh enabled host without releasing the HTTP gate.
+        {
+            await using var rx = new HttpReceiver { Certificate = cert, Hold = true };
+            var hooks = TrustedHooks();
+            using var handler = hooks.HandlerFactory!(rx.Endpoint())!;
+            await using var f = await CalcWebhookFixture.CreateAsync(hooks with { HandlerFactory = _ => handler });
+            f.Notifications.Enable(rx.Endpoint());
+            f.CaptureNext = () => f.MakeFrame(70);
+            var c = await f.StartAsync();
+            await Until(() => c.TaskStatus == AutomationTaskStatus.AwaitingHuman && rx.RequestCount == 1);
+            var budget = NotificationOptions.Default.ShutdownTimeout + TimeSpan.FromMilliseconds(500);
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            await f.Scheduler.DisposeAsync().AsTask().WaitAsync(budget);
+            Check(elapsed.Elapsed < budget && !rx.Release.Task.IsCompleted && rx.RequestCount == 1 &&
+                f.Notifications.HostSnapshot is { State: HostNotificationState.Closed, CanEnable: false,
+                    Queue.ShutdownTimedOut: 0, Webhook: { LastOutcome: WebhookDeliveryOutcome.HostCancelled, RequestAttempts: 1 } },
+                "5D-04 Q cancellation or close budget failed");
+            await Until(() =>
+            {
+                try { handler.AllowAutoRedirect = false; }
+                catch (ObjectDisposedException) { return true; }
+                catch (InvalidOperationException) { }
+                return false;
+            });
+            Check(f.StopLogs == 1 && !f.Scheduler.Instances.Any() && f.Inputs[0].MouseDownCalls == 0, "5D-04 Q business cleanup");
+        }
+
+        // P and R
         {
             await using var rx = new HttpReceiver { Certificate = cert, Respond = _ => (204, null) };
             // R: Formal TLS (hooks = null) rejects self-signed cert -> receiver sees 0 HTTP requests
@@ -367,7 +434,7 @@ internal static partial class RecoveryTests
             fFormal.Notifications.Enable(rx.Endpoint());
             fFormal.CaptureNext = () => fFormal.MakeFrame(70);
             var cFormal = await fFormal.StartAsync();
-            await Until(() => cFormal.TaskStatus == AutomationTaskStatus.AwaitingHuman && fFormal.WebhookLogger.Lines.Count > 0);
+            await Until(() => cFormal.TaskStatus == AutomationTaskStatus.AwaitingHuman && fFormal.Notifications.HostSnapshot.Webhook?.LastOutcome == WebhookDeliveryOutcome.TransportFailed);
             Check(rx.RequestCount == 0, $"5D-04 R formal TLS expected 0 requests, got {rx.RequestCount}");
             // P: Revoke plugin permission while AwaitingHuman -> verify rejected, 0 clicks
             fFormal.Auth.Revoke(fFormal.Installation, [Permission.Agent]);
@@ -375,9 +442,38 @@ internal static partial class RecoveryTests
             Check(revRes.Status != OperationStatus.Success && fFormal.Inputs[0].MouseDownCalls == 0, "5D-04 P revoke failed");
             await fFormal.Scheduler.StopTaskAsync(cFormal.InstanceId);
 
-            // S: Fresh HostNotificationEntry defaults to disabled, 0 replay
-            await using var fRestart = await CalcWebhookFixture.CreateAsync(TrustedHooks());
-            Check(fRestart.Notifications.HostSnapshot.State == HostNotificationState.Disabled && rx.RequestCount == 0, "5D-04 S restart default-off check failed");
+        }
+
+        // S: dispose the enabled host before constructing the next one.
+        {
+            await using var oldRx = new HttpReceiver { Certificate = cert, StatusCode = 204 };
+            await using var newRx = new HttpReceiver { Certificate = cert, StatusCode = 204 };
+            Guid previous;
+            await using (var old = await CalcWebhookFixture.CreateAsync(TrustedHooks()))
+            {
+                old.Notifications.Enable(oldRx.Endpoint());
+                old.CaptureNext = () => old.MakeFrame(70);
+                var c = await old.StartAsync();
+                await Until(() => old.Notifications.HostSnapshot.Webhook?.Succeeded == 1);
+                previous = old.Archive.Issued.Single();
+                VerifySixFieldPayload(oldRx.Requests.Single().Body, previous);
+                await old.Scheduler.StopTaskAsync(c.InstanceId);
+            }
+            await using var fresh = await CalcWebhookFixture.CreateAsync(TrustedHooks());
+            Check(fresh.Notifications.HostSnapshot.State == HostNotificationState.Disabled, "5D-04 S default off");
+            fresh.CaptureNext = () => fresh.MakeFrame(70);
+            var disabled = await fresh.StartAsync();
+            await Until(() => fresh.Notifications.HostSnapshot.DisabledPublishes == 1);
+            await fresh.Scheduler.StopTaskAsync(disabled.InstanceId);
+            fresh.Arbiter.ReturnControl();
+            fresh.Notifications.Enable(newRx.Endpoint());
+            var next = await fresh.StartAsync();
+            await Until(() => fresh.Notifications.HostSnapshot.Webhook?.Succeeded == 1);
+            await fresh.Scheduler.StopTaskAsync(next.InstanceId);
+            Guid current = fresh.Archive.Issued.Last();
+            Check(current != previous && current != fresh.Archive.Issued.First() && oldRx.RequestCount == 1 &&
+                fresh.Notifications.Snapshot.Enqueued == 1, "5D-04 S replay or wrong destination");
+            VerifySixFieldPayload(newRx.Requests.Single().Body, current);
         }
 
         Console.WriteLine("Calculator webhook matrix (5D-04 A-S) PASS: default-off/normal-0/6-field-payload/dedup/retry-503-204/no-retry-500/revoke-backoff/in-flight-stop-verify-dispose/formal-TLS/restart");

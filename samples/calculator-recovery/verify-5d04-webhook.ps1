@@ -1,13 +1,14 @@
-﻿param(
-    [string]$RunName = ''
+param(
+    [string]$RunName = '',
+    [switch]$OnlyNQ
 )
 $ErrorActionPreference = 'Stop'
 
-$repo = 'F:\Cardinal\Rug\Rug'
+$repo = Split-Path (Split-Path $PSScriptRoot)
 $liveBaseDir = [System.IO.Path]::Combine($repo, 'artifacts\5d04-evidence\live')
 $fixtureUiDir = [System.IO.Path]::Combine($repo, 'Rug.UI\bin\fixture\x64\Release\net10.0-windows10.0.22621.0\win-x64')
 $fixtureUiExe = [System.IO.Path]::Combine($fixtureUiDir, 'Rug.UI.exe')
-$formalUiDir = [System.IO.Path]::Combine($repo, 'artifacts\5d03-evidence\published\Rug.UI')
+$formalUiDir = [System.IO.Path]::Combine($repo, 'Rug.UI\bin\x64\Release\net10.0-windows10.0.22621.0\win-x64')
 $formalUiExe = [System.IO.Path]::Combine($formalUiDir, 'Rug.UI.exe')
 $pubCliExe = [System.IO.Path]::Combine($repo, 'artifacts\5d03-evidence\published\Rug.Cli\rug.exe')
 $srcPluginDir = [System.IO.Path]::Combine($repo, 'samples\calculator-recovery\plugin')
@@ -109,7 +110,8 @@ public sealed class RecordedWebhookRequest {
     public string Path { get; set; }
     public string Body { get; set; }
     public string BodySha256 { get; set; }
-    public int ResponseStatus { get; set; }
+    public int PlannedStatus { get; set; }
+    public string WriteResult { get; set; } = "pending";
 }
 
 public sealed class LocalHttpsWebhookReceiver : IDisposable {
@@ -119,7 +121,8 @@ public sealed class LocalHttpsWebhookReceiver : IDisposable {
     private readonly object _gate = new object();
     private readonly Queue<int> _plannedStatuses = new Queue<int>();
     private readonly List<RecordedWebhookRequest> _requests = new List<RecordedWebhookRequest>();
-    private TaskCompletionSource<bool> _holdGate;
+    private TaskCompletionSource<bool> _pendingHold, _activeHold;
+    public bool IsHeld { get { lock (_gate) return _activeHold != null; } }
     private TaskCompletionSource<bool> _holdEntered;
     private readonly Task _loop;
 
@@ -149,21 +152,23 @@ public sealed class LocalHttpsWebhookReceiver : IDisposable {
 
     public void ArmHoldNext() {
         lock (_gate) {
+            if (_pendingHold != null || _activeHold != null) throw new InvalidOperationException("Hold already armed");
             _holdEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _holdGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _pendingHold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         }
     }
 
     public bool WaitHoldEntered(int timeoutMs) {
         Task t;
-        lock (_gate) t = _holdEntered != null ? _holdEntered.Task : Task.CompletedTask;
+        lock (_gate) t = _holdEntered.Task;
         return t.Wait(timeoutMs);
     }
 
     public void ReleaseHold() {
         lock (_gate) {
-            if (_holdGate != null) _holdGate.TrySetResult(true);
-            _holdGate = null;
+            if (_activeHold == null) throw new InvalidOperationException("No blocked request");
+            _activeHold.TrySetResult(true);
+            _activeHold = null;
         }
     }
 
@@ -183,6 +188,7 @@ public sealed class LocalHttpsWebhookReceiver : IDisposable {
     private async Task HandleClientAsync(TcpClient client) {
         using (client)
         using (var ssl = new SslStream(client.GetStream(), false)) {
+            RecordedWebhookRequest record = null;
             try {
                 await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions {
                     ServerCertificate = _cert,
@@ -224,19 +230,20 @@ public sealed class LocalHttpsWebhookReceiver : IDisposable {
                 TaskCompletionSource<bool> signalHold = null;
                 lock (_gate) {
                     status = _plannedStatuses.Count > 0 ? _plannedStatuses.Dequeue() : 204;
-                    _requests.Add(new RecordedWebhookRequest {
+                    _requests.Add(record = new RecordedWebhookRequest {
                         Attempt = _requests.Count + 1,
                         ReceivedUtc = DateTimeOffset.UtcNow.ToString("O"),
                         Method = reqLine[0],
                         Path = reqLine[1],
                         Body = body,
                         BodySha256 = sha,
-                        ResponseStatus = status
+                        PlannedStatus = status
                     });
-                    if (_holdGate != null) {
-                        waitHold = _holdGate;
+                    if (_pendingHold != null) {
+                        record.WriteResult = "withheld";
+                        waitHold = _activeHold = _pendingHold;
                         signalHold = _holdEntered;
-                        _holdGate = null;
+                        _pendingHold = null;
                     }
                 }
                 if (signalHold != null) signalHold.TrySetResult(true);
@@ -246,12 +253,16 @@ public sealed class LocalHttpsWebhookReceiver : IDisposable {
                 byte[] respBytes = Encoding.ASCII.GetBytes(resp);
                 await ssl.WriteAsync(respBytes, 0, respBytes.Length, _cts.Token);
                 await ssl.FlushAsync(_cts.Token);
-            } catch { /* TLS rejection or host close */ }
+                lock (_gate) record.WriteResult = "written";
+            } catch (OperationCanceledException) when (_cts.IsCancellationRequested) {
+                // Shutdown never opens the withheld response.
+            } catch {
+                if (record != null) lock (_gate) record.WriteResult = "failed";
+            }
         }
     }
 
     public void Dispose() {
-        ReleaseHold();
         _cts.Cancel();
         try { _listener.Stop(); } catch { }
         try { _loop.Wait(1500); } catch { }
@@ -557,100 +568,105 @@ try {
         Bind-Calculator $fixProc.Id $fixHwnd $calcHwnd
         Write-Output "STAGE fixture_bound hwnd=0x$($calcHwnd.ToString('X'))"
 
-        # Scenario A: Webhook default OFF -> Calculator 70 -> AwaitingHuman -> 0 HTTPS requests
-        Set-CalcTo70 $calcHwnd
-        $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
-        Start-Sleep -Milliseconds 150
-        (Await-UiByName $fixProc.Id 'Windows Calculator recovery loop').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $aStart = @(Read-SharedLines $fixHostLog).Count
-        Invoke-Ui (Await-UiByName $fixProc.Id 'Start bound task') 'Start (A)'
-        Invoke-Ui (Await-UiByName $fixProc.Id 'Allow permissions') 'Allow (A)'
-        $null = Await-HostLog $fixHostLog '\[calculator-recovery\] REQUEST_RECOVERY' $aStart 15
-        $null = Await-UiEnabled $fixProc.Id 'Verify recovery' 15
-        Start-Sleep -Milliseconds 500
-        if ($receiver.RequestCount -ne 0) { throw "Scenario A expected 0 webhook requests, got $($receiver.RequestCount)" }
-        Invoke-Ui (Await-UiByName $fixProc.Id 'Stop instance') 'Stop (A)'
-        $null = Await-UiByName $fixProc.Id '无运行实例' 15
-        Invoke-Ui (Await-UiByName $fixProc.Id 'Return control') 'Return control (A)'
-        $null = Await-UiByName $fixProc.Id '自动化可用' 10
-        Write-Output 'STAGE scenarioA_default_off_pass req=0'
+        if ($OnlyNQ) {
+            Configure-WebhookUi $fixProc.Id $fixHwnd $receiver.Url $true
+            (Await-UiByName $fixProc.Id 'Windows Calculator recovery loop').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        } else {
+            # Scenario A: Webhook default OFF -> Calculator 70 -> AwaitingHuman -> 0 HTTPS requests
+            Set-CalcTo70 $calcHwnd
+            $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
+            Start-Sleep -Milliseconds 150
+            (Await-UiByName $fixProc.Id 'Windows Calculator recovery loop').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $aStart = @(Read-SharedLines $fixHostLog).Count
+            Invoke-Ui (Await-UiByName $fixProc.Id 'Start bound task') 'Start (A)'
+            Invoke-Ui (Await-UiByName $fixProc.Id 'Allow permissions') 'Allow (A)'
+            $null = Await-HostLog $fixHostLog '\[calculator-recovery\] REQUEST_RECOVERY' $aStart 15
+            $null = Await-UiEnabled $fixProc.Id 'Verify recovery' 15
+            Start-Sleep -Milliseconds 500
+            if ($receiver.RequestCount -ne 0) { throw "Scenario A expected 0 webhook requests, got $($receiver.RequestCount)" }
+            Invoke-Ui (Await-UiByName $fixProc.Id 'Stop instance') 'Stop (A)'
+            $null = Await-UiByName $fixProc.Id '无运行实例' 15
+            Invoke-Ui (Await-UiByName $fixProc.Id 'Return control') 'Return control (A)'
+            $null = Await-UiByName $fixProc.Id '自动化可用' 10
+            Write-Output 'STAGE scenarioA_default_off_pass req=0'
 
-        # Enable Webhook via real WinUI SettingsPage (with Retry ON for Scenario I), confirm 0 requests on enable
-        Configure-WebhookUi $fixProc.Id $fixHwnd $receiver.Url $true
-        Start-Sleep -Milliseconds 300
-        if ($receiver.RequestCount -ne 0) { throw "Enabling webhook sent unexpected request: $($receiver.RequestCount)" }
-        Write-Output 'STAGE webhook_enabled_zero_req req=0'
+            # Enable Webhook via real WinUI SettingsPage (with Retry ON for Scenario I), confirm 0 requests on enable
+            Configure-WebhookUi $fixProc.Id $fixHwnd $receiver.Url $true
+            Start-Sleep -Milliseconds 300
+            if ($receiver.RequestCount -ne 0) { throw "Enabling webhook sent unexpected request: $($receiver.RequestCount)" }
+            Write-Output 'STAGE webhook_enabled_zero_req req=0'
 
-        # Scenario B: Webhook ON + Calculator 0 -> 7 -> 0 HTTPS requests
-        Set-CalcToZero $calcHwnd
-        $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
-        Start-Sleep -Milliseconds 150
-        (Await-UiByName $fixProc.Id 'Windows Calculator recovery loop').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $bStart = @(Read-SharedLines $fixHostLog).Count
-        Invoke-Ui (Await-UiByName $fixProc.Id 'Start bound task') 'Start (B)'
-        Start-Sleep -Milliseconds 300
-        $allowB = Find-UiByName $fixProc.Id 'Allow permissions'
-        if ($null -ne $allowB) { Invoke-Ui $allowB 'Allow (B)' }
-        $bDone = Await-HostLog $fixHostLog '\[calculator-recovery\] CONFIRMED display=7' $bStart 25
-        Start-Sleep -Milliseconds 400
-        if ($receiver.RequestCount -ne 0) { throw "Scenario B expected 0 webhook requests, got $($receiver.RequestCount)" }
-        $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
-        Start-Sleep -Milliseconds 150
-        Invoke-Ui (Await-UiByName $fixProc.Id 'Stop instance') 'Stop (B)'
-        $null = Await-UiByName $fixProc.Id '无运行实例' 15
-        Write-Output "STAGE scenarioB_normal_zero_webhook_pass req=0 line=$bDone"
+            # Scenario B: Webhook ON + Calculator 0 -> 7 -> 0 HTTPS requests
+            Set-CalcToZero $calcHwnd
+            $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
+            Start-Sleep -Milliseconds 150
+            (Await-UiByName $fixProc.Id 'Windows Calculator recovery loop').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $bStart = @(Read-SharedLines $fixHostLog).Count
+            Invoke-Ui (Await-UiByName $fixProc.Id 'Start bound task') 'Start (B)'
+            Start-Sleep -Milliseconds 300
+            $allowB = Find-UiByName $fixProc.Id 'Allow permissions'
+            if ($null -ne $allowB) { Invoke-Ui $allowB 'Allow (B)' }
+            $bDone = Await-HostLog $fixHostLog '\[calculator-recovery\] CONFIRMED display=7' $bStart 25
+            Start-Sleep -Milliseconds 400
+            if ($receiver.RequestCount -ne 0) { throw "Scenario B expected 0 webhook requests, got $($receiver.RequestCount)" }
+            $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
+            Start-Sleep -Milliseconds 150
+            Invoke-Ui (Await-UiByName $fixProc.Id 'Stop instance') 'Stop (B)'
+            $null = Await-UiByName $fixProc.Id '无运行实例' 15
+            Write-Output "STAGE scenarioB_normal_zero_webhook_pass req=0 line=$bDone"
 
-        # Scenarios C, D, E, F + I (503 -> 204 real HTTPS retry)
-        $receiver.EnqueueStatus(503)
-        $receiver.EnqueueStatus(204)
-        Set-CalcTo70 $calcHwnd
-        $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
-        Start-Sleep -Milliseconds 150
-        $cStart = @(Read-SharedLines $fixHostLog).Count
-        Invoke-Ui (Await-UiByName $fixProc.Id 'Start bound task') 'Start (C-F+I)'
-        Start-Sleep -Milliseconds 300
-        $allowC = Find-UiByName $fixProc.Id 'Allow permissions'
-        if ($null -ne $allowC) { Invoke-Ui $allowC 'Allow (C)' }
-        $null = Await-HostLog $fixHostLog '\[calculator-recovery\] REQUEST_RECOVERY' $cStart 15
-        $null = Await-UiEnabled $fixProc.Id 'Verify recovery' 15
-        # Wait for 503 -> 204 retry (2 HTTP attempts)
-        $swI = [Diagnostics.Stopwatch]::StartNew()
-        while ($swI.Elapsed.TotalSeconds -lt 15 -and $receiver.RequestCount -lt 2) { Start-Sleep -Milliseconds 100 }
-        if ($receiver.RequestCount -ne 2) { throw "Scenario C+I expected 2 attempts (503->204), got $($receiver.RequestCount)" }
-        Write-Output "STAGE scenarioC_I_retry_503_204_pass req=$($receiver.RequestCount)"
+            # Scenarios C, D, E, F + I (503 -> 204 real HTTPS retry)
+            $receiver.EnqueueStatus(503)
+            $receiver.EnqueueStatus(204)
+            Set-CalcTo70 $calcHwnd
+            $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
+            Start-Sleep -Milliseconds 150
+            $cStart = @(Read-SharedLines $fixHostLog).Count
+            Invoke-Ui (Await-UiByName $fixProc.Id 'Start bound task') 'Start (C-F+I)'
+            Start-Sleep -Milliseconds 300
+            $allowC = Find-UiByName $fixProc.Id 'Allow permissions'
+            if ($null -ne $allowC) { Invoke-Ui $allowC 'Allow (C)' }
+            $null = Await-HostLog $fixHostLog '\[calculator-recovery\] REQUEST_RECOVERY' $cStart 15
+            $null = Await-UiEnabled $fixProc.Id 'Verify recovery' 15
+            # Wait for 503 -> 204 retry (2 HTTP attempts)
+            $null = Await-HostLog $fixHostLog 'Webhook delivery success status=204 .* attempts=2' $cStart 15
+            if ($receiver.RequestCount -ne 2) { throw "Scenario C+I expected 2 attempts (503->204), got $($receiver.RequestCount)" }
+            Write-Output "STAGE scenarioC_I_retry_503_204_pass req=$($receiver.RequestCount)"
 
-        # D: Wrong verify while 70 -> rejected, no duplicate webhook
-        $retD = Find-UiByName $fixProc.Id 'Return control'
-        if ($null -ne $retD -and $retD.Current.IsEnabled) { Invoke-Ui $retD 'Return control (D)' }
-        Start-Sleep -Milliseconds 150
-        Invoke-Ui (Await-UiEnabled $fixProc.Id 'Verify recovery' 10) 'Verify while 70 (D)'
-        Start-Sleep -Milliseconds 900
-        if ($receiver.RequestCount -ne 2) { throw "Scenario D sent duplicate webhook: $($receiver.RequestCount)" }
-        Write-Output 'STAGE scenarioD_wrong_verify_dedup_pass req=2'
+            # D: Wrong verify while 70 -> rejected, no duplicate webhook
+            $retD = Find-UiByName $fixProc.Id 'Return control'
+            if ($null -ne $retD -and $retD.Current.IsEnabled) { Invoke-Ui $retD 'Return control (D)' }
+            Start-Sleep -Milliseconds 150
+            Invoke-Ui (Await-UiEnabled $fixProc.Id 'Verify recovery' 10) 'Verify while 70 (D)'
+            $null = Await-HostLog $fixHostLog 'type=VerifyRecovery result=Success' $cStart 10
+            $null = Await-UiEnabled $fixProc.Id 'Verify recovery' 10
+            if ($receiver.RequestCount -ne 2) { throw "Scenario D sent duplicate webhook: $($receiver.RequestCount)" }
+            Write-Output 'STAGE scenarioD_wrong_verify_dedup_pass req=2'
 
-        # E: Clear to 0, Return control only -> still waiting, no duplicate webhook
-        Set-CalcToZero $calcHwnd
-        $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
-        Start-Sleep -Milliseconds 150
-        $retE = Find-UiByName $fixProc.Id 'Return control'
-        if ($null -ne $retE -and $retE.Current.IsEnabled) { Invoke-Ui $retE 'Return control (E)' }
-        Start-Sleep -Milliseconds 600
-        if ($receiver.RequestCount -ne 2) { throw "Scenario E sent duplicate webhook: $($receiver.RequestCount)" }
-        Write-Output 'STAGE scenarioE_return_only_pass req=2'
+            # E: Clear to 0, Return control only -> still waiting, no duplicate webhook
+            Set-CalcToZero $calcHwnd
+            $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
+            Start-Sleep -Milliseconds 150
+            $retE = Find-UiByName $fixProc.Id 'Return control'
+            if ($null -ne $retE -and $retE.Current.IsEnabled) { Invoke-Ui $retE 'Return control (E)' }
+            $null = Await-UiEnabled $fixProc.Id 'Verify recovery' 10
+            if ($receiver.RequestCount -ne 2) { throw "Scenario E sent duplicate webhook: $($receiver.RequestCount)" }
+            Write-Output 'STAGE scenarioE_return_only_pass req=2'
 
-        # F: Explicit Verify -> same coroutine resumes -> 0 -> 7
-        Invoke-Ui (Await-UiEnabled $fixProc.Id 'Verify recovery' 10) 'Verify recovery (F)'
-        $fRet = Await-HostLog $fixHostLog '\[calculator-recovery\] RECOVERY_RETURNED status=resolved' $cStart 20
-        $fDone = Await-HostLog $fixHostLog '\[calculator-recovery\] CONFIRMED display=7' $cStart 25
-        Start-Sleep -Milliseconds 250
-        if ((Get-CalcDisplayUia $calcHwnd) -notmatch '7$') { throw 'Scenario F Calculator did not reach 7' }
-        $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
-        Start-Sleep -Milliseconds 150
-        Invoke-Ui (Await-UiByName $fixProc.Id 'Stop instance') 'Stop (F)'
-        $null = Await-UiByName $fixProc.Id '无运行实例' 15
-        Write-Output "STAGE scenarioF_recovery_confirmed_pass ret='$fRet' done='$fDone' req=$($receiver.RequestCount)"
+            # F: Explicit Verify -> same coroutine resumes -> 0 -> 7
+            Invoke-Ui (Await-UiEnabled $fixProc.Id 'Verify recovery' 10) 'Verify recovery (F)'
+            $fRet = Await-HostLog $fixHostLog '\[calculator-recovery\] RECOVERY_RETURNED status=resolved' $cStart 20
+            $fDone = Await-HostLog $fixHostLog '\[calculator-recovery\] CONFIRMED display=7' $cStart 25
+            Start-Sleep -Milliseconds 250
+            if ((Get-CalcDisplayUia $calcHwnd) -notmatch '7$') { throw 'Scenario F Calculator did not reach 7' }
+            $null = [Webhook5D04Native]::SetForegroundWindow($fixHwnd)
+            Start-Sleep -Milliseconds 150
+            Invoke-Ui (Await-UiByName $fixProc.Id 'Stop instance') 'Stop (F)'
+            $null = Await-UiByName $fixProc.Id '无运行实例' 15
+            Write-Output "STAGE scenarioF_recovery_confirmed_pass ret='$fRet' done='$fDone' req=$($receiver.RequestCount)"
 
-        # Scenarios G + N: New independent incident + Stop while HTTP POST #3 is held in-flight
+        }
+        # N and Q each own a separate incident and a separate response gate.
         $receiver.EnqueueStatus(204)
         $receiver.ArmHoldNext()
         Set-CalcTo70 $calcHwnd
@@ -658,21 +674,38 @@ try {
         Start-Sleep -Milliseconds 150
         $gStart = @(Read-SharedLines $fixHostLog).Count
         Invoke-Ui (Await-UiByName $fixProc.Id 'Start bound task') 'Start (G+N)'
-        Start-Sleep -Milliseconds 300
-        $allowG = Find-UiByName $fixProc.Id 'Allow permissions'
-        if ($null -ne $allowG) { Invoke-Ui $allowG 'Allow (G)' }
+        if ($OnlyNQ) { Invoke-Ui (Await-UiByName $fixProc.Id 'Allow permissions') 'Allow (N)' }
         $null = Await-HostLog $fixHostLog '\[calculator-recovery\] REQUEST_RECOVERY' $gStart 15
         $null = Await-UiEnabled $fixProc.Id 'Verify recovery' 15
-        if (-not $receiver.WaitHoldEntered(10000)) { throw 'Scenario G+N timed out waiting for POST #3 to arrive in-flight' }
-        # Stop task WHILE HTTP POST #3 is still held in-flight!
+        if (!$receiver.WaitHoldEntered(10000)) { throw 'N missing held POST' }
         Invoke-Ui (Await-UiByName $fixProc.Id 'Stop instance') 'Stop while HTTP held (N)'
-        $null = Await-UiByName $fixProc.Id '无运行实例' 15
+        $null = Await-UiByName $fixProc.Id '无运行实例' 10
+        $null = Await-HostLog $fixHostLog 'stopped stop_count=1' $gStart 5
+        $nHeld = $receiver.IsHeld
+        if (!$nHeld -or ((Read-SharedLines $fixHostLog | Select-Object -Skip $gStart) -match 'Webhook (delivery|attempt) ')) {
+            throw 'N HTTP ended before stop'
+        }
         $receiver.ReleaseHold()
-        Start-Sleep -Milliseconds 300
-        if ($receiver.RequestCount -ne 3) { throw "Scenario G+N expected 3 total requests, got $($receiver.RequestCount)" }
-        Write-Output "STAGE scenarioG_N_new_incident_inflight_stop_pass req=$($receiver.RequestCount)"
+        $nFinal = Await-HostLog $fixHostLog 'Webhook delivery success status=204 .* attempts=1' $gStart 10
+        Write-Output "STAGE N stopped_while_held=$nHeld result=$nFinal"
+
+        Invoke-Ui (Await-UiByName $fixProc.Id 'Return control') 'Return control (Q)'
+        $null = Await-UiByName $fixProc.Id '自动化可用' 10
+        $receiver.ArmHoldNext()
+        $qStart = @(Read-SharedLines $fixHostLog).Count
+        Invoke-Ui (Await-UiByName $fixProc.Id 'Start bound task') 'Start (Q)'
+        $null = Await-HostLog $fixHostLog '\[calculator-recovery\] REQUEST_RECOVERY' $qStart 15
+        $null = Await-UiEnabled $fixProc.Id 'Verify recovery' 15
+        if (!$receiver.WaitHoldEntered(10000) -or !$receiver.IsHeld) { throw 'Q missing held POST' }
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        if (![Webhook5D04Native]::PostMessage($fixHwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) { throw 'Q WM_CLOSE failed' }
+        if (!$fixProc.WaitForExit(15000)) { throw 'Q host exceeded shutdown budget' }
+        $qCloseMs = $timer.ElapsedMilliseconds
+        $fixProc.WaitForExit()
+        $qFinal = Await-HostLog $fixHostLog 'Webhook delivery host_cancelled status=\(null\) .* attempts=1' $qStart 5
+        if (!$receiver.IsHeld -or $fixProc.ExitCode -ne 0) { throw 'Q response released or host failed' }
+        Write-Output "STAGE Q closeMs=$qCloseMs held=True result=$qFinal"
     } finally {
-        # Scenario Q: Clean close while Webhook is still enabled
         if (-not $fixProc.HasExited) {
             if ($fixHwnd -ne [IntPtr]::Zero) { [Webhook5D04Native]::PostMessage($fixHwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
             else { $fixProc.CloseMainWindow() | Out-Null }
@@ -688,77 +721,82 @@ try {
     # Inherits RUG_WEBHOOK_TEST_CERT_SHA256 -> self-signed cert MUST be rejected (0 new requests)
     # =========================================================================
     $formalReqBefore = $receiver.RequestCount
-    $formArea = [System.IO.Path]::Combine($runRoot, 'formal')
-    $formPlugins = [System.IO.Path]::Combine($formArea, 'plugins')
-    $formPluginDir = [System.IO.Path]::Combine($formPlugins, 'calculator_recovery')
-    $formTraces = [System.IO.Path]::Combine($formArea, 'traces')
-    $formRecords = [System.IO.Path]::Combine($formArea, 'records')
-    $formAnomalies = [System.IO.Path]::Combine($formArea, 'anomalies')
-    $formAppData = [System.IO.Path]::Combine($formArea, 'appdata')
-    foreach ($d in @($formPluginDir, $formTraces, $formRecords, $formAnomalies, $formAppData)) {
-        [System.IO.Directory]::CreateDirectory($d) | Out-Null
-    }
-    foreach ($f in (Get-ChildItem -Path $srcPluginDir -File)) {
-        [System.IO.File]::Copy($f.FullName, [System.IO.Path]::Combine($formPluginDir, $f.Name), $true)
-    }
-    $formHostLog = [System.IO.Path]::Combine($formArea, 'host.log')
-    $formHostErr = [System.IO.Path]::Combine($formArea, 'host.err.log')
-
-    $env:RUG_PLUGINS_ROOT = $formPlugins
-    $env:RUG_TRACE_ROOT = $formTraces
-    $env:RUG_CHECKPOINT_ROOT = $formRecords
-    $env:RUG_ANOMALY_ROOT = $formAnomalies
-    $env:LocalSettingsOptions__ApplicationDataFolder = $formAppData
-    $env:RUG_EXACT_BOUND_CAPTURE = '1'
-    $env:RUG_WEBHOOK_TEST_CERT_SHA256 = $receiver.CertSha256
-
-    $formProc = Start-Process -FilePath $formalUiExe -WorkingDirectory $formalUiDir -RedirectStandardOutput $formHostLog -RedirectStandardError $formHostErr -PassThru
-    $formHwnd = [IntPtr]::Zero
-    try {
-        $fEl = Get-MainUiWindow $formProc.Id
-        $formHwnd = [IntPtr]$fEl.Current.NativeWindowHandle
-        $null = [Webhook5D04Native]::SetWindowPos($formHwnd, [IntPtr]::Zero, 660, 120, 0, 0, 0x0041)
-        Start-Sleep -Milliseconds 300
-        $null = Await-UiByName $formProc.Id '监控中 · Windows Calculator recovery loop' 20
-        Bind-Calculator $formProc.Id $formHwnd $calcHwnd
-        Configure-WebhookUi $formProc.Id $formHwnd $receiver.Url $false
-        Set-CalcTo70 $calcHwnd
-        $null = [Webhook5D04Native]::SetForegroundWindow($formHwnd)
-        Start-Sleep -Milliseconds 150
-        (Await-UiByName $formProc.Id 'Windows Calculator recovery loop').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $rStart = @(Read-SharedLines $formHostLog).Count
-        Invoke-Ui (Await-UiByName $formProc.Id 'Start bound task') 'Start (R formal)'
-        Invoke-Ui (Await-UiByName $formProc.Id 'Allow permissions') 'Allow (R formal)'
-        $null = Await-HostLog $formHostLog '\[calculator-recovery\] REQUEST_RECOVERY' $rStart 15
-        $null = Await-UiEnabled $formProc.Id 'Verify recovery' 15
-        $null = Await-HostLog $formHostLog 'Webhook delivery' $rStart 15
-        $formalNewReqs = $receiver.RequestCount - $formalReqBefore
-        if ($formalNewReqs -ne 0) { throw "Scenario R formal build sent $formalNewReqs accepted requests to self-signed cert!" }
-        Invoke-Ui (Await-UiByName $formProc.Id 'Stop instance') 'Stop (R formal)'
-        $null = Await-UiByName $formProc.Id '无运行实例' 15
-        Write-Output "STAGE scenarioR_formal_tls_reject_pass formalNewReqs=$formalNewReqs"
-    } finally {
-        if (-not $formProc.HasExited) {
-            if ($formHwnd -ne [IntPtr]::Zero) { [Webhook5D04Native]::PostMessage($formHwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
-            else { $formProc.CloseMainWindow() | Out-Null }
-            if (-not $formProc.WaitForExit(15000)) { try { $formProc.Kill($true) } catch {}; $formProc.WaitForExit(5000) | Out-Null }
+    if (!$OnlyNQ) {
+        $formArea = [System.IO.Path]::Combine($runRoot, 'formal')
+        $formPlugins = [System.IO.Path]::Combine($formArea, 'plugins')
+        $formPluginDir = [System.IO.Path]::Combine($formPlugins, 'calculator_recovery')
+        $formTraces = [System.IO.Path]::Combine($formArea, 'traces')
+        $formRecords = [System.IO.Path]::Combine($formArea, 'records')
+        $formAnomalies = [System.IO.Path]::Combine($formArea, 'anomalies')
+        $formAppData = [System.IO.Path]::Combine($formArea, 'appdata')
+        foreach ($d in @($formPluginDir, $formTraces, $formRecords, $formAnomalies, $formAppData)) {
+            [System.IO.Directory]::CreateDirectory($d) | Out-Null
         }
-        $formalExit = $formProc.ExitCode
-        $formProc.Dispose()
-        Write-Output "STAGE formal_host_exit code=$formalExit"
-    }
+        foreach ($f in (Get-ChildItem -Path $srcPluginDir -File)) {
+            [System.IO.File]::Copy($f.FullName, [System.IO.Path]::Combine($formPluginDir, $f.Name), $true)
+        }
+        $formHostLog = [System.IO.Path]::Combine($formArea, 'host.log')
+        $formHostErr = [System.IO.Path]::Combine($formArea, 'host.err.log')
 
+        $env:RUG_PLUGINS_ROOT = $formPlugins
+        $env:RUG_TRACE_ROOT = $formTraces
+        $env:RUG_CHECKPOINT_ROOT = $formRecords
+        $env:RUG_ANOMALY_ROOT = $formAnomalies
+        $env:LocalSettingsOptions__ApplicationDataFolder = $formAppData
+        $env:RUG_EXACT_BOUND_CAPTURE = '1'
+        $env:RUG_WEBHOOK_TEST_CERT_SHA256 = $receiver.CertSha256
+
+        $formProc = Start-Process -FilePath $formalUiExe -WorkingDirectory $formalUiDir -RedirectStandardOutput $formHostLog -RedirectStandardError $formHostErr -PassThru
+        $formHwnd = [IntPtr]::Zero
+        try {
+            $fEl = Get-MainUiWindow $formProc.Id
+            $formHwnd = [IntPtr]$fEl.Current.NativeWindowHandle
+            $null = [Webhook5D04Native]::SetWindowPos($formHwnd, [IntPtr]::Zero, 660, 120, 0, 0, 0x0041)
+            Start-Sleep -Milliseconds 300
+            $null = Await-UiByName $formProc.Id '监控中 · Windows Calculator recovery loop' 20
+            Bind-Calculator $formProc.Id $formHwnd $calcHwnd
+            Configure-WebhookUi $formProc.Id $formHwnd $receiver.Url $false
+            Set-CalcTo70 $calcHwnd
+            $null = [Webhook5D04Native]::SetForegroundWindow($formHwnd)
+            Start-Sleep -Milliseconds 150
+            (Await-UiByName $formProc.Id 'Windows Calculator recovery loop').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $rStart = @(Read-SharedLines $formHostLog).Count
+            Invoke-Ui (Await-UiByName $formProc.Id 'Start bound task') 'Start (R formal)'
+            Invoke-Ui (Await-UiByName $formProc.Id 'Allow permissions') 'Allow (R formal)'
+            $null = Await-HostLog $formHostLog '\[calculator-recovery\] REQUEST_RECOVERY' $rStart 15
+            $null = Await-UiEnabled $formProc.Id 'Verify recovery' 15
+            $null = Await-HostLog $formHostLog 'Webhook delivery transport_failed status=\(null\)' $rStart 15
+            $formalNewReqs = $receiver.RequestCount - $formalReqBefore
+            if ($formalNewReqs -ne 0) { throw "Scenario R formal build sent $formalNewReqs accepted requests to self-signed cert!" }
+            Invoke-Ui (Await-UiByName $formProc.Id 'Stop instance') 'Stop (R formal)'
+            $null = Await-UiByName $formProc.Id '无运行实例' 15
+            Write-Output "STAGE scenarioR_formal_tls_reject_pass formalNewReqs=$formalNewReqs"
+        } finally {
+            if (-not $formProc.HasExited) {
+                if ($formHwnd -ne [IntPtr]::Zero) { [Webhook5D04Native]::PostMessage($formHwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+                else { $formProc.CloseMainWindow() | Out-Null }
+                if (-not $formProc.WaitForExit(15000)) { try { $formProc.Kill($true) } catch {}; $formProc.WaitForExit(5000) | Out-Null }
+            }
+            $formalExit = $formProc.ExitCode
+            $formProc.Dispose()
+            Write-Output "STAGE formal_host_exit code=$formalExit"
+        }
+
+    }
     # Save receiver requests & run metadata
     $reqSnapshot = $receiver.SnapshotRequests()
     $reqJson = ($reqSnapshot | ConvertTo-Json -Depth 6)
     [System.IO.File]::WriteAllText([System.IO.Path]::Combine($runRoot, 'receiver-requests.json'), $reqJson + "`n", $utf8NoBom)
     $metaObj = [ordered]@{
         runName = $RunName
+        mode = if ($OnlyNQ) { 'NQ' } else { 'Full' }
+        nHeldAtStop = $nHeld
+        qCloseMs = $qCloseMs
         fixtureExitCode = $fixtureExit
-        formalExitCode = $formalExit
+        formalExitCode = if (!$OnlyNQ) { $formalExit }
         fixtureUiaActions = $fixtureUiaActions
         receiverRequestCount = @($reqSnapshot).Count
-        formalNewRequests = ($receiver.RequestCount - $formalReqBefore)
+        formalNewRequests = if (!$OnlyNQ) { $receiver.RequestCount - $formalReqBefore }
         certSha256 = $receiver.CertSha256
     }
     [System.IO.File]::WriteAllText([System.IO.Path]::Combine($runRoot, 'run-meta.json'), ($metaObj | ConvertTo-Json -Depth 4) + "`n", $utf8NoBom)

@@ -160,6 +160,13 @@ locals and explicit result tables; frozen mainline; missing/false validators;
 Fake suggestions, timeouts/late results; Stop versus advice/validation/native
 work; concurrent/deduplicated continuation; identities/grants/target/reload;
 planned handoff, new epoch and unchanged unexpected takeover; repeated cleanup.
+The [5D-04 matrix](RecoveryTests.CalculatorWebhook.cs#function:RunCalculatorWebhookMatrixAsync)
+uses real Lua and loopback HTTPS with controlled frames and input. K expires the request
+deadline, L waits for the retry timer, N/O release held responses after Stop/recovery,
+Q disposes the scheduler with HTTP blocked, and S replaces the host. Run
+`tests/Rug.UI.Core.Script.Tests/bin/x64/Release/net10.0/Rug.UI.Core.Script.Tests.exe --recovery-tests`
+or substitute Debug. [Desktop evidence and commands](../../docs/phase5/5D-04.md)
+are separate from this suite.
 `--recovery-native` uses real Rug.Core/PostMessage, production RawInputEventSource
 and a self-owned red/green window with fresh WGC validation and PNG/JSON. The host
 changes its panel; this does not count as human acceptance. `--recovery-ui` adds
