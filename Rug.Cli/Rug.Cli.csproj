@@ -13,15 +13,8 @@
     <ProjectReference Include="../Rug.UI.Core/Rug.UI.Core.csproj" />
   </ItemGroup>
 
-  <!-- Deploy Windows x64 native Rug.Core.dll and its OpenCV/image runtime DLLs side-by-side
-       with rug.exe so the CLI runs from an independent output or publish directory.
-       Excludes test-only native probe DLLs (Rug.Native*.dll). -->
-  <ItemGroup Condition="('$(Platform)' == 'x64' or '$(Platform)' == 'AnyCPU') and Exists('$(MSBuildThisFileDirectory)..\x64\$(Configuration)\')">
-    <Content Include="$(MSBuildThisFileDirectory)..\x64\$(Configuration)\*.dll"
-             Exclude="$(MSBuildThisFileDirectory)..\x64\$(Configuration)\Rug.Native*.dll"
-             Link="%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest"
-             CopyToPublishDirectory="PreserveNewest"
-             Visible="false" />
-  </ItemGroup>
+  <PropertyGroup>
+    <RugRequireNativeRuntime>true</RugRequireNativeRuntime>
+  </PropertyGroup>
+  <Import Project="..\Rug.Core\Rug.NativeDeps.targets" />
 </Project>

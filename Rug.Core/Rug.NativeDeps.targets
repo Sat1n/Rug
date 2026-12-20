@@ -1,0 +1,80 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- ===========================================================================
+       Shared managed native-runtime deployment target (5-AC-01)
+
+       Consumes the exact manifest emitted by Rug.Core (Rug.Core.runtime-deps.txt)
+       so Rug.Cli, Rug.UI, Rug.Cli.Tests, and Rug.Core.CSharp.Tests all deploy the
+       same verified, configuration-matched native DLL set on build and publish
+       without copying unrelated, test-probe, or opposite-configuration DLLs.
+       ======================================================================== -->
+  <PropertyGroup>
+    <RugNativePlatform Condition="'$(RugNativePlatform)' == '' and ('$(Platform)' == 'x64' or '$(Platform)' == 'AnyCPU' or '$(Platform)' == '')">x64</RugNativePlatform>
+    <RugNativePlatform Condition="'$(RugNativePlatform)' == ''">$(Platform)</RugNativePlatform>
+    <RugNativeOutputDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\$(RugNativePlatform)\$(Configuration)\'))</RugNativeOutputDir>
+    <RugNativeManifestPath>$(RugNativeOutputDir)Rug.Core.runtime-deps.txt</RugNativeManifestPath>
+    <RugRequireNativeRuntime Condition="'$(RugRequireNativeRuntime)' == ''">false</RugRequireNativeRuntime>
+  </PropertyGroup>
+
+  <Target Name="ResolveRugNativeRuntimeContent"
+          BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems;ComputeFilesToPublish"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(RugRequireNativeRuntime)' == 'true' and '$(RugSkipNativeRuntimeCheck)' != 'true' and ('$(RugNativePlatform)' == 'x64' or Exists('$(RugNativeManifestPath)'))">
+
+    <Error Condition="!Exists('$(RugNativeManifestPath)')"
+           Code="RUG5AC01"
+           Text="Native runtime manifest '$(RugNativeManifestPath)' was not found. Build Rug.Core\Rug.Core.vcxproj for '$(Configuration)|$(RugNativePlatform)' first (or pass -p:RugSkipNativeRuntimeCheck=true for pure-managed checks)." />
+
+    <ReadLinesFromFile File="$(RugNativeManifestPath)">
+      <Output TaskParameter="Lines" ItemName="_RugRawNativeManifestLine" />
+    </ReadLinesFromFile>
+
+    <ItemGroup>
+      <_RugNativeDllName Include="@(_RugRawNativeManifestLine)" Condition="'%(Identity)' != ''" />
+      <_RugMissingNativeDll Include="@(_RugNativeDllName)"
+                            Condition="!Exists('$(RugNativeOutputDir)%(Identity)')" />
+      <_RugWrongConfigNativeDll Include="@(_RugNativeDllName)"
+                                Condition="'$(Configuration)' == 'Debug' and ('%(Identity)' == 'opencv_world4.dll' or '%(Identity)' == 'yaml-cpp.dll' or '%(Identity)' == 'libpng16.dll' or '%(Identity)' == 'z.dll')" />
+      <_RugWrongConfigNativeDll Include="@(_RugNativeDllName)"
+                                Condition="'$(Configuration)' != 'Debug' and ('%(Identity)' == 'opencv_world4d.dll' or '%(Identity)' == 'yaml-cppd.dll' or '%(Identity)' == 'libpng16d.dll' or '%(Identity)' == 'zd.dll')" />
+    </ItemGroup>
+
+    <Error Condition="'@(_RugNativeDllName)' == ''"
+           Code="RUG5AC01"
+           Text="Native runtime manifest '$(RugNativeManifestPath)' is empty. Rebuild Rug.Core\Rug.Core.vcxproj for '$(Configuration)|$(RugNativePlatform)'." />
+
+    <Error Condition="!Exists('$(RugNativeOutputDir)Rug.Core.dll')"
+           Code="RUG5AC01"
+           Text="Required native binary '$(RugNativeOutputDir)Rug.Core.dll' is missing. Build Rug.Core\Rug.Core.vcxproj for '$(Configuration)|$(RugNativePlatform)' first." />
+
+    <Error Condition="'@(_RugMissingNativeDll)' != ''"
+           Code="RUG5AC01"
+           Text="Native runtime DLL(s) listed in '$(RugNativeManifestPath)' are missing from '$(RugNativeOutputDir)': @(_RugMissingNativeDll, ', '). Rebuild Rug.Core\Rug.Core.vcxproj." />
+
+    <Error Condition="'@(_RugWrongConfigNativeDll)' != ''"
+           Code="RUG5AC01"
+           Text="Configuration mismatch detected in '$(RugNativeManifestPath)' for '$(Configuration)|$(RugNativePlatform)': @(_RugWrongConfigNativeDll, ', ')." />
+
+    <ItemGroup>
+      <Content Include="@(_RugNativeDllName->'$(RugNativeOutputDir)%(Identity)')">
+        <Link>%(Filename)%(Extension)</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <Visible>false</Visible>
+      </Content>
+    </ItemGroup>
+  </Target>
+
+  <!-- Self-heal incremental builds by removing any stale test-probe, extraneous, or
+       opposite-configuration native DLLs left over in $(OutDir) from prior builds. -->
+  <Target Name="CleanStaleRugNativeDlls"
+          AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(RugRequireNativeRuntime)' == 'true'">
+    <ItemGroup>
+      <_RugStaleOutDll Include="$(OutDir)Rug.Native*.dll;$(OutDir)spng.dll;$(OutDir)turbojpeg.dll" />
+      <_RugStaleOutDll Include="$(OutDir)opencv_world4.dll;$(OutDir)yaml-cpp.dll;$(OutDir)libpng16.dll;$(OutDir)z.dll"
+                       Condition="'$(Configuration)' == 'Debug'" />
+      <_RugStaleOutDll Include="$(OutDir)opencv_world4d.dll;$(OutDir)yaml-cppd.dll;$(OutDir)libpng16d.dll;$(OutDir)zd.dll"
+                       Condition="'$(Configuration)' != 'Debug'" />
+    </ItemGroup>
+    <Delete Files="@(_RugStaleOutDll)" Condition="'@(_RugStaleOutDll)' != ''" />
+  </Target>
+</Project>

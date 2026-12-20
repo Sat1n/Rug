@@ -71,3 +71,21 @@ WindowsSdkPackageVersion=10.0.22621.57 is the same Windows framework reference t
 .NET 10 already resolved, needed by the older 1.6 build guard; no TFM, native
 prerequisite or other direct production package is upgraded. Actual runtime remains
 10.0.13. See [shutdown contract and final validation](../Rug.UI/Shutdown.md).
+
+## 5-AC-01 SDK policy & native dependency deployment update (2026-12-20)
+
+Historical `10.0.402` verification records above are preserved unchanged. Starting from
+unit `5-AC-01`, root `global.json` selects `.NET SDK 11.0.101` with
+`rollForward: latestFeature` and `allowPrerelease: false` (blocking SDK 12 and
+prereleases) while keeping all target frameworks (`net10.0` /
+`net10.0-windows10.0.22621.0`), Windows App SDK (`1.6.240829007`), OpenCV (`4.12.0`),
+and ONNX Runtime unchanged.
+
+Native `Rug.Core` builds now output to the unified `$(Platform)\$(Configuration)\`
+directory, deploy the exact configuration-matched vcpkg runtime DLLs (plus optional
+ONNX Runtime DLLs) and emit `Rug.Core.runtime-deps.txt`. Managed consumers
+(`Rug.Cli`, `Rug.UI`, `Rug.Core.CSharp.Tests`) import `Rug.Core/Rug.NativeDeps.targets`
+so both `build` and `publish` / `publish --no-build` deploy the exact same verified
+runtime set with no manual `PATH` workaround. Run
+`.\tests\verify-5ac01-build.ps1 -Configuration Debug|Release` to verify. See
+[docs/phase5/5-AC-01.md](../docs/phase5/5-AC-01.md).

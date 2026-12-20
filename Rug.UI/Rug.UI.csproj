@@ -96,18 +96,12 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Native Rug.Core.dll + its dependency DLLs (opencv_world, yaml-cpp, onnxruntime)
-       are produced by the Rug.Core project under ..\$(Platform)\$(Configuration)\.
-       Include them as Content so they land next to the app (Unpackaged run) AND
-       inside the MSIX package (Packaged run), letting P/Invoke resolve at runtime.
-       Build Rug.Core for the matching platform first. -->
-  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\$(Platform)\$(Configuration)\')">
-    <Content Include="$(MSBuildThisFileDirectory)..\$(Platform)\$(Configuration)\*.dll"
-             Link="%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest"
-             CopyToPublishDirectory="PreserveNewest"
-             Visible="false" />
-  </ItemGroup>
+  <!-- Native Rug.Core.dll + its verified configuration-matched runtime DLLs are
+       imported via the shared manifest target (Rug.Core\Rug.NativeDeps.targets). -->
+  <PropertyGroup>
+    <RugRequireNativeRuntime>true</RugRequireNativeRuntime>
+  </PropertyGroup>
+  <Import Project="..\Rug.Core\Rug.NativeDeps.targets" />
 
   <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <ProjectCapability Include="Msix" />

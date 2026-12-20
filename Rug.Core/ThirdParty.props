@@ -2,20 +2,20 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
   <!-- ===========================================================================
-       Rug.Core third-party wiring (Task 1.3.1)
+       Rug.Core third-party wiring & deterministic runtime DLL deployment (5-AC-01)
 
-       OpenCV       : provided by vcpkg manifest mode (see vcpkg.json). The vcpkg
-                      MSBuild integration adds OpenCV's include/lib dirs and copies
-                      its DLLs automatically; here we only flip on the RUG_HAS_OPENCV
-                      code guard.
+       OpenCV / yaml-cpp : provided by vcpkg manifest mode under vcpkg_installed\.
+                           Rather than relying on machine-global `vcpkg integrate
+                           install`, include/lib paths AND the exact non-system
+                           runtime DLLs (direct + transitive imports) are wired
+                           explicitly per configuration (Debug vs Release) and
+                           recorded in $(OutDir)Rug.Core.runtime-deps.txt so all
+                           managed consumers deploy the exact same artifact set.
 
-       ONNX Runtime : prebuilt (official release zip). Set the ONNXRUNTIME_ROOT
-                      environment variable (or pass /p:ONNXRUNTIME_ROOT=...) to the
-                      unzipped folder, which must contain include\ and lib\. When it
-                      is set, RUG_HAS_ONNX is enabled and the headers/libs are wired
-                      in; otherwise the Paddle/ONNX path stays compiled out and
-                      Rug.Core builds with WinRT + OpenCV only. At runtime,
-                      onnxruntime.dll must sit next to Rug.Core.dll (or be on PATH).
+       ONNX Runtime      : prebuilt (official release zip). Set ONNXRUNTIME_ROOT
+                           (env var or /p:ONNXRUNTIME_ROOT=...) to enable
+                           RUG_HAS_ONNX and include onnxruntime*.dll in the
+                           deployed runtime set.
        ======================================================================== -->
 
   <!-- OpenCV guard: always on (vcpkg supplies the library via manifest mode). -->
@@ -25,31 +25,53 @@
     </ClCompile>
   </ItemDefinitionGroup>
 
-  <!-- vcpkg paths: wire OpenCV + yaml-cpp include/lib EXPLICITLY rather than
-       relying on the global vcpkg MSBuild integration to inject them. Install
-       root is vcpkg_installed\ (set in the vcxproj); packages land under
-       vcpkg_installed\<triplet>\. Note OpenCV headers live in include\opencv4,
-       and debug libs in debug\lib (opencv_world4d / yaml-cppd). -->
   <PropertyGroup>
     <RugVcpkgTripletDir Condition="'$(RugVcpkgTripletDir)' == ''">$(MSBuildThisFileDirectory)vcpkg_installed\$(VcpkgTriplet)\</RugVcpkgTripletDir>
+    <RugVcpkgBinDir Condition="'$(Configuration)' == 'Debug'">$(RugVcpkgTripletDir)debug\bin\</RugVcpkgBinDir>
+    <RugVcpkgBinDir Condition="'$(Configuration)' != 'Debug'">$(RugVcpkgTripletDir)bin\</RugVcpkgBinDir>
+    <RugCoreRuntimeDepsManifest>$(OutDir)Rug.Core.runtime-deps.txt</RugCoreRuntimeDepsManifest>
   </PropertyGroup>
+
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(RugVcpkgTripletDir)include;$(RugVcpkgTripletDir)include\opencv4;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
+
   <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">
     <Link>
       <AdditionalLibraryDirectories>$(RugVcpkgTripletDir)debug\lib;$(RugVcpkgTripletDir)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>opencv_world4d.lib;yaml-cppd.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
+
   <ItemDefinitionGroup Condition="'$(Configuration)' != 'Debug'">
     <Link>
       <AdditionalLibraryDirectories>$(RugVcpkgTripletDir)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>opencv_world4.lib;yaml-cpp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
+
+  <!-- Exact non-system vcpkg runtime DLLs required by Rug.Core.dll (direct + transitive):
+       Debug:   opencv_world4d.dll, yaml-cppd.dll, libpng16d.dll, zd.dll, jpeg62.dll
+       Release: opencv_world4.dll,  yaml-cpp.dll,  libpng16.dll,  z.dll,  jpeg62.dll -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <RugRequiredVcpkgDll Include="opencv_world4d.dll" />
+    <RugRequiredVcpkgDll Include="yaml-cppd.dll" />
+    <RugRequiredVcpkgDll Include="libpng16d.dll" />
+    <RugRequiredVcpkgDll Include="zd.dll" />
+    <RugRequiredVcpkgDll Include="jpeg62.dll" />
+    <RugDisallowedOppositeConfigDll Include="opencv_world4.dll;yaml-cpp.dll;libpng16.dll;z.dll" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <RugRequiredVcpkgDll Include="opencv_world4.dll" />
+    <RugRequiredVcpkgDll Include="yaml-cpp.dll" />
+    <RugRequiredVcpkgDll Include="libpng16.dll" />
+    <RugRequiredVcpkgDll Include="z.dll" />
+    <RugRequiredVcpkgDll Include="jpeg62.dll" />
+    <RugDisallowedOppositeConfigDll Include="opencv_world4d.dll;yaml-cppd.dll;libpng16d.dll;zd.dll" />
+  </ItemGroup>
 
   <!-- ONNX Runtime (prebuilt): only wired when ONNXRUNTIME_ROOT is provided. -->
   <PropertyGroup Condition="'$(ONNXRUNTIME_ROOT)' != ''">
@@ -66,11 +88,74 @@
       <AdditionalLibraryDirectories>$(RugOnnxLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>onnxruntime.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
-    <PostBuildEvent>
-      <Command>if exist "$(RugOnnxLibDir)\onnxruntime.dll" copy /Y "$(RugOnnxLibDir)\onnxruntime.dll" "$(OutDir)" &gt;nul
-if exist "$(RugOnnxLibDir)\onnxruntime_providers_shared.dll" copy /Y "$(RugOnnxLibDir)\onnxruntime_providers_shared.dll" "$(OutDir)" &gt;nul</Command>
-      <Message>Copying ONNX Runtime DLLs to $(OutDir)</Message>
-    </PostBuildEvent>
   </ItemDefinitionGroup>
+
+  <!-- Deploy exact required runtime DLLs to $(OutDir) and emit Rug.Core.runtime-deps.txt.
+       Runs on both clean and incremental builds (AfterTargets=Build) so managed projects
+       can always consume a verified, configuration-matched native dependency set. -->
+  <Target Name="DeployRugCoreRuntimeDependencies"
+          AfterTargets="Build"
+          Condition="'$(ConfigurationType)' == 'DynamicLibrary'">
+    <ItemGroup>
+      <_RugMissingVcpkgDll Include="@(RugRequiredVcpkgDll)"
+                           Condition="!Exists('$(RugVcpkgBinDir)%(Identity)')" />
+      <_RugVcpkgDllSource Include="@(RugRequiredVcpkgDll->'$(RugVcpkgBinDir)%(Identity)')" />
+      <_RugOppositeStaleDll Include="@(RugDisallowedOppositeConfigDll->'$(OutDir)%(Identity)')"
+                            Condition="Exists('$(OutDir)%(Identity)')" />
+    </ItemGroup>
+
+    <Error Condition="'@(_RugMissingVcpkgDll)' != ''"
+           Code="RUG5AC01"
+           Text="Missing required $(Configuration) vcpkg runtime DLL(s) under '$(RugVcpkgBinDir)': @(_RugMissingVcpkgDll, ', '). Restore vcpkg dependencies for triplet '$(VcpkgTriplet)' before building Rug.Core." />
+
+    <Error Condition="'$(ONNXRUNTIME_ROOT)' != '' and !Exists('$(RugOnnxLibDir)\onnxruntime.dll')"
+           Code="RUG5AC01"
+           Text="ONNXRUNTIME_ROOT is set to '$(ONNXRUNTIME_ROOT)', but '$(RugOnnxLibDir)\onnxruntime.dll' was not found." />
+
+    <!-- Remove any opposite-configuration DLLs that could cause Debug/Release mixing. -->
+    <Delete Files="@(_RugOppositeStaleDll)" Condition="'@(_RugOppositeStaleDll)' != ''" />
+
+    <Copy SourceFiles="@(_RugVcpkgDllSource)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true" />
+
+    <Copy SourceFiles="$(RugOnnxLibDir)\onnxruntime.dll"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true"
+          Condition="'$(ONNXRUNTIME_ROOT)' != ''" />
+
+    <Copy SourceFiles="$(RugOnnxLibDir)\onnxruntime_providers_shared.dll"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true"
+          Condition="'$(ONNXRUNTIME_ROOT)' != '' and Exists('$(RugOnnxLibDir)\onnxruntime_providers_shared.dll')" />
+
+    <ItemGroup>
+      <_RugManifestLine Include="Rug.Core.dll" />
+      <_RugManifestLine Include="@(RugRequiredVcpkgDll)" />
+      <_RugManifestLine Include="onnxruntime.dll"
+                        Condition="'$(ONNXRUNTIME_ROOT)' != ''" />
+      <_RugManifestLine Include="onnxruntime_providers_shared.dll"
+                        Condition="'$(ONNXRUNTIME_ROOT)' != '' and Exists('$(RugOnnxLibDir)\onnxruntime_providers_shared.dll')" />
+    </ItemGroup>
+
+    <WriteLinesToFile File="$(RugCoreRuntimeDepsManifest)"
+                      Lines="@(_RugManifestLine)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true"
+                      Encoding="UTF-8" />
+
+    <Message Importance="Normal"
+             Text="Rug.Core ($(Configuration)|$(Platform)) deployed runtime dependencies: @(_RugManifestLine, ', ')" />
+  </Target>
+
+  <Target Name="CleanRugCoreRuntimeDependencies"
+          AfterTargets="Clean"
+          Condition="'$(ConfigurationType)' == 'DynamicLibrary'">
+    <ItemGroup>
+      <_RugCleanDeployed Include="@(RugRequiredVcpkgDll->'$(OutDir)%(Identity)')" />
+      <_RugCleanDeployed Include="$(OutDir)onnxruntime.dll;$(OutDir)onnxruntime_providers_shared.dll;$(RugCoreRuntimeDepsManifest)" />
+    </ItemGroup>
+    <Delete Files="@(_RugCleanDeployed)" />
+  </Target>
 
 </Project>
