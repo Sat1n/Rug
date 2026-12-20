@@ -52,26 +52,8 @@
     </Link>
   </ItemDefinitionGroup>
 
-  <!-- Exact non-system vcpkg runtime DLLs required by Rug.Core.dll (direct + transitive):
-       Debug:   opencv_world4d.dll, yaml-cppd.dll, libpng16d.dll, zd.dll, jpeg62.dll
-       Release: opencv_world4.dll,  yaml-cpp.dll,  libpng16.dll,  z.dll,  jpeg62.dll -->
-  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <RugRequiredVcpkgDll Include="opencv_world4d.dll" />
-    <RugRequiredVcpkgDll Include="yaml-cppd.dll" />
-    <RugRequiredVcpkgDll Include="libpng16d.dll" />
-    <RugRequiredVcpkgDll Include="zd.dll" />
-    <RugRequiredVcpkgDll Include="jpeg62.dll" />
-    <RugDisallowedOppositeConfigDll Include="opencv_world4.dll;yaml-cpp.dll;libpng16.dll;z.dll" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-    <RugRequiredVcpkgDll Include="opencv_world4.dll" />
-    <RugRequiredVcpkgDll Include="yaml-cpp.dll" />
-    <RugRequiredVcpkgDll Include="libpng16.dll" />
-    <RugRequiredVcpkgDll Include="z.dll" />
-    <RugRequiredVcpkgDll Include="jpeg62.dll" />
-    <RugDisallowedOppositeConfigDll Include="opencv_world4d.dll;yaml-cppd.dll;libpng16d.dll;zd.dll" />
-  </ItemGroup>
+  <!-- Shared single source of truth for configuration-matched native runtime DLLs. -->
+  <Import Project="$(MSBuildThisFileDirectory)Rug.NativeDeps.props" />
 
   <!-- ONNX Runtime (prebuilt): only wired when ONNXRUNTIME_ROOT is provided. -->
   <PropertyGroup Condition="'$(ONNXRUNTIME_ROOT)' != ''">

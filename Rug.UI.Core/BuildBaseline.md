@@ -85,7 +85,9 @@ Native `Rug.Core` builds now output to the unified `$(Platform)\$(Configuration)
 directory, deploy the exact configuration-matched vcpkg runtime DLLs (plus optional
 ONNX Runtime DLLs) and emit `Rug.Core.runtime-deps.txt`. Managed consumers
 (`Rug.Cli`, `Rug.UI`, `Rug.Core.CSharp.Tests`) import `Rug.Core/Rug.NativeDeps.targets`
-so both `build` and `publish` / `publish --no-build` deploy the exact same verified
-runtime set with no manual `PATH` workaround. Run
-`.\tests\verify-5ac01-build.ps1 -Configuration Debug|Release` to verify. See
+(sharing `Rug.Core/Rug.NativeDeps.props` with `ThirdParty.props`) to validate manifest
+completeness (`RUG5AC01`) and synchronize managed native DLLs by SHA-256 across `build`,
+`publish`, and `publish --no-build` with no manual `PATH` workaround. Run
+`.\tests\verify-5ac01-build.ps1 -Configuration Debug|Release` and
+`.\tests\verify-5ac01-msbuild-negatives.ps1 -Configuration Debug|Release` to verify. See
 [docs/phase5/5-AC-01.md](../docs/phase5/5-AC-01.md).
