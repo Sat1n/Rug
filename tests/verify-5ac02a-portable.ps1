@@ -748,6 +748,29 @@ Add-Type -AssemblyName System.Drawing
             Start-Sleep -Milliseconds 300
 
             $kEval = Test-McpLiveRevokeDecision -AliveBeforeRevoke $aliveBeforeRevoke -RevokeInvoked $revokeInvoked -LiveExited $liveExited -LiveExitCode $liveExit -LiveStdErr $liveErr -LiveTimedOut $timedOut -LiveForcedKill $forcedKill -ReconnectClassification $reconnClass -RecreatedSessionPassed $recreatedOk
+            $kStruct = [ordered]@{
+                aliveBeforeRevoke       = $aliveBeforeRevoke
+                revokeInvoked           = $revokeInvoked
+                liveExited              = $liveExited
+                liveExitCode            = $liveExit
+                liveStdErr              = $liveErr
+                liveTimedOut            = $timedOut
+                liveForcedKill          = $forcedKill
+                disconnectClass         = $kEval.disconnectClass
+                reconnStarted           = $reconnStarted
+                reconnExited            = $reconnExited
+                reconnExitCode          = $reconnExit
+                reconnStdErr            = $reconnErr
+                reconnTimedOut          = $reconnTimedOut
+                reconnForcedKill        = $reconnForcedKill
+                reconnRespCount         = $reconnRespCount
+                reconnectClassification = $reconnClass
+                recreatedOk             = $recreatedOk
+                desc1                   = $descPath1
+                desc2                   = $descPath2
+                eval                    = $kEval
+            }
+            $null = Save-Log 'scenarioK-mcp-revoked.json' (($kStruct | ConvertTo-Json -Depth 5) + "`n")
             Record-Check 'scenarioK_mcp_revoked' $kEval.ok $liveExit (Save-Log 'scenarioK-mcp-revoked.log' ("aliveBeforeRevoke=$aliveBeforeRevoke`ndisconnectClass=$($kEval.disconnectClass)`nliveExit=$liveExit`nliveErr=$liveErr`nreconnClass=$reconnClass (reconnExit=$reconnExit reconnErr=$reconnErr)`nrecreatedOk=$recreatedOk (desc1=$descPath1 desc2=$descPath2)`neval=" + ($kEval | ConvertTo-Json -Compress) + "`n")) "disconnect=$($kEval.disconnectClass) reconn=$reconnClass recreated=$recreatedOk"
 
             # Scenarios G + H: DevTools bind controlled window -> WGC preview -> Freeze -> Template Match

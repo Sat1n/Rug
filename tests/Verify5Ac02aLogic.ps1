@@ -1,4 +1,4 @@
-﻿# Shared deterministic assertion logic for 5-AC-02A (Review Fix 01 & Review Fix 02)
+﻿# Shared deterministic assertion logic for 5-AC-02A (Review Fix 01, 02, 03)
 # Dot-sourced by tests/verify-5ac02a-portable.ps1, tests/verify-5ac02a-rf01-negatives.ps1,
 # and tests/verify-5ac02a-rf02-mcp-logic.ps1.
 
@@ -25,10 +25,14 @@ function Test-McpHandshakeAndReadOnlyCall {
     }
 
     function Test-ExactIntId($Obj, [int]$ExpectedId) {
+        if ($null -eq $Obj -or -not ($Obj -is [PSCustomObject])) { return $false }
         if (-not $Obj.PSObject.Properties['id']) { return $false }
         $v = $Obj.id
-        if ($v -is [string] -or $v -is [bool] -or $null -eq $v) { return $false }
-        try { return ([int64]$v -eq [int64]$ExpectedId) } catch { return $false }
+        # Require actual integer runtime type before comparison (rejects double/decimal like 1.4, string, bool, array, object, null)
+        if (-not (($v -is [int]) -or ($v -is [long]) -or ($v -is [short]) -or ($v -is [byte]) -or ($v -is [sbyte]) -or ($v -is [uint16]) -or ($v -is [uint32]) -or ($v -is [uint64]))) {
+            return $false
+        }
+        return ([int64]$v -eq [int64]$ExpectedId)
     }
 
     # 1. initialize (id=1)
@@ -126,20 +130,18 @@ function Classify-McpRevokedReconnect {
         [AllowEmptyString()][string]$StdErr = '',
         [bool]$TimedOut,
         [bool]$ForcedKill,
-        [int]$ResponseCount,
-        [switch]$AllowLegacyEmptyStdErr
+        [int]$ResponseCount
     )
     if (-not $ProcessStarted) { return 'process_start_failed' }
     if ($TimedOut -or $ForcedKill -or -not $Exited) { return 'timeout_forced_kill' }
     if ($ResponseCount -gt 0) { return 'unexpected_protocol_response' }
     if ($ExitCode -eq 0) { return 'unexpected_exit_zero' }
-    if ($ExitCode -eq 1) {
-        if ($StdErr -match 'could not connect|transport the session|connection|revoked|capacity') {
-            return 'expected_connection_rejected'
-        }
-        if ($AllowLegacyEmptyStdErr -and [string]::IsNullOrWhiteSpace($StdErr)) {
-            return 'expected_connection_rejected'
-        }
+    $trimmed = if ($null -eq $StdErr) { '' } else { $StdErr.Trim() }
+    if ($trimmed -ceq 'Rug MCP host active connection capacity reached.') {
+        return 'capacity_reached'
+    }
+    if ($ExitCode -eq 1 -and $trimmed -ceq 'Rug MCP relay could not connect or transport the session.') {
+        return 'expected_connection_rejected'
     }
     return 'unexpected_nonzero_failure'
 }
@@ -172,6 +174,63 @@ function Test-McpLiveRevokeDecision {
         disconnectClass         = $disconnectClass
         reconnectClassification = $ReconnectClassification
         errors                  = @($errors)
+    }
+}
+
+function Test-LegacyScenarioKLogReplay {
+    param(
+        [Parameter(Mandatory)][string]$LogText
+    )
+    $errors = [System.Collections.Generic.List[string]]::new()
+
+    function Read-RequiredMatch([string]$Pattern, [string]$FieldName) {
+        $m = [regex]::Match($LogText, $Pattern, [System.Text.RegularExpressions.RegexOptions]::Multiline)
+        if (-not $m.Success) {
+            $errors.Add("Missing required field '$FieldName' in legacy K log")
+            return $null
+        }
+        return $m.Groups[1].Value.Trim()
+    }
+
+    $aliveStr    = Read-RequiredMatch '^aliveBeforeRevoke=(True|False)\s*$' 'aliveBeforeRevoke'
+    $discReason  = Read-RequiredMatch '^(?:disconnectReason|disconnectClass)=([^\r\n]+)$' 'disconnectReason'
+    $liveExitStr = Read-RequiredMatch '^liveExit=(-?\d+)\s*$' 'liveExit'
+    $liveErrM    = [regex]::Match($LogText, '^liveErr=(.*)$', [System.Text.RegularExpressions.RegexOptions]::Multiline)
+    if (-not $liveErrM.Success) { $errors.Add("Missing required field 'liveErr' in legacy K log") }
+    $liveErr     = if ($liveErrM.Success) { $liveErrM.Groups[1].Value.Trim() } else { '' }
+    $reconnRejStr= Read-RequiredMatch '^reconnectRejected=(True|False)\b' 'reconnectRejected'
+    $reconnExStr = Read-RequiredMatch 'reconnExit=(-?\d+)' 'reconnExit'
+    $recrStr     = Read-RequiredMatch '^recreatedOk=(True|False)\b' 'recreatedOk'
+
+    if ($errors.Count -gt 0) {
+        return [ordered]@{ ok = $false; mode = 'legacy_compat_replay'; reconnErrCaptured = $false; errors = @($errors) }
+    }
+
+    $alive       = ($aliveStr -eq 'True')
+    $liveExit    = [int]$liveExitStr
+    $reconnRej   = ($reconnRejStr -eq 'True')
+    $reconnExit  = [int]$reconnExStr
+    $recreatedOk = ($recrStr -eq 'True')
+
+    if (-not $alive) { $errors.Add('aliveBeforeRevoke is False') }
+    if ($discReason -ne 'clean_disconnect_on_revoke') { $errors.Add("Legacy log recorded non-clean disconnectReason='$discReason'") }
+    $liveClass = Classify-McpLiveRevokeDisconnect -Exited $true -ExitCode $liveExit -StdErr $liveErr -TimedOut ($discReason -eq 'timeout_forced_kill') -ForcedKill ($discReason -eq 'timeout_forced_kill')
+    if ($liveClass -ne 'clean_disconnect_on_revoke') { $errors.Add("Live exit/stderr classified as '$liveClass'") }
+    if (-not $reconnRej) { $errors.Add('Legacy log recorded reconnectRejected=False') }
+    if ($reconnExit -ne 1) { $errors.Add("Legacy log recorded reconnExit=$reconnExit (expected 1)") }
+    if (-not $recreatedOk) { $errors.Add('Legacy log recorded recreatedOk=False') }
+
+    return [ordered]@{
+        ok                = ($errors.Count -eq 0)
+        mode              = 'legacy_compat_replay'
+        reconnErrCaptured = $false
+        disconnectReason  = $discReason
+        liveClass         = $liveClass
+        liveExit          = $liveExit
+        reconnExit        = $reconnExit
+        reconnectRejected = $reconnRej
+        recreatedOk       = $recreatedOk
+        errors            = @($errors)
     }
 }
 

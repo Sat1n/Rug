@@ -46,14 +46,8 @@ $jReplay = Test-McpHandshakeAndReadOnlyCall -ResponseLines $liveResponses -Expec
 Record-Case 'replay_live_J_strict_contract' $jReplay.ok "errors=$($jReplay.errors -join '; ')"
 
 $kText = [System.IO.File]::ReadAllText((Join-Path $LiveRunDir 'scenarioK-mcp-revoked.log'), [System.Text.Encoding]::UTF8)
-$kAlive = ($kText -match 'aliveBeforeRevoke=True')
-$kLiveExit = if ($kText -match 'liveExit=(-?\d+)') { [int]$Matches[1] } else { -999 }
-$kLiveErr = if ($kText -match '(?m)^liveErr=(.*)$') { $Matches[1].Trim() } else { 'MISSING' }
-$kReconnExit = if ($kText -match 'reconnExit=(-?\d+)') { [int]$Matches[1] } else { -999 }
-$kRecreated = ($kText -match 'recreatedOk=True')
-$kReconnClass = Classify-McpRevokedReconnect -ProcessStarted $true -Exited $true -ExitCode $kReconnExit -StdErr '' -TimedOut $false -ForcedKill $false -ResponseCount 0 -AllowLegacyEmptyStdErr
-$kReplay = Test-McpLiveRevokeDecision -AliveBeforeRevoke $kAlive -RevokeInvoked $true -LiveExited $true -LiveExitCode $kLiveExit -LiveStdErr $kLiveErr -LiveTimedOut $false -LiveForcedKill $false -ReconnectClassification $kReconnClass -RecreatedSessionPassed $kRecreated
-Record-Case 'replay_live_K_strict_revoke' $kReplay.ok "disconnect=$($kReplay.disconnectClass) reconn=$($kReplay.reconnectClassification)"
+$kReplay = Test-LegacyScenarioKLogReplay -LogText $kText
+Record-Case 'replay_live_K_strict_revoke' ($kReplay.ok -and $kReplay.mode -eq 'legacy_compat_replay' -and $kReplay.reconnErrCaptured -eq $false) "mode=$($kReplay.mode) reconnErrCaptured=$($kReplay.reconnErrCaptured) disconnect=$($kReplay.disconnectReason)"
 
 # ============================================================================
 # 2. Relay Disconnect & Reconnect Classification Counterexamples
@@ -126,8 +120,51 @@ Record-Case 'jsonrpc_error_object_rejected' (-not (Test-McpHandshakeAndReadOnlyC
 $toolErrorCall = '{"jsonrpc":"2.0","id":3,"result":{"isError":true,"content":[{"type":"text","text":"unauthorized"}]}}'
 Record-Case 'jsonrpc_tool_isError_rejected' (-not (Test-McpHandshakeAndReadOnlyCall @($goodInit, $goodTools, $toolErrorCall) 'portable_probe').ok)
 
+# ============================================================================
+# 4. Review Fix 03 Strict Counterexamples
+# ============================================================================
+$rcCapacity = Classify-McpRevokedReconnect -ProcessStarted $true -Exited $true -ExitCode 1 -StdErr 'Rug MCP host active connection capacity reached.' -TimedOut $false -ForcedKill $false -ResponseCount 0
+Record-Case 'rf03_reconnect_capacity_reached_rejected' ($rcCapacity -eq 'capacity_reached' -and -not (Test-McpLiveRevokeDecision -AliveBeforeRevoke $true -RevokeInvoked $true -LiveExited $true -LiveExitCode 0 -LiveStdErr '' -LiveTimedOut $false -LiveForcedKill $false -ReconnectClassification $rcCapacity -RecreatedSessionPassed $true).ok)
+
+$rcArbitraryConn = Classify-McpRevokedReconnect -ProcessStarted $true -Exited $true -ExitCode 1 -StdErr 'connection reset by peer' -TimedOut $false -ForcedKill $false -ResponseCount 0
+Record-Case 'rf03_reconnect_arbitrary_connection_error_rejected' ($rcArbitraryConn -eq 'unexpected_nonzero_failure')
+
+$rcExtraEx = Classify-McpRevokedReconnect -ProcessStarted $true -Exited $true -ExitCode 1 -StdErr "Rug MCP relay could not connect or transport the session.`nSystem.IO.IOException: extra detail" -TimedOut $false -ForcedKill $false -ResponseCount 0
+Record-Case 'rf03_reconnect_extra_exception_rejected' ($rcExtraEx -eq 'unexpected_nonzero_failure')
+
+$kBadReconn = $kText -replace 'reconnectRejected=True', 'reconnectRejected=False'
+Record-Case 'rf03_legacyK_reconnectRejected_false_rejected' (-not (Test-LegacyScenarioKLogReplay -LogText $kBadReconn).ok)
+
+$kBadDisc = $kText -replace 'disconnectReason=clean_disconnect_on_revoke', 'disconnectReason=timeout_forced_kill'
+Record-Case 'rf03_legacyK_disconnectReason_timeout_rejected' (-not (Test-LegacyScenarioKLogReplay -LogText $kBadDisc).ok)
+
+$kMissingExit = ($kText -split "`r?`n" | Where-Object { $_ -notmatch '^liveExit=' }) -join "`n"
+Record-Case 'rf03_legacyK_missing_liveExit_rejected' (-not (Test-LegacyScenarioKLogReplay -LogText $kMissingExit).ok)
+
+$kMissingRecr = ($kText -split "`r?`n" | Where-Object { $_ -notmatch '^recreatedOk=' }) -join "`n"
+Record-Case 'rf03_legacyK_missing_recreatedOk_rejected' (-not (Test-LegacyScenarioKLogReplay -LogText $kMissingRecr).ok)
+
+$floatId1 = '{"jsonrpc":"2.0","id":1.4,"result":{"protocolVersion":"2025-11-25","serverInfo":{"name":"Rug"}}}'
+Record-Case 'rf03_jsonrpc_float_id_1_4_rejected' (-not (Test-McpHandshakeAndReadOnlyCall @($floatId1, $goodTools, $goodCall) 'portable_probe').ok)
+
+$floatId2 = '{"jsonrpc":"2.0","id":2.4,"result":{"tools":[{"name":"rug_list_plugins","annotations":{"readOnlyHint":true,"openWorldHint":false}},{"name":"rug_list_instances","annotations":{"readOnlyHint":true,"openWorldHint":false}},{"name":"rug_get_instance","annotations":{"readOnlyHint":true,"openWorldHint":false}}]}}'
+Record-Case 'rf03_jsonrpc_float_id_2_4_rejected' (-not (Test-McpHandshakeAndReadOnlyCall @($goodInit, $floatId2, $goodCall) 'portable_probe').ok)
+
+$floatId3 = '{"jsonrpc":"2.0","id":3.4,"result":{"content":[],"structuredContent":{"items":[{"pluginId":"portable_probe"}]}}}'
+Record-Case 'rf03_jsonrpc_float_id_3_4_rejected' (-not (Test-McpHandshakeAndReadOnlyCall @($goodInit, $goodTools, $floatId3) 'portable_probe').ok)
+
+$arrId1  = '{"jsonrpc":"2.0","id":[1],"result":{"protocolVersion":"2025-11-25"}}'
+$objId1  = '{"jsonrpc":"2.0","id":{"v":1},"result":{"protocolVersion":"2025-11-25"}}'
+$nullId1 = '{"jsonrpc":"2.0","id":null,"result":{"protocolVersion":"2025-11-25"}}'
+$boolId1 = '{"jsonrpc":"2.0","id":true,"result":{"protocolVersion":"2025-11-25"}}'
+$nonIntAllRejected = (-not (Test-McpHandshakeAndReadOnlyCall @($arrId1, $goodTools, $goodCall) 'portable_probe').ok) -and
+                     (-not (Test-McpHandshakeAndReadOnlyCall @($objId1, $goodTools, $goodCall) 'portable_probe').ok) -and
+                     (-not (Test-McpHandshakeAndReadOnlyCall @($nullId1, $goodTools, $goodCall) 'portable_probe').ok) -and
+                     (-not (Test-McpHandshakeAndReadOnlyCall @($boolId1, $goodTools, $goodCall) 'portable_probe').ok)
+Record-Case 'rf03_jsonrpc_array_object_null_bool_id_rejected' $nonIntAllRejected
+
 $summary = [ordered]@{
-    unit         = '5-AC-02A-Review-Fix-02'
+    unit         = '5-AC-02A-Review-Fix-02-03'
     replaySource = $LiveRunDir
     totalCases   = $results.Count
     passedCases  = @($results | Where-Object { $_.passed }).Count
