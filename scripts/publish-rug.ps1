@@ -4,6 +4,7 @@ param(
     [string]$Runtime = 'win-x64',
     [string]$OutputRoot = '',
     [string]$ReleaseTag = '',
+    [string]$SamplesSourceRoot = '',
     [switch]$NoRestore,
     [switch]$Force,
     [switch]$SimulateFailureAfterStage
@@ -193,33 +194,85 @@ try {
     }
     Write-Output "STAGE vc_redist_deployed source=$vcRedistDir"
 
-    # 7. Package samples (calculator-minimal & calculator-recovery; NOT auto-loaded, NOT auto-authorized)
-    $sampleSpecs = @(
-        @{
-            Name  = 'calculator-minimal'
-            Src   = (Join-Path $repoRoot 'samples\calculator-minimal\plugin')
-            Extra = @((Join-Path $repoRoot 'samples\calculator-minimal\README.md'))
-        },
-        @{
-            Name  = 'calculator-recovery'
-            Src   = (Join-Path $repoRoot 'samples\calculator-recovery\plugin')
-            Extra = @((Join-Path $repoRoot 'samples\calculator-recovery\README.md'))
+    # 7. Package samples using strict explicit allowlists (NO wildcard copies, NO symlinks/reparse points,
+    #    NO undeclared or hidden files; NOT auto-loaded, NOT auto-authorized).
+    $samplesBase = if ([string]::IsNullOrWhiteSpace($SamplesSourceRoot)) { Join-Path $repoRoot 'samples' } else { [System.IO.Path]::GetFullPath($SamplesSourceRoot) }
+    $sampleAllowlists = [ordered]@{
+        'calculator-minimal'  = @(
+            'README.md',
+            'plugin/manifest.json',
+            'plugin/main.lua',
+            'plugin/ui.json',
+            'plugin/display_0.png',
+            'plugin/display_7.png',
+            'plugin/key_7.png'
+        )
+        'calculator-recovery' = @(
+            'README.md',
+            'plugin/manifest.json',
+            'plugin/main.lua',
+            'plugin/ui.json',
+            'plugin/recovery.json',
+            'plugin/display_0.png',
+            'plugin/display_7.png',
+            'plugin/key_7.png'
+        )
+    }
+
+    function Assert-NoReparsePointInPath([string]$RootDir, [string]$TargetPath) {
+        $rootNorm = [System.IO.Path]::GetFullPath($RootDir).TrimEnd('\')
+        $cur = [System.IO.Path]::GetFullPath($TargetPath).TrimEnd('\')
+        if (-not $cur.Equals($rootNorm, [StringComparison]::OrdinalIgnoreCase) -and
+            -not $cur.StartsWith($rootNorm + '\', [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Sample path escapes allowed sample root '$rootNorm': '$cur'"
         }
-    )
-    foreach ($sp in $sampleSpecs) {
-        $dstSample = Join-Path $samplesStageDir $sp.Name
-        $dstPlugin = Join-Path $dstSample 'plugin'
-        [System.IO.Directory]::CreateDirectory($dstPlugin) | Out-Null
-        foreach ($f in (Get-ChildItem -LiteralPath $sp.Src -File)) {
-            Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dstPlugin $f.Name) -Force
-        }
-        foreach ($ex in $sp.Extra) {
-            if ([System.IO.File]::Exists($ex)) {
-                Copy-Item -LiteralPath $ex -Destination (Join-Path $dstSample ([System.IO.Path]::GetFileName($ex))) -Force
+        while ($true) {
+            if ([System.IO.File]::Exists($cur) -or [System.IO.Directory]::Exists($cur)) {
+                $attrs = [System.IO.File]::GetAttributes($cur)
+                if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    throw "Symbolic link or reparse point is forbidden in sample release input: '$cur'"
+                }
             }
+            if ($cur.Equals($rootNorm, [StringComparison]::OrdinalIgnoreCase)) { break }
+            $parent = [System.IO.Path]::GetDirectoryName($cur)
+            if ([string]::IsNullOrEmpty($parent) -or $parent -eq $cur) { break }
+            $cur = $parent
         }
     }
-    Write-Output 'STAGE samples_packaged'
+
+    $expectedSampleRelSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($sampleName in $sampleAllowlists.Keys) {
+        $srcSampleRoot = Join-Path $samplesBase $sampleName
+        if (-not [System.IO.Directory]::Exists($srcSampleRoot)) {
+            throw "Required sample source directory missing: '$srcSampleRoot'"
+        }
+        Assert-NoReparsePointInPath $samplesBase $srcSampleRoot
+
+        foreach ($relFile in $sampleAllowlists[$sampleName]) {
+            $srcFile = Join-Path $srcSampleRoot ($relFile.Replace('/', '\'))
+            if (-not [System.IO.File]::Exists($srcFile)) {
+                throw "Required allowlisted sample file missing: '$srcFile'"
+            }
+            Assert-NoReparsePointInPath $srcSampleRoot $srcFile
+            $dstFile = Join-Path (Join-Path $samplesStageDir $sampleName) ($relFile.Replace('/', '\'))
+            [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($dstFile)) | Out-Null
+            [System.IO.File]::Copy($srcFile, $dstFile, $true)
+            $null = $expectedSampleRelSet.Add("samples/$sampleName/$relFile")
+        }
+    }
+
+    # Verify staged samples/ (including hidden & system files via EnumerateFiles) matches exact allowlist
+    $stagedSampleFiles = @([System.IO.Directory]::EnumerateFiles($samplesStageDir, '*', [System.IO.SearchOption]::AllDirectories))
+    if ($stagedSampleFiles.Count -ne $expectedSampleRelSet.Count) {
+        throw "Staged samples file count mismatch: expected=$($expectedSampleRelSet.Count) actual=$($stagedSampleFiles.Count)"
+    }
+    foreach ($sf in $stagedSampleFiles) {
+        $rel = [System.IO.Path]::GetRelativePath($portableDir, $sf).Replace('\', '/')
+        if (-not $expectedSampleRelSet.Contains($rel)) {
+            throw "Undeclared sample file detected in stage: '$rel'"
+        }
+    }
+    Write-Output "STAGE samples_packaged count=$($stagedSampleFiles.Count)"
 
     # 8. Strict formal integrity & hygiene verification before writing manifest/ZIP
     $nativeReleaseDir = Join-Path $repoRoot 'x64\Release'
@@ -232,11 +285,12 @@ try {
             if ((Get-Sha256Lower $dstP) -ne $srcH) { throw "SHA-256 mismatch for $dstP" }
         }
     }
-    # Verify NO Debug DLLs, test probes, or dev artifacts exist anywhere in portableDir
+    # Verify NO Debug DLLs, test probes, or dev artifacts exist anywhere in portableDir (including hidden files)
     $disallowedPattern = '^(opencv_world4d|yaml-cppd|libpng16d|zd|vcruntime140d|msvcp140d|ucrtbased|concrt140d|Rug\.Native.*|spng|turbojpeg)\.dll$'
-    $badFiles = @(Get-ChildItem -LiteralPath $portableDir -Recurse -File | Where-Object { $_.Name -match $disallowedPattern })
+    $allStagePaths = @([System.IO.Directory]::EnumerateFiles($portableDir, '*', [System.IO.SearchOption]::AllDirectories))
+    $badFiles = @($allStagePaths | Where-Object { ([System.IO.Path]::GetFileName($_)) -match $disallowedPattern })
     if ($badFiles.Count -gt 0) {
-        throw "Disallowed/debug/probe DLL(s) found in portable stage: $(($badFiles | ForEach-Object { $_.FullName }) -join ', ')"
+        throw "Disallowed/debug/probe DLL(s) found in portable stage: $($badFiles -join ', ')"
     }
     # Verify formal Rug.UI.dll contains no WebhookFixtureTrust or HighlightLayoutProbe markers
     $uiDllBytes = [System.IO.File]::ReadAllBytes((Join-Path $portableDir 'Rug.UI.dll'))
@@ -340,8 +394,8 @@ each upstream license before public external distribution.
     $coreLibVer = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $portableDir 'System.Private.CoreLib.dll')).ProductVersion
     $vcCrtVer = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $portableDir 'vcruntime140.dll')).FileVersion
 
-    # 11. Build release-manifest.json (covers EVERY file in portableDir except release-manifest.json itself)
-    $allPortableFiles = @(Get-ChildItem -LiteralPath $portableDir -Recurse -File | Sort-Object FullName)
+    # 11. Build release-manifest.json (covers EVERY file in portableDir including hidden files, except release-manifest.json itself)
+    $allPortableFiles = @([System.IO.Directory]::EnumerateFiles($portableDir, '*', [System.IO.SearchOption]::AllDirectories) | Sort-Object | ForEach-Object { [System.IO.FileInfo]::new($_) })
     $manifestFiles = [System.Collections.Generic.List[object]]::new()
     foreach ($f in $allPortableFiles) {
         $rel = [System.IO.Path]::GetRelativePath($portableDir, $f.FullName).Replace('\', '/')
@@ -388,14 +442,38 @@ each upstream license before public external distribution.
 
     # Optional failure simulation hook for negative test (verifies existing release is never overwritten)
     if ($SimulateFailureAfterStage) {
+        Write-Output 'STAGE_SIMULATE_FAILURE_HIT'
         throw 'Simulated publish failure after staging (negative atomicity test).'
     }
 
-    # 12. Create ZIP archive & external SHA-256 file
+    # 12. Create ZIP archive, verify ZIP sample allowlist entries, & write external SHA-256 file
     $zipName = "$portableName.zip"
     $zipPath = Join-Path $stageRoot $zipName
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory($portableDir, $zipPath, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+    $zipArchive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+    try {
+        $zipSampleEntries = [System.Collections.Generic.List[string]]::new()
+        $prefix = "$portableName/"
+        foreach ($ze in $zipArchive.Entries) {
+            if ([string]::IsNullOrEmpty($ze.Name)) { continue }
+            $norm = $ze.FullName.Replace('\', '/')
+            if ($norm.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $rel = $norm.Substring($prefix.Length)
+                if ($rel.StartsWith('samples/', [StringComparison]::OrdinalIgnoreCase)) {
+                    $zipSampleEntries.Add($rel)
+                    if (-not $expectedSampleRelSet.Contains($rel)) {
+                        throw "Undeclared sample entry inside ZIP archive: '$rel'"
+                    }
+                }
+            }
+        }
+        if ($zipSampleEntries.Count -ne $expectedSampleRelSet.Count) {
+            throw "ZIP sample entry count mismatch: expected=$($expectedSampleRelSet.Count) actual=$($zipSampleEntries.Count)"
+        }
+    } finally {
+        $zipArchive.Dispose()
+    }
     $zipSha = Get-Sha256Lower $zipPath
     $zipSize = ([System.IO.FileInfo]::new($zipPath)).Length
     [System.IO.File]::WriteAllText((Join-Path $stageRoot "$zipName.sha256"), "$zipSha *$zipName`n", $utf8NoBom)

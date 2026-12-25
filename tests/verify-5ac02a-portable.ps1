@@ -12,7 +12,24 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -TypeDefinition @"
 using System;
+using System.Collections.Concurrent;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+
+public sealed class RugStreamPump {
+    public ConcurrentQueue<string> Lines { get; } = new ConcurrentQueue<string>();
+    public Task PumpTask { get; }
+    private RugStreamPump(StreamReader reader) {
+        PumpTask = Task.Run(() => {
+            try {
+                string line;
+                while ((line = reader.ReadLine()) != null) { Lines.Enqueue(line); }
+            } catch {}
+        });
+    }
+    public static RugStreamPump Start(StreamReader reader) => new RugStreamPump(reader);
+}
 
 public static class Rug5Ac02aNative {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -54,6 +71,7 @@ public static class Rug5Ac02aNative {
 "@
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Verify5Ac02aLogic.ps1')
 if ([string]::IsNullOrWhiteSpace($ReleaseDir)) {
     $relParent = Join-Path $repoRoot 'artifacts\releases'
     $latest = Get-ChildItem -LiteralPath $relParent -Directory -ErrorAction SilentlyContinue |
@@ -189,11 +207,40 @@ function Test-PortableManifestAndHygiene([string]$PortableRoot) {
     }
 
     $disallowedPat = '^(opencv_world4d|yaml-cppd|libpng16d|zd|vcruntime140d|msvcp140d|ucrtbased|concrt140d|Rug\.Native.*|spng|turbojpeg)\.dll$'
-    foreach ($f in (Get-ChildItem -LiteralPath $PortableRoot -Recurse -File)) {
-        $rel = [System.IO.Path]::GetRelativePath($PortableRoot, $f.FullName).Replace('\', '/')
+    $allowedSamples = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($sRel in @(
+        'samples/calculator-minimal/README.md',
+        'samples/calculator-minimal/plugin/manifest.json',
+        'samples/calculator-minimal/plugin/main.lua',
+        'samples/calculator-minimal/plugin/ui.json',
+        'samples/calculator-minimal/plugin/display_0.png',
+        'samples/calculator-minimal/plugin/display_7.png',
+        'samples/calculator-minimal/plugin/key_7.png',
+        'samples/calculator-recovery/README.md',
+        'samples/calculator-recovery/plugin/manifest.json',
+        'samples/calculator-recovery/plugin/main.lua',
+        'samples/calculator-recovery/plugin/ui.json',
+        'samples/calculator-recovery/plugin/recovery.json',
+        'samples/calculator-recovery/plugin/display_0.png',
+        'samples/calculator-recovery/plugin/display_7.png',
+        'samples/calculator-recovery/plugin/key_7.png'
+    )) { $null = $allowedSamples.Add($sRel) }
+
+    $foundSamples = 0
+    # EnumerateFiles includes hidden/system files (e.g. .env) that Get-ChildItem without -Force skips.
+    foreach ($fp in [System.IO.Directory]::EnumerateFiles($PortableRoot, '*', [System.IO.SearchOption]::AllDirectories)) {
+        $rel = [System.IO.Path]::GetRelativePath($PortableRoot, $fp).Replace('\', '/')
         if ($rel -ieq 'release-manifest.json') { continue }
         if (-not $manifestSet.Contains($rel)) { $errors.Add("Unlisted extra file: $rel") }
-        if ($f.Name -match $disallowedPat) { $errors.Add("Disallowed/debug/probe DLL: $rel") }
+        $fname = [System.IO.Path]::GetFileName($fp)
+        if ($fname -match $disallowedPat) { $errors.Add("Disallowed/debug/probe DLL: $rel") }
+        if ($rel.StartsWith('samples/', [StringComparison]::OrdinalIgnoreCase)) {
+            $foundSamples++
+            if (-not $allowedSamples.Contains($rel)) { $errors.Add("Undeclared sample file in extracted package: $rel") }
+        }
+    }
+    if ($foundSamples -ne $allowedSamples.Count) {
+        $errors.Add("Extracted sample file count mismatch: expected=$($allowedSamples.Count) actual=$foundSamples")
     }
 
     $uiDll = Join-Path $PortableRoot 'Rug.UI.dll'
@@ -332,18 +379,28 @@ try {
     $cN6 = Test-PortableManifestAndHygiene $n6
     Record-Check 'neg6_debug_and_probe_rejected' (-not $cN6.ok -and (@($cN6.errors | Where-Object { $_ -match 'Disallowed/debug/probe DLL' }).Count -ge 2)) $(if(-not $cN6.ok){0}else{1}) (Save-Log 'neg6-debug-probe.json' (($cN6 | ConvertTo-Json -Depth 4) + "`n"))
 
-    # Neg 7: Publish failure preserves existing release atomically
+    # Neg 7: Publish failure preserves existing release atomically (must prove exact injected failure point was reached!)
     $n7Parent = Join-Path $negBase 'n7-atomic-publish'
     $n7Tag = 'existing-good-release'
     $n7Existing = Join-Path $n7Parent $n7Tag
     [System.IO.Directory]::CreateDirectory($n7Existing) | Out-Null
-    $n7Sentinel = Join-Path $n7Existing 'Rug-1.0.0-win-x64.zip'
-    [System.IO.File]::WriteAllText($n7Sentinel, 'ORIGINAL-GOOD-ZIP-SENTINEL', $utf8NoBom)
-    $n7HashBefore = Get-Sha256Lower $n7Sentinel
+    $n7SentinelZip = Join-Path $n7Existing 'Rug-1.0.0-win-x64.zip'
+    $n7SentinelRep = Join-Path $n7Existing 'publish-report.json'
+    [System.IO.File]::WriteAllText($n7SentinelZip, 'ORIGINAL-GOOD-ZIP-SENTINEL', $utf8NoBom)
+    [System.IO.File]::WriteAllText($n7SentinelRep, '{"sentinel":"intact"}' + "`n", $utf8NoBom)
+    $n7BeforeMap = @{}
+    foreach ($nf in [System.IO.Directory]::EnumerateFiles($n7Existing, '*', [System.IO.SearchOption]::AllDirectories)) {
+        $n7BeforeMap[[System.IO.Path]::GetRelativePath($n7Existing, $nf).Replace('\', '/')] = (Get-Sha256Lower $nf)
+    }
     $pubScript = Join-Path $repoRoot 'scripts\publish-rug.ps1'
     $rN7 = Invoke-Scrubbed -FilePath $pwshExe -Arguments @('-NoProfile', '-NonInteractive', '-File', $pubScript, '-Runtime', 'win-x64', '-OutputRoot', $n7Parent, '-ReleaseTag', $n7Tag, '-NoRestore', '-Force', '-SimulateFailureAfterStage') -WorkingDirectory $repoRoot -EnvOverrides @{ PATH = $env:PATH } -TimeoutMs 180000
-    $n7Intact = [System.IO.File]::Exists($n7Sentinel) -and ((Get-Sha256Lower $n7Sentinel) -eq $n7HashBefore)
-    Record-Check 'neg7_failed_publish_preserves_existing' ($rN7.ExitCode -ne 0 -and $n7Intact) $rN7.ExitCode (Save-Log 'neg7-atomic-publish.log' ($rN7.Combined + "`nintact=$n7Intact`n"))
+    $n7AfterMap = @{}
+    foreach ($nf in [System.IO.Directory]::EnumerateFiles($n7Existing, '*', [System.IO.SearchOption]::AllDirectories)) {
+        $n7AfterMap[[System.IO.Path]::GetRelativePath($n7Existing, $nf).Replace('\', '/')] = (Get-Sha256Lower $nf)
+    }
+    $n7AllIntact = ($n7AfterMap.Count -eq $n7BeforeMap.Count) -and (@($n7BeforeMap.Keys | Where-Object { $n7AfterMap[$_] -ne $n7BeforeMap[$_] }).Count -eq 0)
+    $n7Eval = Test-Negative7PublishAtomicity -ExitCode $rN7.ExitCode -CombinedOutput $rN7.Combined -AllExistingFilesIntact $n7AllIntact
+    Record-Check 'neg7_failed_publish_preserves_existing' $n7Eval.ok $rN7.ExitCode (Save-Log 'neg7-atomic-publish.log' ($rN7.Combined + "`neval=" + ($n7Eval | ConvertTo-Json -Compress) + "`nfileCount=$($n7AfterMap.Count)`n")) "intact=$n7AllIntact"
 
     # ========================================================================
     # 6. Optional Live Desktop UI Verification (Scenarios A, B, G-N)
@@ -464,6 +521,8 @@ Add-Type -AssemblyName System.Drawing
             $psi.WorkingDirectory = $altWorkDir
             $psi.RedirectStandardOutput = $true
             $psi.RedirectStandardError = $true
+            $psi.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+            $psi.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
             $psi.Environment['PATH'] = Get-ScrubbedPath
             foreach ($rm in @('DOTNET_ROOT', 'DOTNET_ROOT(x86)', 'DOTNET_MULTILEVEL_LOOKUP', 'VCPKG_ROOT', 'ONNXRUNTIME_ROOT')) {
                 $psi.Environment.Remove($rm) | Out-Null
@@ -477,7 +536,9 @@ Add-Type -AssemblyName System.Drawing
             $psi.Environment['RUG_EXACT_BOUND_CAPTURE'] = '1'
             $psi.Environment['Logging__LogLevel__Rug.UI.Core.Services.LuaRuntime'] = 'Information'
             $p = [System.Diagnostics.Process]::Start($psi)
-            return [pscustomobject]@{ Proc = $p; OutTask = $p.StandardOutput.ReadToEndAsync(); ErrTask = $p.StandardError.ReadToEndAsync(); OutFile = $hOut; ErrFile = $hErr }
+            $outPumpObj = [RugStreamPump]::Start($p.StandardOutput)
+            $errPumpObj = [RugStreamPump]::Start($p.StandardError)
+            return [pscustomobject]@{ Proc = $p; OutLines = $outPumpObj.Lines; ErrLines = $errPumpObj.Lines; OutPump = $outPumpObj.PumpTask; ErrPump = $errPumpObj.PumpTask; OutFile = $hOut; ErrFile = $hErr }
         }
         function Stop-PortableHost($HostObj) {
             $p = $HostObj.Proc
@@ -488,8 +549,10 @@ Add-Type -AssemblyName System.Drawing
                 if (-not $p.WaitForExit(15000)) { try { $p.Kill($true) } catch {}; $p.WaitForExit(5000) | Out-Null }
             }
             $ec = $p.ExitCode
-            [System.IO.File]::WriteAllText($HostObj.OutFile, $HostObj.OutTask.GetAwaiter().GetResult(), $utf8NoBom)
-            [System.IO.File]::WriteAllText($HostObj.ErrFile, $HostObj.ErrTask.GetAwaiter().GetResult(), $utf8NoBom)
+            try { $null = $HostObj.OutPump.Wait(3000) } catch {}
+            try { $null = $HostObj.ErrPump.Wait(3000) } catch {}
+            [System.IO.File]::WriteAllText($HostObj.OutFile, (($HostObj.OutLines.ToArray()) -join "`n") + "`n", $utf8NoBom)
+            [System.IO.File]::WriteAllText($HostObj.ErrFile, (($HostObj.ErrLines.ToArray()) -join "`n") + "`n", $utf8NoBom)
             $p.Dispose()
             return $ec
         }
@@ -520,7 +583,10 @@ Add-Type -AssemblyName System.Drawing
             $mcpCreateDisabled = -not (Await-ById $host1.Proc.Id 'McpCreate').Current.IsEnabled
             Record-Check 'scenarioL_default_security_state' ($whStatus -eq '未启用' -and $mcpIdentity -eq '尚未创建连接' -and $mcpCreateDisabled) 0 (Save-Log 'scenarioL-defaults.log' "webhook=$whStatus`nmcp=$mcpIdentity`nmcpCreateDisabled=$mcpCreateDisabled`n")
 
-            # Scenarios J + K: Select MCP scope -> Create connection -> verify Relay path inside portable dir -> handshake + read-only tool -> Revoke -> verify rejected
+            # Scenarios J + K: Select MCP scope -> Create connection -> verify Relay path inside portable dir ->
+            # live handshake + read-only tool -> keep SAME Relay process alive -> Revoke in WinUI ->
+            # verify clean live disconnect -> verify revoked one-time credential cannot reconnect ->
+            # re-create grant and verify new session works!
             $scopesEl = Await-ById $host1.Proc.Id 'McpScopes'
             $expPat = $scopesEl.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
             $expPat.Expand()
@@ -531,25 +597,22 @@ Add-Type -AssemblyName System.Drawing
             if ($expPat.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded) { $expPat.Collapse() }
             Start-Sleep -Milliseconds 200
 
-            Invoke-Btn (Await-ById $host1.Proc.Id 'McpCreate') 'McpCreate'
-            $swMcp = [Diagnostics.Stopwatch]::StartNew()
-            $launchText = ''
-            while ($swMcp.Elapsed.TotalSeconds -lt 15) {
-                $lEl = Find-ById $host1.Proc.Id 'McpLaunch'
-                if ($lEl) {
-                    $vp = $null
-                    if ($lEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)) {
-                        $launchText = $vp.Current.Value
-                    } else { $launchText = $lEl.Current.Name }
-                    if ($launchText -match 'Rug\.Mcp\.Relay\.exe') { break }
+            function Create-McpGrantUi([string]$PrevLaunchText) {
+                Invoke-Btn (Await-ById $host1.Proc.Id 'McpCreate') 'McpCreate'
+                $swM = [Diagnostics.Stopwatch]::StartNew()
+                while ($swM.Elapsed.TotalSeconds -lt 15) {
+                    $lEl = Find-ById $host1.Proc.Id 'McpLaunch'
+                    if ($lEl) {
+                        $vp = $null
+                        $txt = if ($lEl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)) { $vp.Current.Value } else { $lEl.Current.Name }
+                        if ($txt -and $txt -ne $PrevLaunchText -and $txt -match 'Rug\.Mcp\.Relay\.exe') { return $txt }
+                    }
+                    Start-Sleep -Milliseconds 120
                 }
-                Start-Sleep -Milliseconds 120
+                throw 'Timed out waiting for updated McpLaunch JSON'
             }
-            $launchObj = $launchText | ConvertFrom-Json
-            $relayPointedToPortable = [string]::Equals([string]$launchObj.command, $relayExe, [StringComparison]::OrdinalIgnoreCase)
-            $descPath = [string]$launchObj.args[0]
-            if (-not [System.IO.File]::Exists($descPath)) { throw "MCP descriptor JSON missing at '$descPath'" }
-            function Invoke-McpRelaySession([string]$RelayPath, [string]$DescriptorPath) {
+
+            function Start-LiveMcpRelay([string]$RelayPath, [string]$DescriptorPath) {
                 $psi = [System.Diagnostics.ProcessStartInfo]::new($RelayPath)
                 $psi.UseShellExecute = $false
                 $psi.CreateNoWindow = $true
@@ -572,7 +635,6 @@ Add-Type -AssemblyName System.Drawing
                     $p.StandardInput.Flush()
                     $t1 = $p.StandardOutput.ReadLineAsync()
                     if ($t1.Wait(8000) -and $null -ne $t1.Result) { $responses.Add($t1.Result) }
-
                     if ($responses.Count -eq 1) {
                         $p.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
                         $p.StandardInput.WriteLine('{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}')
@@ -580,7 +642,6 @@ Add-Type -AssemblyName System.Drawing
                         $t2 = $p.StandardOutput.ReadLineAsync()
                         if ($t2.Wait(8000) -and $null -ne $t2.Result) { $responses.Add($t2.Result) }
                     }
-
                     if ($responses.Count -eq 2) {
                         $p.StandardInput.WriteLine('{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"rug_list_plugins","arguments":{}}}')
                         $p.StandardInput.Flush()
@@ -588,25 +649,90 @@ Add-Type -AssemblyName System.Drawing
                         if ($t3.Wait(8000) -and $null -ne $t3.Result) { $responses.Add($t3.Result) }
                     }
                 } catch {}
-                try { $p.StandardInput.Close() } catch {}
-                if (-not $p.WaitForExit(8000)) { try { $p.Kill($true) } catch {}; $p.WaitForExit(3000) | Out-Null }
-                $stdOutText = ($responses -join "`n")
-                $stdErrText = $errTask.GetAwaiter().GetResult()
-                $ec = $p.ExitCode
-                $p.Dispose()
-                return [pscustomobject]@{ ExitCode = $ec; StdOut = $stdOutText; StdErr = $stdErrText; Combined = ($stdOutText + $(if ($stdErrText) { "`n[STDERR]`n" + $stdErrText } else { '' })) }
+                return [pscustomobject]@{ Proc = $p; ErrTask = $errTask; Responses = @($responses) }
             }
 
-            $mcpRes1 = Invoke-McpRelaySession -RelayPath $relayExe -DescriptorPath $descPath
-            $mcpOk1 = $relayPointedToPortable -and ($mcpRes1.StdOut -match '"id":1' -and $mcpRes1.StdOut -match '"id":2' -and $mcpRes1.StdOut -match '"tools"' -and $mcpRes1.StdOut -match '"id":3')
-            Record-Check 'scenarioJ_mcp_relay_handshake' $mcpOk1 $mcpRes1.ExitCode (Save-Log 'scenarioJ-mcp.log' ("launch=$launchText`n--- RELAY ---`n" + $mcpRes1.Combined))
+            $launchText1 = Create-McpGrantUi ''
+            $launchObj1 = $launchText1 | ConvertFrom-Json
+            $relayPointedToPortable = [string]::Equals([string]$launchObj1.command, $relayExe, [StringComparison]::OrdinalIgnoreCase)
+            $descPath1 = [string]$launchObj1.args[0]
+            if (-not [System.IO.File]::Exists($descPath1)) { throw "MCP descriptor JSON missing at '$descPath1'" }
 
-            # K: Revoke MCP and verify rejected
+            # Keep SAME relay process alive after handshake + read-only tool call!
+            $liveRelay = Start-LiveMcpRelay -RelayPath $relayExe -DescriptorPath $descPath1
+            try {
+                $jEval = Test-McpHandshakeAndReadOnlyCall -ResponseLines $liveRelay.Responses -ExpectedPluginId 'portable_probe'
+                $jOk = $relayPointedToPortable -and $jEval.ok -and (-not $liveRelay.Proc.HasExited)
+                Record-Check 'scenarioJ_mcp_relay_handshake' $jOk 0 (Save-Log 'scenarioJ-mcp.log' ("launch=$launchText1`nrelayPointedToPortable=$relayPointedToPortable`naliveAfterCall=$(-not $liveRelay.Proc.HasExited)`neval=" + ($jEval | ConvertTo-Json -Compress) + "`n--- RESPONSES ---`n" + ($liveRelay.Responses -join "`n") + "`n"))
+
+                # Scenario K: Revoke WHILE liveRelay is STILL ALIVE
+                $aliveBeforeRevoke = (-not $liveRelay.Proc.HasExited)
+                Invoke-Btn (Await-ById $host1.Proc.Id 'McpRevoke') 'McpRevoke'
+                $revokeInvoked = $true
+
+                $timedOut = $false
+                $forcedKill = $false
+                $disconnectReason = 'unknown'
+                # Wait for host-initiated revoke disconnect on the live relay
+                if ($liveRelay.Proc.WaitForExit(10000)) {
+                    $disconnectReason = 'clean_disconnect_on_revoke'
+                } else {
+                    # Send one probe request on the still-open session to confirm broken pipe / EOF
+                    try {
+                        $liveRelay.Proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{}}')
+                        $liveRelay.Proc.StandardInput.Flush()
+                    } catch {}
+                    if ($liveRelay.Proc.WaitForExit(5000)) {
+                        $disconnectReason = 'clean_disconnect_on_revoke'
+                    } else {
+                        $timedOut = $true
+                        $forcedKill = $true
+                        $disconnectReason = 'timeout_forced_kill'
+                        try { $liveRelay.Proc.Kill($true) } catch {}
+                        $liveRelay.Proc.WaitForExit(3000) | Out-Null
+                    }
+                }
+                $liveExit = $liveRelay.Proc.ExitCode
+                $liveErr = $liveRelay.ErrTask.GetAwaiter().GetResult()
+            } finally {
+                if ($liveRelay -and $liveRelay.Proc) {
+                    if (-not $liveRelay.Proc.HasExited) { try { $liveRelay.Proc.Kill($true) } catch {} }
+                    $liveRelay.Proc.Dispose()
+                }
+            }
+
+            # Independent check: revoked one-time credential cannot reconnect
+            $reconnRelay = Start-LiveMcpRelay -RelayPath $relayExe -DescriptorPath $descPath1
+            try {
+                try { $reconnRelay.Proc.StandardInput.Close() } catch {}
+                if (-not $reconnRelay.Proc.WaitForExit(8000)) { try { $reconnRelay.Proc.Kill($true) } catch {}; $reconnRelay.Proc.WaitForExit(3000) | Out-Null }
+                $reconnExit = $reconnRelay.Proc.ExitCode
+                $reconnEval = Test-McpHandshakeAndReadOnlyCall -ResponseLines $reconnRelay.Responses -ExpectedPluginId 'portable_probe'
+                $reconnectRejected = ($reconnExit -ne 0) -and (-not $reconnEval.ok) -and ($reconnRelay.Responses.Count -eq 0)
+            } finally {
+                $reconnRelay.Proc.Dispose()
+            }
+
+            # Re-create authorization and confirm new connection works end-to-end
+            $launchText2 = Create-McpGrantUi $launchText1
+            $launchObj2 = $launchText2 | ConvertFrom-Json
+            $descPath2 = [string]$launchObj2.args[0]
+            $newRelay = Start-LiveMcpRelay -RelayPath $relayExe -DescriptorPath $descPath2
+            try {
+                $newEval = Test-McpHandshakeAndReadOnlyCall -ResponseLines $newRelay.Responses -ExpectedPluginId 'portable_probe'
+                try { $newRelay.Proc.StandardInput.Close() } catch {}
+                $newExitedClean = $newRelay.Proc.WaitForExit(8000)
+                if (-not $newExitedClean) { try { $newRelay.Proc.Kill($true) } catch {}; $newRelay.Proc.WaitForExit(3000) | Out-Null }
+                $recreatedOk = ($descPath2 -ne $descPath1) -and $newEval.ok -and $newExitedClean -and ($newRelay.Proc.ExitCode -eq 0)
+            } finally {
+                $newRelay.Proc.Dispose()
+            }
+            # Revoke the recreated grant too so Scenario N tests clean state
             Invoke-Btn (Await-ById $host1.Proc.Id 'McpRevoke') 'McpRevoke'
-            Start-Sleep -Milliseconds 400
-            $mcpRes2 = Invoke-McpRelaySession -RelayPath $relayExe -DescriptorPath $descPath
-            $mcpRevokedOk = ($mcpRes2.ExitCode -ne 0) -or ($mcpRes2.StdOut -notmatch '"tools"')
-            Record-Check 'scenarioK_mcp_revoked' $mcpRevokedOk $mcpRes2.ExitCode (Save-Log 'scenarioK-mcp-revoked.log' $mcpRes2.Combined)
+            Start-Sleep -Milliseconds 300
+
+            $kEval = Test-McpLiveRevokeDecision -AliveBeforeRevoke $aliveBeforeRevoke -RevokeInvoked $revokeInvoked -DisconnectReason $disconnectReason -ForcedKill $forcedKill -TimedOut $timedOut -ReconnectRejected $reconnectRejected -RecreatedSessionPassed $recreatedOk
+            Record-Check 'scenarioK_mcp_revoked' $kEval.ok $liveExit (Save-Log 'scenarioK-mcp-revoked.log' ("aliveBeforeRevoke=$aliveBeforeRevoke`ndisconnectReason=$disconnectReason`nliveExit=$liveExit`nliveErr=$liveErr`nreconnectRejected=$reconnectRejected (reconnExit=$reconnExit)`nrecreatedOk=$recreatedOk (desc1=$descPath1 desc2=$descPath2)`neval=" + ($kEval | ConvertTo-Json -Compress) + "`n")) "disconnect=$disconnectReason reconnRejected=$reconnectRejected recreated=$recreatedOk"
 
             # Scenarios G + H: DevTools bind controlled window -> WGC preview -> Freeze -> Template Match
             (Await-ByName $host1.Proc.Id '开发工具').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -698,10 +824,26 @@ Add-Type -AssemblyName System.Drawing
             }
             Invoke-ByNameInvokable $host1.Proc.Id 'Start portable probe'
             Invoke-ByNameInvokable $host1.Proc.Id 'Allow permissions'
-            Start-Sleep -Milliseconds 500
+            # Wait until host log confirms INIT and at least one Sleep tick executed
+            $swTick = [Diagnostics.Stopwatch]::StartNew()
+            while ($swTick.Elapsed.TotalSeconds -lt 10) {
+                $curLines = $host1.OutLines.ToArray()
+                if ((@($curLines | Where-Object { $_ -match '\[portable_probe\] INIT' }).Count -ge 1) -and
+                    (@($curLines | Where-Object { $_ -match 'PluginId = portable_probe.*type=Sleep result=Success' }).Count -ge 1)) { break }
+                Start-Sleep -Milliseconds 100
+            }
             Invoke-ByNameInvokable $host1.Proc.Id 'Stop instance'
-            $null = Await-ByName $host1.Proc.Id '无运行实例' 15
-            Record-Check 'scenarioI_lua_plugin_auth_start_stop' $true 0 (Save-Log 'scenarioI-lua.log' "PASS`n")
+            $noInstAfterStop = $null -ne (Await-ByName $host1.Proc.Id '无运行实例' 15)
+            # Wait briefly for Stop log lines to flush into OutLines
+            $swFlush = [Diagnostics.Stopwatch]::StartNew()
+            while ($swFlush.Elapsed.TotalSeconds -lt 5) {
+                $curLines = $host1.OutLines.ToArray()
+                if ((@($curLines | Where-Object { $_ -match '\[portable_probe\] STOP' }).Count -ge 1) -and
+                    (@($curLines | Where-Object { $_ -match 'PluginId = portable_probe.*type=Stop result=Success' }).Count -ge 1)) { break }
+                Start-Sleep -Milliseconds 80
+            }
+            $iEval = Test-LuaScenarioIHostLog -HostLogLines ($host1.OutLines.ToArray()) -PluginId 'portable_probe' -UiNoInstance $noInstAfterStop
+            Record-Check 'scenarioI_lua_plugin_auth_start_stop' $iEval.ok $(if($iEval.ok){0}else{1}) (Save-Log 'scenarioI-lua.log' (($iEval | ConvertTo-Json -Depth 4) + "`n")) "inst=$($iEval.instanceId) gen=$($iEval.runGen) init=$($iEval.initCount) tick=$($iEval.tickCount) stop=$($iEval.stopCount)"
 
             # Scenario M: Clean close (exit 0, no orphan processes)
             $ec1 = Stop-PortableHost $host1
@@ -710,19 +852,24 @@ Add-Type -AssemblyName System.Drawing
             $orphans = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^Rug\.(UI|Mcp\.Relay)$' -and $_.Path -and $_.Path.StartsWith($portableRoot, [StringComparison]::OrdinalIgnoreCase) })
             Record-Check 'scenarioM_clean_close' ($ec1 -eq 0 -and $orphans.Count -eq 0) $ec1 (Save-Log 'scenarioM-close.log' "exit=$ec1 orphans=$($orphans.Count)`n")
 
-            # Scenario N: Restart verification (no resurrected instance or temporary grants)
+            # Scenario N: Restart verification (bounded wait for 无运行实例, no old instance INIT, no inherited grants)
+            $descCountBeforeRestart = @(Get-ChildItem -LiteralPath $liveDesc -File -Filter '*.json' -ErrorAction SilentlyContinue).Count
             $host2 = Start-PortableHost 'live2'
             $mEl2 = Get-UiRoot $host2.Proc.Id 25
             $null = [Rug5Ac02aNative]::SetWindowPos([IntPtr]$mEl2.Current.NativeWindowHandle, [IntPtr]::Zero, 560, 120, 0, 0, 0x0041)
-            Start-Sleep -Milliseconds 300
-            $noInst = (Find-ByName $host2.Proc.Id '无运行实例')
+            $noInst2 = $null -ne (Await-ByName $host2.Proc.Id '无运行实例' 15)
             (Await-ById $host2.Proc.Id 'HostSettings').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
             Start-Sleep -Milliseconds 300
             $wh2 = (Await-ById $host2.Proc.Id 'WebhookStatus').Current.Name
             $mcp2 = (Await-ById $host2.Proc.Id 'McpHostIdentity').Current.Name
+            $mcpCreateDisabled2 = -not (Await-ById $host2.Proc.Id 'McpCreate').Current.IsEnabled
             $ec2 = Stop-PortableHost $host2
+            $host2Lines = [System.IO.File]::ReadAllLines($host2.OutFile, [System.Text.Encoding]::UTF8)
             $host2 = $null
-            Record-Check 'scenarioN_restart_no_resurrection' ($ec2 -eq 0 -and $wh2 -eq '未启用' -and $mcp2 -eq '尚未创建连接') $ec2 (Save-Log 'scenarioN-restart.log' "exit=$ec2 webhook=$wh2 mcp=$mcp2 noInst=$($null -ne $noInst)`n")
+            $reinitCount = @($host2Lines | Where-Object { $_ -match '\[portable_probe\] INIT' }).Count
+            $descCountAfterRestart = @(Get-ChildItem -LiteralPath $liveDesc -File -Filter '*.json' -ErrorAction SilentlyContinue).Count
+            $nOk = ($ec2 -eq 0 -and $noInst2 -and $reinitCount -eq 0 -and $wh2 -eq '未启用' -and $mcp2 -eq '尚未创建连接' -and $mcpCreateDisabled2 -and ($descCountAfterRestart -eq $descCountBeforeRestart))
+            Record-Check 'scenarioN_restart_no_resurrection' $nOk $ec2 (Save-Log 'scenarioN-restart.log' "exit=$ec2 noInst=$noInst2 reinitCount=$reinitCount webhook=$wh2 mcp=$mcp2 mcpCreateDisabled=$mcpCreateDisabled2 descBefore=$descCountBeforeRestart descAfter=$descCountAfterRestart`n") "noInst=$noInst2 reinit=$reinitCount"
         } finally {
             if ($host1) { try { $null = Stop-PortableHost $host1 } catch {} }
             if ($host2) { try { $null = Stop-PortableHost $host2 } catch {} }
