@@ -1,5 +1,6 @@
-﻿# Shared deterministic assertion logic for 5-AC-02A Review Fix 01
-# Dot-sourced by tests/verify-5ac02a-portable.ps1 and tests/verify-5ac02a-rf01-negatives.ps1
+﻿# Shared deterministic assertion logic for 5-AC-02A (Review Fix 01 & Review Fix 02)
+# Dot-sourced by tests/verify-5ac02a-portable.ps1, tests/verify-5ac02a-rf01-negatives.ps1,
+# and tests/verify-5ac02a-rf02-mcp-logic.ps1.
 
 function Test-McpHandshakeAndReadOnlyCall {
     param(
@@ -23,38 +24,69 @@ function Test-McpHandshakeAndReadOnlyCall {
         }
     }
 
-    # 1. initialize (id=1)
-    $r1 = $parsed[0]
-    if ($r1.jsonrpc -ne '2.0' -or $r1.id -ne 1 -or $null -ne $r1.error -or $null -eq $r1.result -or [string]::IsNullOrWhiteSpace([string]$r1.result.protocolVersion)) {
-        $errors.Add('initialize (id=1) failed JSON-RPC result/error validation')
+    function Test-ExactIntId($Obj, [int]$ExpectedId) {
+        if (-not $Obj.PSObject.Properties['id']) { return $false }
+        $v = $Obj.id
+        if ($v -is [string] -or $v -is [bool] -or $null -eq $v) { return $false }
+        try { return ([int64]$v -eq [int64]$ExpectedId) } catch { return $false }
     }
 
-    # 2. tools/list (id=2)
+    # 1. initialize (id=1)
+    $r1 = $parsed[0]
+    if ($r1.jsonrpc -ne '2.0' -or -not (Test-ExactIntId $r1 1) -or
+        ($r1.PSObject.Properties['error'] -and $null -ne $r1.error) -or
+        -not $r1.PSObject.Properties['result'] -or $null -eq $r1.result -or
+        [string]::IsNullOrWhiteSpace([string]$r1.result.protocolVersion)) {
+        $errors.Add('initialize (id=1) failed strict JSON-RPC id/result/error validation')
+    }
+
+    # 2. tools/list (id=2): exact 3 read-only tools with strict boolean annotations
     $r2 = $parsed[1]
-    if ($r2.jsonrpc -ne '2.0' -or $r2.id -ne 2 -or $null -ne $r2.error -or $null -eq $r2.result -or $null -eq $r2.result.tools) {
-        $errors.Add('tools/list (id=2) failed JSON-RPC result/error validation')
+    $expectedTools = @('rug_list_plugins', 'rug_list_instances', 'rug_get_instance')
+    if ($r2.jsonrpc -ne '2.0' -or -not (Test-ExactIntId $r2 2) -or
+        ($r2.PSObject.Properties['error'] -and $null -ne $r2.error) -or
+        -not $r2.PSObject.Properties['result'] -or $null -eq $r2.result -or $null -eq $r2.result.tools) {
+        $errors.Add('tools/list (id=2) failed strict JSON-RPC id/result/error validation')
     } else {
         $tools = @($r2.result.tools)
-        $toolNames = @($tools | ForEach-Object { [string]$_.name })
-        if ($toolNames -notcontains 'rug_list_plugins') {
-            $errors.Add('tools/list missing expected read-only tool rug_list_plugins')
+        if ($tools.Count -ne 3) {
+            $errors.Add("tools/list must contain exactly 3 tools, got $($tools.Count)")
         }
-        foreach ($forbidden in @('rug_start', 'rug_stop', 'rug_grant', 'rug_click')) {
-            if ($toolNames -contains $forbidden) {
-                $errors.Add("tools/list exposed forbidden mutating tool '$forbidden'")
+        $seenNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        foreach ($t in $tools) {
+            $name = [string]$t.name
+            if (-not $seenNames.Add($name)) {
+                $errors.Add("Duplicate tool name in tools/list: '$name'")
+            }
+            if ($expectedTools -notcontains $name) {
+                $errors.Add("Unexpected/unknown tool in tools/list: '$name'")
+            }
+            if (-not $t.PSObject.Properties['annotations'] -or $null -eq $t.annotations) {
+                $errors.Add("Tool '$name' is missing annotations")
+            } else {
+                $roProp = $t.annotations.PSObject.Properties['readOnlyHint']
+                if ($null -eq $roProp -or -not ($roProp.Value -is [bool]) -or $roProp.Value -ne $true) {
+                    $errors.Add("Tool '$name' readOnlyHint must be boolean true")
+                }
+                $owProp = $t.annotations.PSObject.Properties['openWorldHint']
+                if ($null -eq $owProp -or -not ($owProp.Value -is [bool]) -or $owProp.Value -ne $false) {
+                    $errors.Add("Tool '$name' openWorldHint must be boolean false")
+                }
             }
         }
-        foreach ($t in $tools) {
-            if (-not ($t.annotations -and $t.annotations.readOnlyHint -eq $true)) {
-                $errors.Add("Tool '$($t.name)' does not declare readOnlyHint=true")
+        foreach ($reqTool in $expectedTools) {
+            if (-not $seenNames.Contains($reqTool)) {
+                $errors.Add("tools/list is missing required read-only tool '$reqTool'")
             }
         }
     }
 
     # 3. tools/call rug_list_plugins (id=3)
     $r3 = $parsed[2]
-    if ($r3.jsonrpc -ne '2.0' -or $r3.id -ne 3 -or $null -ne $r3.error -or $null -eq $r3.result) {
-        $errors.Add('tools/call (id=3) failed JSON-RPC result/error validation')
+    if ($r3.jsonrpc -ne '2.0' -or -not (Test-ExactIntId $r3 3) -or
+        ($r3.PSObject.Properties['error'] -and $null -ne $r3.error) -or
+        -not $r3.PSObject.Properties['result'] -or $null -eq $r3.result) {
+        $errors.Add('tools/call (id=3) failed strict JSON-RPC id/result/error validation')
     } else {
         if ($r3.result.PSObject.Properties['isError'] -and $r3.result.isError -eq $true) {
             $errors.Add('tools/call (id=3) returned tool-level isError=true')
@@ -69,25 +101,78 @@ function Test-McpHandshakeAndReadOnlyCall {
     return [ordered]@{ ok = ($errors.Count -eq 0); errors = @($errors) }
 }
 
+function Classify-McpLiveRevokeDisconnect {
+    param(
+        [bool]$Exited,
+        [int]$ExitCode,
+        [AllowEmptyString()][string]$StdErr = '',
+        [bool]$TimedOut,
+        [bool]$ForcedKill
+    )
+    if ($TimedOut -or $ForcedKill -or -not $Exited) { return 'timeout_forced_kill' }
+    if ($ExitCode -ne 0) {
+        if ([string]::IsNullOrWhiteSpace($StdErr)) { return 'nonzero_exit_empty_stderr' }
+        return 'nonzero_exit_with_error'
+    }
+    if (-not [string]::IsNullOrWhiteSpace($StdErr)) { return 'exit_zero_unexpected_stderr' }
+    return 'clean_disconnect_on_revoke'
+}
+
+function Classify-McpRevokedReconnect {
+    param(
+        [bool]$ProcessStarted,
+        [bool]$Exited,
+        [int]$ExitCode,
+        [AllowEmptyString()][string]$StdErr = '',
+        [bool]$TimedOut,
+        [bool]$ForcedKill,
+        [int]$ResponseCount,
+        [switch]$AllowLegacyEmptyStdErr
+    )
+    if (-not $ProcessStarted) { return 'process_start_failed' }
+    if ($TimedOut -or $ForcedKill -or -not $Exited) { return 'timeout_forced_kill' }
+    if ($ResponseCount -gt 0) { return 'unexpected_protocol_response' }
+    if ($ExitCode -eq 0) { return 'unexpected_exit_zero' }
+    if ($ExitCode -eq 1) {
+        if ($StdErr -match 'could not connect|transport the session|connection|revoked|capacity') {
+            return 'expected_connection_rejected'
+        }
+        if ($AllowLegacyEmptyStdErr -and [string]::IsNullOrWhiteSpace($StdErr)) {
+            return 'expected_connection_rejected'
+        }
+    }
+    return 'unexpected_nonzero_failure'
+}
+
 function Test-McpLiveRevokeDecision {
     param(
         [bool]$AliveBeforeRevoke,
         [bool]$RevokeInvoked,
-        [string]$DisconnectReason,
-        [bool]$ForcedKill,
-        [bool]$TimedOut,
-        [bool]$ReconnectRejected,
+        [bool]$LiveExited,
+        [int]$LiveExitCode,
+        [AllowEmptyString()][string]$LiveStdErr = '',
+        [bool]$LiveTimedOut,
+        [bool]$LiveForcedKill,
+        [string]$ReconnectClassification,
         [bool]$RecreatedSessionPassed
     )
+    $disconnectClass = Classify-McpLiveRevokeDisconnect -Exited $LiveExited -ExitCode $LiveExitCode -StdErr $LiveStdErr -TimedOut $LiveTimedOut -ForcedKill $LiveForcedKill
     $errors = [System.Collections.Generic.List[string]]::new()
     if (-not $AliveBeforeRevoke) { $errors.Add('Relay process was not alive before McpRevoke was invoked') }
     if (-not $RevokeInvoked) { $errors.Add('McpRevoke was not invoked') }
-    if ($TimedOut) { $errors.Add('Live relay did not disconnect before timeout') }
-    if ($ForcedKill) { $errors.Add('Live relay required forced kill instead of clean disconnect') }
-    if ($DisconnectReason -ne 'clean_disconnect_on_revoke') { $errors.Add("Unexpected disconnectReason: '$DisconnectReason'") }
-    if (-not $ReconnectRejected) { $errors.Add('Revoked one-time credential was not rejected on reconnect') }
+    if ($disconnectClass -ne 'clean_disconnect_on_revoke') {
+        $errors.Add("Live revoke disconnect classified as '$disconnectClass' (exit=$LiveExitCode, timedOut=$LiveTimedOut, forcedKill=$LiveForcedKill)")
+    }
+    if ($ReconnectClassification -ne 'expected_connection_rejected') {
+        $errors.Add("Revoked credential reconnect classified as '$ReconnectClassification' (expected 'expected_connection_rejected')")
+    }
     if (-not $RecreatedSessionPassed) { $errors.Add('Re-created MCP authorization did not establish a working session') }
-    return [ordered]@{ ok = ($errors.Count -eq 0); errors = @($errors) }
+    return [ordered]@{
+        ok                      = ($errors.Count -eq 0)
+        disconnectClass         = $disconnectClass
+        reconnectClassification = $ReconnectClassification
+        errors                  = @($errors)
+    }
 }
 
 function Test-LuaScenarioIHostLog {

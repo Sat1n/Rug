@@ -672,27 +672,25 @@ Add-Type -AssemblyName System.Drawing
 
                 $timedOut = $false
                 $forcedKill = $false
-                $disconnectReason = 'unknown'
+                $liveExited = $false
                 # Wait for host-initiated revoke disconnect on the live relay
                 if ($liveRelay.Proc.WaitForExit(10000)) {
-                    $disconnectReason = 'clean_disconnect_on_revoke'
+                    $liveExited = $true
                 } else {
-                    # Send one probe request on the still-open session to confirm broken pipe / EOF
                     try {
                         $liveRelay.Proc.StandardInput.WriteLine('{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{}}')
                         $liveRelay.Proc.StandardInput.Flush()
                     } catch {}
                     if ($liveRelay.Proc.WaitForExit(5000)) {
-                        $disconnectReason = 'clean_disconnect_on_revoke'
+                        $liveExited = $true
                     } else {
                         $timedOut = $true
                         $forcedKill = $true
-                        $disconnectReason = 'timeout_forced_kill'
                         try { $liveRelay.Proc.Kill($true) } catch {}
                         $liveRelay.Proc.WaitForExit(3000) | Out-Null
                     }
                 }
-                $liveExit = $liveRelay.Proc.ExitCode
+                $liveExit = if ($liveExited) { $liveRelay.Proc.ExitCode } else { -999 }
                 $liveErr = $liveRelay.ErrTask.GetAwaiter().GetResult()
             } finally {
                 if ($liveRelay -and $liveRelay.Proc) {
@@ -701,17 +699,34 @@ Add-Type -AssemblyName System.Drawing
                 }
             }
 
-            # Independent check: revoked one-time credential cannot reconnect
-            $reconnRelay = Start-LiveMcpRelay -RelayPath $relayExe -DescriptorPath $descPath1
+            # Independent check: revoked one-time credential cannot reconnect (strictly classified)
+            $reconnStarted = $false
+            $reconnExited = $false
+            $reconnTimedOut = $false
+            $reconnForcedKill = $false
+            $reconnExit = -999
+            $reconnErr = ''
+            $reconnRespCount = 0
+            $reconnRelay = $null
             try {
+                $reconnRelay = Start-LiveMcpRelay -RelayPath $relayExe -DescriptorPath $descPath1
+                $reconnStarted = $true
+                $reconnRespCount = @($reconnRelay.Responses).Count
                 try { $reconnRelay.Proc.StandardInput.Close() } catch {}
-                if (-not $reconnRelay.Proc.WaitForExit(8000)) { try { $reconnRelay.Proc.Kill($true) } catch {}; $reconnRelay.Proc.WaitForExit(3000) | Out-Null }
-                $reconnExit = $reconnRelay.Proc.ExitCode
-                $reconnEval = Test-McpHandshakeAndReadOnlyCall -ResponseLines $reconnRelay.Responses -ExpectedPluginId 'portable_probe'
-                $reconnectRejected = ($reconnExit -ne 0) -and (-not $reconnEval.ok) -and ($reconnRelay.Responses.Count -eq 0)
+                if ($reconnRelay.Proc.WaitForExit(8000)) {
+                    $reconnExited = $true
+                    $reconnExit = $reconnRelay.Proc.ExitCode
+                } else {
+                    $reconnTimedOut = $true
+                    $reconnForcedKill = $true
+                    try { $reconnRelay.Proc.Kill($true) } catch {}
+                    $reconnRelay.Proc.WaitForExit(3000) | Out-Null
+                }
+                $reconnErr = $reconnRelay.ErrTask.GetAwaiter().GetResult()
             } finally {
-                $reconnRelay.Proc.Dispose()
+                if ($reconnRelay -and $reconnRelay.Proc) { $reconnRelay.Proc.Dispose() }
             }
+            $reconnClass = Classify-McpRevokedReconnect -ProcessStarted $reconnStarted -Exited $reconnExited -ExitCode $reconnExit -StdErr $reconnErr -TimedOut $reconnTimedOut -ForcedKill $reconnForcedKill -ResponseCount $reconnRespCount
 
             # Re-create authorization and confirm new connection works end-to-end
             $launchText2 = Create-McpGrantUi $launchText1
@@ -723,7 +738,8 @@ Add-Type -AssemblyName System.Drawing
                 try { $newRelay.Proc.StandardInput.Close() } catch {}
                 $newExitedClean = $newRelay.Proc.WaitForExit(8000)
                 if (-not $newExitedClean) { try { $newRelay.Proc.Kill($true) } catch {}; $newRelay.Proc.WaitForExit(3000) | Out-Null }
-                $recreatedOk = ($descPath2 -ne $descPath1) -and $newEval.ok -and $newExitedClean -and ($newRelay.Proc.ExitCode -eq 0)
+                $newErr = $newRelay.ErrTask.GetAwaiter().GetResult()
+                $recreatedOk = ($descPath2 -ne $descPath1) -and $newEval.ok -and $newExitedClean -and ($newRelay.Proc.ExitCode -eq 0) -and [string]::IsNullOrWhiteSpace($newErr)
             } finally {
                 $newRelay.Proc.Dispose()
             }
@@ -731,8 +747,8 @@ Add-Type -AssemblyName System.Drawing
             Invoke-Btn (Await-ById $host1.Proc.Id 'McpRevoke') 'McpRevoke'
             Start-Sleep -Milliseconds 300
 
-            $kEval = Test-McpLiveRevokeDecision -AliveBeforeRevoke $aliveBeforeRevoke -RevokeInvoked $revokeInvoked -DisconnectReason $disconnectReason -ForcedKill $forcedKill -TimedOut $timedOut -ReconnectRejected $reconnectRejected -RecreatedSessionPassed $recreatedOk
-            Record-Check 'scenarioK_mcp_revoked' $kEval.ok $liveExit (Save-Log 'scenarioK-mcp-revoked.log' ("aliveBeforeRevoke=$aliveBeforeRevoke`ndisconnectReason=$disconnectReason`nliveExit=$liveExit`nliveErr=$liveErr`nreconnectRejected=$reconnectRejected (reconnExit=$reconnExit)`nrecreatedOk=$recreatedOk (desc1=$descPath1 desc2=$descPath2)`neval=" + ($kEval | ConvertTo-Json -Compress) + "`n")) "disconnect=$disconnectReason reconnRejected=$reconnectRejected recreated=$recreatedOk"
+            $kEval = Test-McpLiveRevokeDecision -AliveBeforeRevoke $aliveBeforeRevoke -RevokeInvoked $revokeInvoked -LiveExited $liveExited -LiveExitCode $liveExit -LiveStdErr $liveErr -LiveTimedOut $timedOut -LiveForcedKill $forcedKill -ReconnectClassification $reconnClass -RecreatedSessionPassed $recreatedOk
+            Record-Check 'scenarioK_mcp_revoked' $kEval.ok $liveExit (Save-Log 'scenarioK-mcp-revoked.log' ("aliveBeforeRevoke=$aliveBeforeRevoke`ndisconnectClass=$($kEval.disconnectClass)`nliveExit=$liveExit`nliveErr=$liveErr`nreconnClass=$reconnClass (reconnExit=$reconnExit reconnErr=$reconnErr)`nrecreatedOk=$recreatedOk (desc1=$descPath1 desc2=$descPath2)`neval=" + ($kEval | ConvertTo-Json -Compress) + "`n")) "disconnect=$($kEval.disconnectClass) reconn=$reconnClass recreated=$recreatedOk"
 
             # Scenarios G + H: DevTools bind controlled window -> WGC preview -> Freeze -> Template Match
             (Await-ByName $host1.Proc.Id '开发工具').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()

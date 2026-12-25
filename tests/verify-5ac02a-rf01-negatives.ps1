@@ -165,7 +165,7 @@ try {
     # P2 Deterministic Evaluator Counterexamples (MCP, Scenario I, Negative 7)
     # ========================================================================
     $goodInit  = '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","serverInfo":{"name":"Rug"}}}'
-    $goodTools = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"rug_list_plugins","annotations":{"readOnlyHint":true}}]}}'
+    $goodTools = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"rug_list_plugins","annotations":{"readOnlyHint":true,"openWorldHint":false}},{"name":"rug_list_instances","annotations":{"readOnlyHint":true,"openWorldHint":false}},{"name":"rug_get_instance","annotations":{"readOnlyHint":true,"openWorldHint":false}}]}}'
     $goodCall  = '{"jsonrpc":"2.0","id":3,"result":{"content":[],"structuredContent":{"items":[{"pluginId":"portable_probe"}]}}}'
 
     Record-Case 'P2_mcp_good_baseline' ((Test-McpHandshakeAndReadOnlyCall @($goodInit, $goodTools, $goodCall) 'portable_probe').ok)
@@ -173,13 +173,13 @@ try {
     Record-Case 'P2_mcp_reject_tool_isError' (-not (Test-McpHandshakeAndReadOnlyCall @($goodInit, $goodTools, $errIsError) 'portable_probe').ok)
     $errRpc = '{"jsonrpc":"2.0","id":3,"error":{"code":-32000,"message":"failed"}}'
     Record-Case 'P2_mcp_reject_jsonrpc_error' (-not (Test-McpHandshakeAndReadOnlyCall @($goodInit, $goodTools, $errRpc) 'portable_probe').ok)
-    $mutTools = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"rug_list_plugins","annotations":{"readOnlyHint":true}},{"name":"rug_start","annotations":{"readOnlyHint":true}}]}}'
+    $mutTools = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"rug_list_plugins","annotations":{"readOnlyHint":true,"openWorldHint":false}},{"name":"rug_list_instances","annotations":{"readOnlyHint":true,"openWorldHint":false}},{"name":"rug_start","annotations":{"readOnlyHint":true,"openWorldHint":false}}]}}'
     Record-Case 'P2_mcp_reject_mutating_tool' (-not (Test-McpHandshakeAndReadOnlyCall @($goodInit, $mutTools, $goodCall) 'portable_probe').ok)
 
-    Record-Case 'P2_revoke_good_baseline' ((Test-McpLiveRevokeDecision -AliveBeforeRevoke $true -RevokeInvoked $true -DisconnectReason 'clean_disconnect_on_revoke' -ForcedKill $false -TimedOut $false -ReconnectRejected $true -RecreatedSessionPassed $true).ok)
-    Record-Case 'P2_revoke_reject_skipped' (-not (Test-McpLiveRevokeDecision -AliveBeforeRevoke $true -RevokeInvoked $false -DisconnectReason 'clean_disconnect_on_revoke' -ForcedKill $false -TimedOut $false -ReconnectRejected $true -RecreatedSessionPassed $true).ok)
-    Record-Case 'P2_revoke_reject_exited_early' (-not (Test-McpLiveRevokeDecision -AliveBeforeRevoke $false -RevokeInvoked $true -DisconnectReason 'clean_disconnect_on_revoke' -ForcedKill $false -TimedOut $false -ReconnectRejected $true -RecreatedSessionPassed $true).ok)
-    Record-Case 'P2_revoke_reject_timeout' (-not (Test-McpLiveRevokeDecision -AliveBeforeRevoke $true -RevokeInvoked $true -DisconnectReason 'timeout_forced_kill' -ForcedKill $true -TimedOut $true -ReconnectRejected $true -RecreatedSessionPassed $true).ok)
+    Record-Case 'P2_revoke_good_baseline' ((Test-McpLiveRevokeDecision -AliveBeforeRevoke $true -RevokeInvoked $true -LiveExited $true -LiveExitCode 0 -LiveStdErr '' -LiveTimedOut $false -LiveForcedKill $false -ReconnectClassification 'expected_connection_rejected' -RecreatedSessionPassed $true).ok)
+    Record-Case 'P2_revoke_reject_skipped' (-not (Test-McpLiveRevokeDecision -AliveBeforeRevoke $true -RevokeInvoked $false -LiveExited $true -LiveExitCode 0 -LiveStdErr '' -LiveTimedOut $false -LiveForcedKill $false -ReconnectClassification 'expected_connection_rejected' -RecreatedSessionPassed $true).ok)
+    Record-Case 'P2_revoke_reject_exited_early' (-not (Test-McpLiveRevokeDecision -AliveBeforeRevoke $false -RevokeInvoked $true -LiveExited $true -LiveExitCode 0 -LiveStdErr '' -LiveTimedOut $false -LiveForcedKill $false -ReconnectClassification 'expected_connection_rejected' -RecreatedSessionPassed $true).ok)
+    Record-Case 'P2_revoke_reject_timeout' (-not (Test-McpLiveRevokeDecision -AliveBeforeRevoke $true -RevokeInvoked $true -LiveExited $false -LiveExitCode -999 -LiveStdErr '' -LiveTimedOut $true -LiveForcedKill $true -ReconnectClassification 'expected_connection_rejected' -RecreatedSessionPassed $true).ok)
 
     Record-Case 'P2_neg7_good_baseline' ((Test-Negative7PublishAtomicity -ExitCode 1 -CombinedOutput "STAGE manifest_written`nSTAGE_SIMULATE_FAILURE_HIT" -AllExistingFilesIntact $true).ok)
     Record-Case 'P2_neg7_reject_premature_failure' (-not (Test-Negative7PublishAtomicity -ExitCode 1 -CombinedOutput 'error MSB1009: Project file does not exist' -AllExistingFilesIntact $true).ok)
