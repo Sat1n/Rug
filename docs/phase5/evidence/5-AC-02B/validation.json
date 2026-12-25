@@ -1,0 +1,126 @@
+{
+  "unit": "5-AC-02B",
+  "baselineCommit": "84ab7a3",
+  "releaseZip": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
+  "releaseZipSha": "8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396",
+  "livePassRun": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19",
+  "generatedUtc": "2026-12-25T07:48:45.0662003+00:00",
+  "fileCount": 23,
+  "files": [
+    {
+      "path": "tests/verify-5ac02b-business.ps1",
+      "sizeBytes": 35385,
+      "sha256": "015e4acc793d82be8781f176858ce1b3ff5d942da870e776d3570ff3c78f1700"
+    },
+    {
+      "path": "tests/verify-5ac02b-offline.ps1",
+      "sizeBytes": 18732,
+      "sha256": "62d9b8e6ebfdfb595fe824a924e04700222dbfedfc61fe1437376554661c5062"
+    },
+    {
+      "path": "docs/phase5/5-AC-02B.md",
+      "sizeBytes": 6304,
+      "sha256": "6cbd83d97b08d7b8305d0a2cc31c86723a7aaf41abac9c6d543365db2b664aad"
+    },
+    {
+      "path": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
+      "sizeBytes": 174094475,
+      "sha256": "8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/offline-selftest.log",
+      "sizeBytes": 421,
+      "sha256": "cf4ad1e07fd5ccff1851f75e619f8dc6f5c06ad4ecd08158ab868e9dd8088118"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/offline-verify.log",
+      "sizeBytes": 1939,
+      "sha256": "5f938201b10a58e8cfa37c57fceddba016ecfcbeb23db439376020d2387892de"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/host1.err.log",
+      "sizeBytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/host1.log",
+      "sizeBytes": 20558,
+      "sha256": "c06d84da2d572157bcc89c121f1e23ba0118997b2d5a61ee494eb267d6b7588c"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/host2.err.log",
+      "sizeBytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/host2.log",
+      "sizeBytes": 1178,
+      "sha256": "ff096555b8598f7e95e1cb711b40cdea0a7dd1c1ee6fbe04d96ff6a1a5eb944d"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/run-meta.json",
+      "sizeBytes": 1091,
+      "sha256": "b7c0d62ab1dd9ff6a996f01da86240023f7b8800715e1865072b1d591f7ddc9e"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/scenarioB-validate-minimal.json",
+      "sizeBytes": 877,
+      "sha256": "51d3055fb0a4672de1c1dd66c0978d9c24603f4e49f159cbc0acd45c7236a465"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/scenarioB-validate-recovery.json",
+      "sizeBytes": 896,
+      "sha256": "7be29d05f2a78a1b3d734f3107cfdb54c6f723297cb5f46a01389c4ede7881bd"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/trace-inspect-4a096732-2dd0-4a8d-8d3f-25c34097d7aa.json",
+      "sizeBytes": 50428,
+      "sha256": "93f0ae7fe6fa647a739d4dc6eea93e4a0d10e293a01f7ef9708a0ac5257d494e"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/trace-inspect-6db9c242-d487-4dfd-9dde-757d5a348666.json",
+      "sizeBytes": 9225,
+      "sha256": "ae0b6d125d1cdcaa35f61e196ddbeb543f33ad2744070705cf392fae93fe2cd8"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/trace-inspect-7316d1c4-a527-42e0-b941-b4285d851b49.json",
+      "sizeBytes": 216257,
+      "sha256": "113fc0aa376e0a77d138cf443f9f30b3da93b27ee56d7e832ceb31dffe6f6668"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/trace-inspect-8dff16c1-8e60-4cbc-872f-5d9b23824c5e.json",
+      "sizeBytes": 152737,
+      "sha256": "a3dc7ddde88efa35eff50b489e1a5c4de6bc64254b6b42e655804f9cca08ace8"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/trace-inspect-aee90086-d016-4dd3-84a7-6a87e50a7aa3.json",
+      "sizeBytes": 51397,
+      "sha256": "d719da026c0342f14f4403d749e62e940296663c3a98eaee517e30df1145c115"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/trace-inspect-edf81320-6f94-41e2-924b-ef1b7bd93f30.json",
+      "sizeBytes": 50085,
+      "sha256": "3caf31bc11f0d262105d376861d0f4258abbb5e3b35fedf9e3ebb754b9f9bbfc"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/anomalies/20261225_074602_9625768_calculator_recovery_e101bd15663442f28500fdec58baa353_50e94c7978f34630ab7bd328e4f38a18.json",
+      "sizeBytes": 1658,
+      "sha256": "719a645e13ed9e1f472df5133820fda2dfc8929f282c1fead9e77d6bb48aa9d6"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/anomalies/20261225_074602_9625768_calculator_recovery_e101bd15663442f28500fdec58baa353_50e94c7978f34630ab7bd328e4f38a18.png",
+      "sizeBytes": 53053,
+      "sha256": "f98dabef75ec4995895168aeb1c68672bad6ded4b6b0eebab05693f839db3711"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/anomalies/20261225_074607_6051387_calculator_recovery_21f5a5db91bc45e78465f71ae2978fd6_f97b946153c64e9b8f9340ac2cb519df.json",
+      "sizeBytes": 1427,
+      "sha256": "8cd1e81ff00969e28e53e7dbbe9ce9212d4b397d79b19669fa794f0dfc577464"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/anomalies/20261225_074607_6051387_calculator_recovery_21f5a5db91bc45e78465f71ae2978fd6_f97b946153c64e9b8f9340ac2cb519df.png",
+      "sizeBytes": 53053,
+      "sha256": "f98dabef75ec4995895168aeb1c68672bad6ded4b6b0eebab05693f839db3711"
+    }
+  ]
+}
