@@ -130,8 +130,10 @@ function Test-TraceInspectContract {
     }
 
     $pairedOk = 0
+    $clickDispatchSeqs = @()
+    $clickSuccessSeqs = @()
     if ($ExpectedClicks -gt 0) {
-        foreach ($d in $dispatches) {
+        foreach ($d in ($dispatches | Sort-Object { [long]$_.sequence })) {
             if ($d.operation -ne 'ClickObserved') {
                 $errors.Add("Click dispatch used non-observed operation '$($d.operation)'")
                 continue
@@ -152,6 +154,8 @@ function Test-TraceInspectContract {
                 $errors.Add("ClickObserved operationId='$($d.operationId)' failed pairing (matched=$($matches.Count))")
             } else {
                 $pairedOk++
+                $clickDispatchSeqs += [long]$d.sequence
+                $clickSuccessSeqs += [long]$matches[0].sequence
             }
         }
     }
@@ -162,6 +166,8 @@ function Test-TraceInspectContract {
         runGen             = $actualGen
         clicks             = $dispatches.Count
         pairedObs          = $pairedOk
+        clickDispatchSeqs  = $clickDispatchSeqs
+        clickSuccessSeqs   = $clickSuccessSeqs
         verifyReturnedSeqs = $verifyReturnedSeqs
         recoveryPhases     = $recoveryPhases
         eventCount         = $evs.Count
@@ -420,11 +426,15 @@ function Test-TraceViewerParity {
             $errors.Add("TraceViewer '$($exp.Label)' missing explicit sessionState classification (got '$($ir.sessionState)')")
         }
         $expectedPage1 = [Math]::Min(100, [int]$exp.CliEvents)
+        $expectedPages = [Math]::Max(1, [int][Math]::Ceiling([double]$exp.CliEvents / 100.0))
         if ($intTxt -notmatch "本页 $expectedPage1 条") {
             $errors.Add("TraceViewer '$($exp.Label)' page-1 event count mismatch (expected '本页 $expectedPage1 条'): $intTxt")
         }
-        if ([int]$ir.pagesLoaded -lt 1) {
-            $errors.Add("TraceViewer '$($exp.Label)' pagesLoaded=$($ir.pagesLoaded) < 1")
+        if ([int]$ir.pagesLoaded -ne $expectedPages) {
+            $errors.Add("TraceViewer '$($exp.Label)' pagesLoaded=$($ir.pagesLoaded) != expected=$expectedPages (CLI events=$($exp.CliEvents), 100/page)")
+        }
+        if ([int]$ir.capturedEventCount -ne [int]$exp.CliEvents) {
+            $errors.Add("TraceViewer '$($exp.Label)' capturedEventCount=$($ir.capturedEventCount) != CLI events=$($exp.CliEvents)")
         }
         if (-not $ir.hasStart -or -not $ir.hasStop) {
             $errors.Add("TraceViewer '$($exp.Label)' did not observe Start/Stop events in UI (hasStart=$($ir.hasStart) hasStop=$($ir.hasStop))")
@@ -446,6 +456,16 @@ function Test-TraceViewerParity {
                 [long]$rp.clickDispatchSeq -le [long]$rp.r2Seq -or
                 [long]$rp.clickSuccessSeq -le [long]$rp.clickDispatchSeq) {
                 $errors.Add("TraceViewer '$($exp.Label)' recovery sequence ordering invalid: $($rp | ConvertTo-Json -Compress -Depth 3)")
+            }
+            $expRp = $exp.ExpectedRecoveryEvidence
+            if ($null -eq $expRp) {
+                $errors.Add("TraceViewer '$($exp.Label)' missing expected CLI recovery sequences for exact parity check")
+            } elseif ($null -ne $rp) {
+                foreach ($fld in @('v1Seq', 'h1Seq', 'a1Seq', 'v2Seq', 'r2Seq', 'clickDispatchSeq', 'clickSuccessSeq')) {
+                    if ([long]$rp.$fld -ne [long]$expRp.$fld) {
+                        $errors.Add("TraceViewer '$($exp.Label)' $fld=$($rp.$fld) != CLI actual=$($expRp.$fld)")
+                    }
+                }
             }
         }
         if ($exp.RequireAwaitingHuman -and -not $ir.hasAwaitingHuman) {
@@ -625,28 +645,30 @@ if ($RunSelfTest) {
     Assert-Neg 'rf02_log_baseline_valid' ((Test-RecoveryLogCorrelation $goodLogs).ok)
     Assert-Neg 'rf02_log_neg_confirmed_recoveryId_mismatch_rejected' (-not (Test-RecoveryLogCorrelation $badConfLogs).ok)
 
-    # RF02 TraceViewer Parity Counterexamples
+    # RF02 + RF03 TraceViewer Parity Counterexamples
     $tvExp = @(
-        [pscustomobject]@{ Label = 'E_minimal_normal';   PluginId = 'calculator_minimal';  InstanceId = '11111111-1111-1111-1111-111111111111'; RunGen = 1; TraceId = 'aaaa1111-1111-1111-1111-111111111111'; CliEvents = 97;  ExpectedClicks = 1; RequireRecovery = $false; RequireAwaitingHuman = $false },
-        [pscustomobject]@{ Label = 'F_minimal_70';       PluginId = 'calculator_minimal';  InstanceId = '22222222-2222-2222-2222-222222222222'; RunGen = 2; TraceId = 'bbbb2222-2222-2222-2222-222222222222'; CliEvents = 34;  ExpectedClicks = 0; RequireRecovery = $false; RequireAwaitingHuman = $false },
-        [pscustomobject]@{ Label = 'GJ_recovery_resume'; PluginId = 'calculator_recovery'; InstanceId = '33333333-3333-3333-3333-333333333333'; RunGen = 1; TraceId = 'cccc3333-3333-3333-3333-333333333333'; CliEvents = 142; ExpectedClicks = 1; RequireRecovery = $true;  RequireAwaitingHuman = $false },
-        [pscustomobject]@{ Label = 'K_recovery_stop';    PluginId = 'calculator_recovery'; InstanceId = '44444444-4444-4444-4444-444444444444'; RunGen = 2; TraceId = 'dddd4444-4444-4444-4444-444444444444'; CliEvents = 35;  ExpectedClicks = 0; RequireRecovery = $false; RequireAwaitingHuman = $true  }
+        [pscustomobject]@{ Label = 'E_minimal_normal';   PluginId = 'calculator_minimal';  InstanceId = '11111111-1111-1111-1111-111111111111'; RunGen = 1; TraceId = 'aaaa1111-1111-1111-1111-111111111111'; CliEvents = 97;  ExpectedClicks = 1; RequireRecovery = $false; RequireAwaitingHuman = $false; ExpectedRecoveryEvidence = $null },
+        [pscustomobject]@{ Label = 'F_minimal_70';       PluginId = 'calculator_minimal';  InstanceId = '22222222-2222-2222-2222-222222222222'; RunGen = 2; TraceId = 'bbbb2222-2222-2222-2222-222222222222'; CliEvents = 34;  ExpectedClicks = 0; RequireRecovery = $false; RequireAwaitingHuman = $false; ExpectedRecoveryEvidence = $null },
+        [pscustomobject]@{ Label = 'GJ_recovery_resume'; PluginId = 'calculator_recovery'; InstanceId = '33333333-3333-3333-3333-333333333333'; RunGen = 1; TraceId = 'cccc3333-3333-3333-3333-333333333333'; CliEvents = 142; ExpectedClicks = 1; RequireRecovery = $true;  RequireAwaitingHuman = $false; ExpectedRecoveryEvidence = [pscustomobject]@{ v1Seq = 198; h1Seq = 200; a1Seq = 202; v2Seq = 210; r2Seq = 212; clickDispatchSeq = 243; clickSuccessSeq = 262 } },
+        [pscustomobject]@{ Label = 'K_recovery_stop';    PluginId = 'calculator_recovery'; InstanceId = '44444444-4444-4444-4444-444444444444'; RunGen = 2; TraceId = 'dddd4444-4444-4444-4444-444444444444'; CliEvents = 35;  ExpectedClicks = 0; RequireRecovery = $false; RequireAwaitingHuman = $true;  ExpectedRecoveryEvidence = $null }
     )
-    function New-SynTv([bool]$DupInst = $false, [bool]$GjOrderOk = $true) {
+    function New-SynTv([bool]$DupInst = $false, [bool]$GjOrderOk = $true, [long]$GjClickDispatchSeq = 243, [int]$GjCapturedCount = 142, [int]$GjPagesLoaded = 2) {
         return [pscustomobject]@{
             currentWindowOptionCount  = 5
             historicalFileOptionCount = 5
             inspectedRuns             = @(
-                [pscustomobject]@{ label = 'E_minimal_normal';   pluginId = 'calculator_minimal';  instanceId = '11111111-1111-1111-1111-111111111111'; runGeneration = 1; traceId = 'aaaa1111-1111-1111-1111-111111111111'; selected = $true; itemName = '文件 · aaaa1111111111111111111111111111'; integrity = 'Incomplete · 未封存 session 出现 Incomplete 是正常情况。 · 本页 97 条；已知丢失 0';  sessionState = 'unsealed_while_host_running'; pagesLoaded = 1; hasStart = $true; hasStop = $true; clickObservedDispatchCount = 1; clickObservedSuccessCount = 1; hasAwaitingHuman = $false; recoveryOrderVerified = $false; recoveryEvidence = $null },
-                [pscustomobject]@{ label = 'F_minimal_70';       pluginId = 'calculator_minimal';  instanceId = $(if($DupInst){'11111111-1111-1111-1111-111111111111'}else{'22222222-2222-2222-2222-222222222222'}); runGeneration = 2; traceId = 'bbbb2222-2222-2222-2222-222222222222'; selected = $true; itemName = '文件 · bbbb2222222222222222222222222222'; integrity = 'Incomplete · 未封存 session 出现 Incomplete 是正常情况。 · 本页 34 条；已知丢失 0';  sessionState = 'unsealed_while_host_running'; pagesLoaded = 1; hasStart = $true; hasStop = $true; clickObservedDispatchCount = 0; clickObservedSuccessCount = 0; hasAwaitingHuman = $false; recoveryOrderVerified = $false; recoveryEvidence = $null },
-                [pscustomobject]@{ label = 'GJ_recovery_resume'; pluginId = 'calculator_recovery'; instanceId = '33333333-3333-3333-3333-333333333333'; runGeneration = 1; traceId = 'cccc3333-3333-3333-3333-333333333333'; selected = $true; itemName = '文件 · cccc3333333333333333333333333333'; integrity = 'Incomplete · 未封存 session 出现 Incomplete 是正常情况。 · 本页 100 条；已知丢失 0'; sessionState = 'unsealed_while_host_running'; pagesLoaded = 2; hasStart = $true; hasStop = $true; clickObservedDispatchCount = 1; clickObservedSuccessCount = 1; hasAwaitingHuman = $true;  recoveryOrderVerified = $GjOrderOk; recoveryEvidence = [pscustomobject]@{ v1Seq = 198; h1Seq = 200; a1Seq = 202; v2Seq = 210; r2Seq = 212; clickDispatchSeq = 243; clickSuccessSeq = 256 } },
-                [pscustomobject]@{ label = 'K_recovery_stop';    pluginId = 'calculator_recovery'; instanceId = '44444444-4444-4444-4444-444444444444'; runGeneration = 2; traceId = 'dddd4444-4444-4444-4444-444444444444'; selected = $true; itemName = '文件 · dddd4444444444444444444444444444'; integrity = 'Incomplete · 未封存 session 出现 Incomplete 是正常情况。 · 本页 35 条；已知丢失 0';  sessionState = 'unsealed_while_host_running'; pagesLoaded = 1; hasStart = $true; hasStop = $true; clickObservedDispatchCount = 0; clickObservedSuccessCount = 0; hasAwaitingHuman = $true;  recoveryOrderVerified = $false; recoveryEvidence = $null }
+                [pscustomobject]@{ label = 'E_minimal_normal';   pluginId = 'calculator_minimal';  instanceId = '11111111-1111-1111-1111-111111111111'; runGeneration = 1; traceId = 'aaaa1111-1111-1111-1111-111111111111'; selected = $true; itemName = '文件 · aaaa1111111111111111111111111111'; integrity = 'Incomplete · 未封存 session 出现 Incomplete 是正常情况。 · 本页 97 条；已知丢失 0';  sessionState = 'unsealed_while_host_running'; pagesLoaded = 1; capturedEventCount = 97; hasStart = $true; hasStop = $true; clickObservedDispatchCount = 1; clickObservedSuccessCount = 1; hasAwaitingHuman = $false; recoveryOrderVerified = $false; recoveryEvidence = $null },
+                [pscustomobject]@{ label = 'F_minimal_70';       pluginId = 'calculator_minimal';  instanceId = $(if($DupInst){'11111111-1111-1111-1111-111111111111'}else{'22222222-2222-2222-2222-222222222222'}); runGeneration = 2; traceId = 'bbbb2222-2222-2222-2222-222222222222'; selected = $true; itemName = '文件 · bbbb2222222222222222222222222222'; integrity = 'Incomplete · 未封存 session 出现 Incomplete 是正常情况。 · 本页 34 条；已知丢失 0';  sessionState = 'unsealed_while_host_running'; pagesLoaded = 1; capturedEventCount = 34; hasStart = $true; hasStop = $true; clickObservedDispatchCount = 0; clickObservedSuccessCount = 0; hasAwaitingHuman = $false; recoveryOrderVerified = $false; recoveryEvidence = $null },
+                [pscustomobject]@{ label = 'GJ_recovery_resume'; pluginId = 'calculator_recovery'; instanceId = '33333333-3333-3333-3333-333333333333'; runGeneration = 1; traceId = 'cccc3333-3333-3333-3333-333333333333'; selected = $true; itemName = '文件 · cccc3333333333333333333333333333'; integrity = 'Incomplete · 未封存 session 出现 Incomplete 是正常情况。 · 本页 100 条；已知丢失 0'; sessionState = 'unsealed_while_host_running'; pagesLoaded = $GjPagesLoaded; capturedEventCount = $GjCapturedCount; hasStart = $true; hasStop = $true; clickObservedDispatchCount = 1; clickObservedSuccessCount = 1; hasAwaitingHuman = $true;  recoveryOrderVerified = $GjOrderOk; recoveryEvidence = [pscustomobject]@{ v1Seq = 198; h1Seq = 200; a1Seq = 202; v2Seq = 210; r2Seq = 212; clickDispatchSeq = $GjClickDispatchSeq; clickSuccessSeq = 262 } },
+                [pscustomobject]@{ label = 'K_recovery_stop';    pluginId = 'calculator_recovery'; instanceId = '44444444-4444-4444-4444-444444444444'; runGeneration = 2; traceId = 'dddd4444-4444-4444-4444-444444444444'; selected = $true; itemName = '文件 · dddd4444444444444444444444444444'; integrity = 'Incomplete · 未封存 session 出现 Incomplete 是正常情况。 · 本页 35 条；已知丢失 0';  sessionState = 'unsealed_while_host_running'; pagesLoaded = 1; capturedEventCount = 35; hasStart = $true; hasStop = $true; clickObservedDispatchCount = 0; clickObservedSuccessCount = 0; hasAwaitingHuman = $true;  recoveryOrderVerified = $false; recoveryEvidence = $null }
             )
         }
     }
     Assert-Neg 'rf02_tv_baseline_valid' ((Test-TraceViewerParity (New-SynTv) $tvExp).ok)
     Assert-Neg 'rf02_tv_neg_duplicate_instance_rejected' (-not (Test-TraceViewerParity (New-SynTv -DupInst $true) $tvExp).ok)
     Assert-Neg 'rf02_tv_neg_gj_recovery_order_false_rejected' (-not (Test-TraceViewerParity (New-SynTv -GjOrderOk $false) $tvExp).ok)
+    Assert-Neg 'rf03_tv_neg_clickDispatchSeq_mismatch_rejected' (-not (Test-TraceViewerParity (New-SynTv -GjClickDispatchSeq 244) $tvExp).ok)
+    Assert-Neg 'rf03_tv_neg_truncated_capture_and_pages_rejected' (-not (Test-TraceViewerParity (New-SynTv -GjCapturedCount 100 -GjPagesLoaded 1) $tvExp).ok)
 
     Write-Output "5-AC-02B OFFLINE SELFTEST PASS ($($cases.Count)/$($cases.Count))"
     if ([string]::IsNullOrWhiteSpace($RunDir)) { return }
@@ -759,16 +781,29 @@ try {
         $totalBizClicks += $eval.clicks
         $phaseNote = if ($eval.recoveryPhases) { " phases=v1:$($eval.recoveryPhases.v1),h1:$($eval.recoveryPhases.h1),a1:$($eval.recoveryPhases.a1),v2:$($eval.recoveryPhases.v2),r2:$($eval.recoveryPhases.r2)" } else { '' }
         Write-Output "OFFLINE_RUN [$($sp.Label)] plugin=$($st.PluginId) inst=$($st.InstanceId) gen=$($st.RunGen) traceId=$($traceIdByInst[$st.InstanceId]) clicks=$($eval.clicks) pairedObs=$($eval.pairedObs)$phaseNote"
+        $expRecEv = $null
+        if ($sp.ReqRec -and $eval.recoveryPhases -and $eval.clickDispatchSeqs.Count -eq 1 -and $eval.clickSuccessSeqs.Count -eq 1) {
+            $expRecEv = [pscustomobject]@{
+                v1Seq            = [long]$eval.recoveryPhases.v1
+                h1Seq            = [long]$eval.recoveryPhases.h1
+                a1Seq            = [long]$eval.recoveryPhases.a1
+                v2Seq            = [long]$eval.recoveryPhases.v2
+                r2Seq            = [long]$eval.recoveryPhases.r2
+                clickDispatchSeq = [long]$eval.clickDispatchSeqs[0]
+                clickSuccessSeq  = [long]$eval.clickSuccessSeqs[0]
+            }
+        }
         $tvExpectedRuns += [pscustomobject]@{
-            Label                = $sp.Label
-            PluginId             = $st.PluginId
-            InstanceId           = $st.InstanceId
-            RunGen               = $st.RunGen
-            TraceId              = $traceIdByInst[$st.InstanceId]
-            CliEvents            = @($trObj.events).Count
-            ExpectedClicks       = $sp.Clicks
-            RequireRecovery      = $sp.ReqRec
-            RequireAwaitingHuman = $sp.ReqAwait
+            Label                    = $sp.Label
+            PluginId                 = $st.PluginId
+            InstanceId               = $st.InstanceId
+            RunGen                   = $st.RunGen
+            TraceId                  = $traceIdByInst[$st.InstanceId]
+            CliEvents                = @($trObj.events).Count
+            ExpectedClicks           = $sp.Clicks
+            RequireRecovery          = $sp.ReqRec
+            RequireAwaitingHuman     = $sp.ReqAwait
+            ExpectedRecoveryEvidence = $expRecEv
         }
     }
     if ($totalBizClicks -ne 2) { throw "Expected total plugin business clicks=2 (E=1, J=1), got $totalBizClicks" }

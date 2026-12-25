@@ -3,13 +3,14 @@
   "baselineCommit": "84ab7a3",
   "reviewFix01": "3cb31ae",
   "reviewFix02": "a8beb2a",
+  "reviewFix03": "07ad2fe",
   "releaseZip": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
   "releaseZipSha": "8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396",
   "livePassRun": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19",
   "rf01NegControl": "artifacts/5ac02b-evidence/runs/run-live-20261225-155647-7396b6",
   "rf02LiveRun": "artifacts/5ac02b-evidence/runs/run-live-20261225-161312-b46876",
-  "generatedUtc": "2026-12-25T08:15:06.9337269+00:00",
-  "fileCount": 61,
+  "generatedUtc": "2026-12-25T08:26:59.0747917+00:00",
+  "fileCount": 62,
   "files": [
     {
       "path": "tests/verify-5ac02b-business.ps1",
@@ -18,13 +19,13 @@
     },
     {
       "path": "tests/verify-5ac02b-offline.ps1",
-      "sizeBytes": 56222,
-      "sha256": "681bad45d626d3081bca1a9a8bd98b5d327707f2f8aa71d36faae246b5ec1526"
+      "sizeBytes": 59083,
+      "sha256": "93b210732f9dde25b4500c00e3c11b2969a23d92764534a5a4c51b9ab6740ccd"
     },
     {
       "path": "docs/phase5/5-AC-02B.md",
-      "sizeBytes": 13551,
-      "sha256": "f4c1e0c7bc730cce1e452455ba25390b0263d68afc089f71657ca2f804bd6b77"
+      "sizeBytes": 15479,
+      "sha256": "2a91ede62fb202c5436c215fc70bee76197808eef397bf4e2dd4cea760b33e1e"
     },
     {
       "path": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
@@ -50,6 +51,11 @@
       "path": "artifacts/5ac02b-evidence/rf02-offline-verify.log",
       "sizeBytes": 9875,
       "sha256": "583e8caf5774b82423bd9ca93fdf2e6ee8b15a8775c4c8f2d6a0ade07b46ea0f"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/rf03-offline-verify.log",
+      "sizeBytes": 10011,
+      "sha256": "9a72ea0e2a6ef37a8b368f5c03f3544cb90ab4307ab865184ae596c34f59b9fb"
     },
     {
       "path": "artifacts/5ac02b-evidence/runs/run-live-20261225-154551-440b19/host1.err.log",
