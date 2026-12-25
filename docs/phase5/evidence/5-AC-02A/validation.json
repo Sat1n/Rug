@@ -1,15 +1,16 @@
 {
   "unit": "5-AC-02A",
-  "baselineCommit": "0756abf",
+  "baselineCommit": "7b384e1",
   "finalReleaseDir": "artifacts/releases/1.0.0-c31d24b-win-x64",
   "priorReleaseDir": "artifacts/releases/1.0.0-5cc3edb-win-x64",
   "rf01LivePassRun": "artifacts/5ac02a-evidence/runs/run-live-20261225-112840-c8a30d",
   "rf01NegPassRun": "artifacts/5ac02a-evidence/review-fix-01/runs/rf01-neg-20261225-112310-41150b",
   "rf02McpPassRun": "artifacts/5ac02a-evidence/review-fix-02/runs/rf02-mcp-20261225-113657-8cda54",
   "rf03McpPassRun": "artifacts/5ac02a-evidence/review-fix-02/runs/rf02-mcp-20261225-115837-fa5d88",
+  "rf04McpPassRun": "artifacts/5ac02a-evidence/review-fix-02/runs/rf02-mcp-20261225-120431-044c37",
   "priorLivePassRun": "artifacts/5ac02a-evidence/runs/run-live-20261225-111045-2dd907",
-  "generatedUtc": "2026-12-25T03:59:04.1978773+00:00",
-  "fileCount": 50,
+  "generatedUtc": "2026-12-25T04:04:58.1506093+00:00",
+  "fileCount": 51,
   "files": [
     {
       "path": "scripts/publish-rug.ps1",
@@ -18,8 +19,8 @@
     },
     {
       "path": "tests/Verify5Ac02aLogic.ps1",
-      "sizeBytes": 14737,
-      "sha256": "f7861a14fb3994c9a353fd19525fe32d7d6cb375c79d109d530d9a921bb71d4b"
+      "sizeBytes": 16128,
+      "sha256": "f466e721772904cd69703351620d368fdd72f5914d9bce23e1c06e6f0175d5c3"
     },
     {
       "path": "tests/verify-5ac02a-portable.ps1",
@@ -33,8 +34,8 @@
     },
     {
       "path": "tests/verify-5ac02a-rf02-mcp-logic.ps1",
-      "sizeBytes": 15531,
-      "sha256": "05021d8a057bc757f3cd5624aa749a79fea3566ee8a61ad364e528e2960916ed"
+      "sizeBytes": 16756,
+      "sha256": "4dca453f185b63d926036cf38caa005e04b1d399f83d2438b6fa5dac2ddad8e4"
     },
     {
       "path": "Rug.UI.Core/BuildBaseline.md",
@@ -43,8 +44,8 @@
     },
     {
       "path": "docs/phase5/5-AC-02A.md",
-      "sizeBytes": 18372,
-      "sha256": "5d1c42272c235bb71b4feb07904dc6a3459fda98643cfdd7519dcc5b70243844"
+      "sizeBytes": 19388,
+      "sha256": "ea1aa93eec5ae6d66df2432035f085c6dff06328bcdad4cb8e29a0bd95eb1fe2"
     },
     {
       "path": "artifacts/releases/1.0.0-c31d24b-win-x64/publish-report.json",
@@ -255,6 +256,11 @@
       "path": "artifacts/5ac02a-evidence/review-fix-02/runs/rf02-mcp-20261225-115837-fa5d88/summary.json",
       "sizeBytes": 4264,
       "sha256": "be7844697fe7584bed9b6289c44ca4a43f8a631a31849434dda5bb3e8efa341d"
+    },
+    {
+      "path": "artifacts/5ac02a-evidence/review-fix-02/runs/rf02-mcp-20261225-120431-044c37/summary.json",
+      "sizeBytes": 4842,
+      "sha256": "06d0656497231f333aaac3b5a97120e99471f4ea65577f5365e0a0038604fe37"
     },
     {
       "path": "artifacts/5ac02a-evidence/runs/run-live-20261225-111045-2dd907/summary.json",

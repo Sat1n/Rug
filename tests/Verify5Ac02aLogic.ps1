@@ -183,34 +183,67 @@ function Test-LegacyScenarioKLogReplay {
     )
     $errors = [System.Collections.Generic.List[string]]::new()
 
-    function Read-RequiredMatch([string]$Pattern, [string]$FieldName) {
-        $m = [regex]::Match($LogText, $Pattern, [System.Text.RegularExpressions.RegexOptions]::Multiline)
-        if (-not $m.Success) {
-            $errors.Add("Missing required field '$FieldName' in legacy K log")
-            return $null
+    # Normalize CRLF and CR to LF so both LF and CRLF inputs are handled uniformly.
+    $normalized = $LogText.Replace("`r`n", "`n").Replace("`r", "`n")
+    $rawLines = $normalized.Split("`n")
+    $fields = @{}
+
+    function Set-UniqueField([string]$CanonicalKey, $Value) {
+        if ($fields.ContainsKey($CanonicalKey)) {
+            $errors.Add("Duplicate or conflicting field '$CanonicalKey' in legacy K log")
+            return
         }
-        return $m.Groups[1].Value.Trim()
+        $fields[$CanonicalKey] = $Value
     }
 
-    $aliveStr    = Read-RequiredMatch '^aliveBeforeRevoke=(True|False)\s*$' 'aliveBeforeRevoke'
-    $discReason  = Read-RequiredMatch '^(?:disconnectReason|disconnectClass)=([^\r\n]+)$' 'disconnectReason'
-    $liveExitStr = Read-RequiredMatch '^liveExit=(-?\d+)\s*$' 'liveExit'
-    $liveErrM    = [regex]::Match($LogText, '^liveErr=(.*)$', [System.Text.RegularExpressions.RegexOptions]::Multiline)
-    if (-not $liveErrM.Success) { $errors.Add("Missing required field 'liveErr' in legacy K log") }
-    $liveErr     = if ($liveErrM.Success) { $liveErrM.Groups[1].Value.Trim() } else { '' }
-    $reconnRejStr= Read-RequiredMatch '^reconnectRejected=(True|False)\b' 'reconnectRejected'
-    $reconnExStr = Read-RequiredMatch 'reconnExit=(-?\d+)' 'reconnExit'
-    $recrStr     = Read-RequiredMatch '^recreatedOk=(True|False)\b' 'recreatedOk'
+    for ($idx = 0; $idx -lt $rawLines.Count; $idx++) {
+        $line = $rawLines[$idx]
+        # Allow only a single trailing empty element produced by a final newline.
+        if ($line.Length -eq 0 -and $idx -eq ($rawLines.Count - 1)) { continue }
+        if ($line.Length -eq 0) {
+            $errors.Add("Unexpected blank line at line $($idx + 1) in legacy K log")
+            continue
+        }
+
+        if ($line -cmatch '^aliveBeforeRevoke=(True|False)$') {
+            Set-UniqueField 'aliveBeforeRevoke' ($Matches[1] -eq 'True')
+        } elseif ($line -cmatch '^(disconnectReason|disconnectClass)=([A-Za-z0-9_]+)$') {
+            Set-UniqueField 'disconnectReason' $Matches[2]
+        } elseif ($line -cmatch '^liveExit=(-?\d+)$') {
+            Set-UniqueField 'liveExit' ([int]$Matches[1])
+        } elseif ($line -cmatch '^liveErr=(.*)$') {
+            Set-UniqueField 'liveErr' $Matches[1]
+        } elseif ($line -cmatch '^reconnectRejected=(True|False) \(reconnExit=(-?\d+)\)$') {
+            Set-UniqueField 'reconnectRejected' ($Matches[1] -eq 'True')
+            Set-UniqueField 'reconnExit' ([int]$Matches[2])
+        } elseif ($line -cmatch '^recreatedOk=(True|False)(?: \(desc1=[^\r\n]+ desc2=[^\r\n]+\))?$') {
+            Set-UniqueField 'recreatedOk' ($Matches[1] -eq 'True')
+        } elseif ($line -cmatch '^eval=(\{.*\})$') {
+            Set-UniqueField 'eval' $Matches[1]
+            try { $null = $Matches[1] | ConvertFrom-Json -ErrorAction Stop }
+            catch { $errors.Add("Malformed JSON in eval line at line $($idx + 1)") }
+        } else {
+            $errors.Add("Unrecognized or malformed line $($idx + 1) in legacy K log: '$line'")
+        }
+    }
+
+    foreach ($req in @('aliveBeforeRevoke', 'disconnectReason', 'liveExit', 'liveErr', 'reconnectRejected', 'reconnExit', 'recreatedOk')) {
+        if (-not $fields.ContainsKey($req)) {
+            $errors.Add("Missing required field '$req' in legacy K log")
+        }
+    }
 
     if ($errors.Count -gt 0) {
         return [ordered]@{ ok = $false; mode = 'legacy_compat_replay'; reconnErrCaptured = $false; errors = @($errors) }
     }
 
-    $alive       = ($aliveStr -eq 'True')
-    $liveExit    = [int]$liveExitStr
-    $reconnRej   = ($reconnRejStr -eq 'True')
-    $reconnExit  = [int]$reconnExStr
-    $recreatedOk = ($recrStr -eq 'True')
+    $alive       = [bool]$fields['aliveBeforeRevoke']
+    $discReason  = [string]$fields['disconnectReason']
+    $liveExit    = [int]$fields['liveExit']
+    $liveErr     = [string]$fields['liveErr']
+    $reconnRej   = [bool]$fields['reconnectRejected']
+    $reconnExit  = [int]$fields['reconnExit']
+    $recreatedOk = [bool]$fields['recreatedOk']
 
     if (-not $alive) { $errors.Add('aliveBeforeRevoke is False') }
     if ($discReason -ne 'clean_disconnect_on_revoke') { $errors.Add("Legacy log recorded non-clean disconnectReason='$discReason'") }

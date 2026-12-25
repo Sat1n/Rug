@@ -163,8 +163,27 @@ $nonIntAllRejected = (-not (Test-McpHandshakeAndReadOnlyCall @($arrId1, $goodToo
                      (-not (Test-McpHandshakeAndReadOnlyCall @($boolId1, $goodTools, $goodCall) 'portable_probe').ok)
 Record-Case 'rf03_jsonrpc_array_object_null_bool_id_rejected' $nonIntAllRejected
 
+# ============================================================================
+# 5. Review Fix 04 Legacy K Strict Line-by-Line Parser Counterexamples
+# ============================================================================
+$kLf   = $kText.Replace("`r`n", "`n")
+$kCrlf = $kLf.Replace("`n", "`r`n")
+Record-Case 'rf04_legacyK_lf_and_crlf_both_pass' ((Test-LegacyScenarioKLogReplay -LogText $kLf).ok -and (Test-LegacyScenarioKLogReplay -LogText $kCrlf).ok)
+
+$kDup = $kLf.TrimEnd("`n") + "`nliveExit=1`n"
+Record-Case 'rf04_legacyK_duplicate_field_rejected' (-not (Test-LegacyScenarioKLogReplay -LogText $kDup).ok)
+
+$kSyn = $kLf.TrimEnd("`n") + "`ndisconnectClass=clean_disconnect_on_revoke`n"
+Record-Case 'rf04_legacyK_synonym_collision_rejected' (-not (Test-LegacyScenarioKLogReplay -LogText $kSyn).ok)
+
+$kFloatReconn = $kLf -replace '\(reconnExit=1\)', '(reconnExit=1.4)'
+Record-Case 'rf04_legacyK_float_reconnExit_1_4_rejected' (-not (Test-LegacyScenarioKLogReplay -LogText $kFloatReconn).ok)
+
+$kMultiStderr = $kLf -replace '(?m)^liveErr=$', "liveErr=`n   at Rug.Mcp.InspectionPipeRelay.RunAsync()"
+Record-Case 'rf04_legacyK_multiline_stderr_rejected' (-not (Test-LegacyScenarioKLogReplay -LogText $kMultiStderr).ok)
+
 $summary = [ordered]@{
-    unit         = '5-AC-02A-Review-Fix-02-03'
+    unit         = '5-AC-02A-Review-Fix-02-03-04'
     replaySource = $LiveRunDir
     totalCases   = $results.Count
     passedCases  = @($results | Where-Object { $_.passed }).Count
