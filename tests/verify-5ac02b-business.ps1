@@ -338,6 +338,15 @@ try {
         }
         throw "Timed out waiting for enabled invokable button: $Name"
     }
+    function Await-BtnEnabled([int]$ProcId, [string]$Name, [int]$Sec = 15) {
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        while ($sw.Elapsed.TotalSeconds -lt $Sec) {
+            $el = Find-ByName $ProcId $Name
+            if ($el -and $el.Current.IsEnabled) { return $el }
+            Start-Sleep -Milliseconds 100
+        }
+        throw "Timed out waiting for button '$Name' to become enabled"
+    }
     function Await-HostLine($HostObj, [string]$Pattern, [int]$FromIndex, [int]$Sec = 20) {
         $sw = [Diagnostics.Stopwatch]::StartNew()
         while ($sw.Elapsed.TotalSeconds -lt $Sec) {
@@ -506,7 +515,7 @@ try {
         Write-Output "STAGE scenarioF_minimal_70_reject_pass calc='$dispF' line=$fLine"
 
         # ====================================================================
-        # Scenarios G, H, I, J: calculator-recovery (70 -> AwaitingHuman -> bad verify -> clear 0 + Return -> Verify -> 0 -> 7)
+        # Scenarios G, H, I, J: calculator-recovery (strict waits, no silent skip)
         # ====================================================================
         Select-NavByName $host1.Proc.Id 'Windows Calculator recovery loop'
         Start-Sleep -Milliseconds 250
@@ -514,33 +523,32 @@ try {
         Invoke-BtnByName $host1.Proc.Id 'Start bound task'
         Invoke-BtnByName $host1.Proc.Id 'Allow permissions'
         $null = Await-HostLine $host1 '\[calculator-recovery\] REQUEST_RECOVERY' $gFrom 20
-        # Wait for Verify recovery button to become enabled (AwaitingHuman)
-        $swG = [Diagnostics.Stopwatch]::StartNew()
-        while ($swG.Elapsed.TotalSeconds -lt 15) {
-            $vb = Find-ByName $host1.Proc.Id 'Verify recovery'
-            if ($vb -and $vb.Current.IsEnabled) { break }
-            Start-Sleep -Milliseconds 100
-        }
+        $null = Await-BtnEnabled $host1.Proc.Id 'Verify recovery' 15
         Write-Output "STAGE scenarioG_recovery_awaiting_human_pass calc='$(Get-CalcDisplay $calcHwnd)'"
 
-        # H: Verify while still 70 -> rejected, stays waiting
-        $retH = Find-ByName $host1.Proc.Id 'Return control'
-        if ($retH -and $retH.Current.IsEnabled) { Invoke-BtnByName $host1.Proc.Id 'Return control' }
-        Start-Sleep -Milliseconds 150
+        # H: Verify while still 70 -> rejected, returns to AwaitingHuman (Verify recovery re-enabled, 0 RECOVERY_RETURNED)
         Invoke-BtnByName $host1.Proc.Id 'Verify recovery'
-        Start-Sleep -Milliseconds 900
-        if ((Get-CalcDisplay $calcHwnd) -notmatch '70$') { throw 'Scenario H bad verify altered Calculator' }
-        Write-Output 'STAGE scenarioH_bad_verify_rejected_pass'
+        Start-Sleep -Milliseconds 600
+        $null = Await-BtnEnabled $host1.Proc.Id 'Verify recovery' 15
+        $hRetCount = @($host1.OutLines.ToArray() | Where-Object { $_ -match '\[calculator-recovery\] RECOVERY_RETURNED' }).Count
+        if ($hRetCount -ne 0 -or (Get-CalcDisplay $calcHwnd) -notmatch '70$') {
+            throw "Scenario H bad verify did not stay in AwaitingHuman: retCount=$hRetCount calc='$(Get-CalcDisplay $calcHwnd)'"
+        }
+        Write-Output 'STAGE scenarioH_bad_verify_rejected_pass awaitingHuman=True retCount=0'
 
-        # I: Clear to 0, Return control only -> stays waiting
+        # I: Clear to 0, explicitly invoke Return control (NO silent skip!) -> confirm 自动化可用, still waiting, 0 RECOVERY_RETURNED
         Set-CalcZero $calcHwnd
         $null = [Rug5Ac02bNative]::SetForegroundWindow($mHwnd)
         Start-Sleep -Milliseconds 150
-        $retI = Find-ByName $host1.Proc.Id 'Return control'
-        if ($retI -and $retI.Current.IsEnabled) { Invoke-BtnByName $host1.Proc.Id 'Return control' }
-        Start-Sleep -Milliseconds 600
-        if ((Get-CalcDisplay $calcHwnd) -notmatch '0$') { throw 'Scenario I Return control alone auto-resumed Calculator!' }
-        Write-Output 'STAGE scenarioI_return_only_still_waiting_pass'
+        Invoke-BtnByName $host1.Proc.Id 'Return control' 10
+        $null = Await-ByName $host1.Proc.Id '自动化可用' 10
+        Start-Sleep -Milliseconds 500
+        $null = Await-BtnEnabled $host1.Proc.Id 'Verify recovery' 10
+        $iRetCount = @($host1.OutLines.ToArray() | Where-Object { $_ -match '\[calculator-recovery\] RECOVERY_RETURNED' }).Count
+        if ($iRetCount -ne 0 -or (Get-CalcDisplay $calcHwnd) -notmatch '0$') {
+            throw "Scenario I Return control alone auto-resumed: retCount=$iRetCount calc='$(Get-CalcDisplay $calcHwnd)'"
+        }
+        Write-Output 'STAGE scenarioI_return_only_still_waiting_pass returnControlInvoked=True retCount=0'
 
         # J: Explicit Verify -> same Lua coroutine resumes -> 0 -> 7
         Invoke-BtnByName $host1.Proc.Id 'Verify recovery'
@@ -556,7 +564,7 @@ try {
         Write-Output "STAGE scenarioJ_explicit_recovery_pass calc='$dispJ' ret=$jRet done=$jDone"
 
         # ====================================================================
-        # Scenario K: Stop while waiting -> clean stop, 0 clicks
+        # Scenario K: Confirm AwaitingHuman BEFORE Stop -> clean stop, 0 clicks
         # ====================================================================
         Set-Calc70 $calcHwnd
         $null = [Rug5Ac02bNative]::SetForegroundWindow($mHwnd)
@@ -564,44 +572,110 @@ try {
         $kFrom = $host1.OutLines.ToArray().Length
         Invoke-BtnByName $host1.Proc.Id 'Start bound task'
         $null = Await-HostLine $host1 '\[calculator-recovery\] REQUEST_RECOVERY' $kFrom 20
-        $swK = [Diagnostics.Stopwatch]::StartNew()
-        while ($swK.Elapsed.TotalSeconds -lt 15) {
-            $vb = Find-ByName $host1.Proc.Id 'Verify recovery'
-            if ($vb -and $vb.Current.IsEnabled) { break }
-            Start-Sleep -Milliseconds 100
-        }
+        $null = Await-BtnEnabled $host1.Proc.Id 'Verify recovery' 15
         Invoke-BtnByName $host1.Proc.Id 'Stop instance'
         $null = Await-ByName $host1.Proc.Id '无运行实例' 15
         Start-Sleep -Milliseconds 250
         if ((Get-CalcDisplay $calcHwnd) -notmatch '70$') { throw 'Scenario K Stop while waiting altered Calculator' }
-        Write-Output 'STAGE scenarioK_stop_while_waiting_pass'
+        Write-Output 'STAGE scenarioK_stop_while_waiting_pass awaitingBeforeStop=True'
 
         # ====================================================================
-        # Scenario L: Host TraceViewerPage inspection (parity with CLI)
+        # Scenario L: Host TraceViewerPage strict selection & CLI parity (E, F, G-J, K)
         # ====================================================================
         Invoke-BtnByName $host1.Proc.Id 'Open trace viewer'
         Start-Sleep -Milliseconds 400
         Invoke-BtnByName $host1.Proc.Id 'Refresh traces'
-        Start-Sleep -Milliseconds 600
-        $trList = Find-ByName $host1.Proc.Id 'Trace selection'
-        if ($trList) {
-            $trItems = $trList.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
-            $traceViewerTraceCount = $trItems.Count
+        Start-Sleep -Milliseconds 700
+        $trList = Await-ByName $host1.Proc.Id 'Trace selection' 10
+        $trItems = $trList.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+        $traceViewerTraceCount = $trItems.Count
+        $currentWinCount = 0
+        $histFileCount = 0
+        $histItemByInstN = @{}
+        for ($idx = 0; $idx -lt $trItems.Count; $idx++) {
+            $nm = [string]$trItems[$idx].Current.Name
+            if ($nm -like '当前保留窗口*') { $currentWinCount++ }
+            elseif ($nm -like '文件*') {
+                $histFileCount++
+                if ($nm -match '/ ([0-9a-fA-F]{32}) g(\d+)') {
+                    $histItemByInstN[$Matches[1].ToLowerInvariant()] = $trItems[$idx]
+                }
+            }
         }
         $trStatusEl = Find-ById $host1.Proc.Id 'Trace integrity'
         if ($trStatusEl) { $traceViewerIntegrity = $trStatusEl.Current.Name }
 
+        # Parse the 4 actual started instances (E, F, G-J, K) from host1.OutLines and select each historical file in TraceViewer!
+        $startedRuns = @()
+        foreach ($ln in $host1.OutLines.ToArray()) {
+            if ($ln -match 'PluginId = (calculator_minimal|calculator_recovery), InstanceId = ([0-9a-fA-F\-]{36}), RunGeneration = (\d+), .* type=Start result=Success') {
+                $startedRuns += [pscustomobject]@{ Plugin = $Matches[1]; Inst = $Matches[2].ToLowerInvariant(); InstN = $Matches[2].Replace('-', '').ToLowerInvariant(); Gen = [int]$Matches[3] }
+            }
+        }
+        $runLabels = @('E_minimal_normal', 'F_minimal_70', 'GJ_recovery_resume', 'K_recovery_stop')
+        $inspectedRuns = @()
+        for ($ri = 0; $ri -lt 4; $ri++) {
+            $sr = $startedRuns[$ri]
+            $lbl = $runLabels[$ri]
+            $itemEl = $histItemByInstN[$sr.InstN]
+            if ($null -eq $itemEl) { throw "Scenario L historical trace item not found in TraceViewer for $lbl ($($sr.Inst))" }
+            $itemEl.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $swTv = [Diagnostics.Stopwatch]::StartNew()
+            $intTxt = ''
+            while ($swTv.Elapsed.TotalSeconds -lt 10) {
+                $stEl = Find-ById $host1.Proc.Id 'Trace integrity'
+                if ($stEl) {
+                    $intTxt = [string]$stEl.Current.Name
+                    if ($intTxt -match 'Valid|完整') { break }
+                }
+                Start-Sleep -Milliseconds 120
+            }
+            $evList = Find-ByName $host1.Proc.Id 'Trace event list'
+            $evTexts = @()
+            if ($evList) {
+                $evItems = $evList.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+                for ($ei = 0; $ei -lt $evItems.Count; $ei++) { $evTexts += [string]$evItems[$ei].Current.Name }
+            }
+            $verifyBeforeClickOk = $false
+            if ($lbl -eq 'GJ_recovery_resume') {
+                $vrIdx = -1; $clkIdx = -1
+                for ($ei = 0; $ei -lt $evTexts.Count; $ei++) {
+                    if ($evTexts[$ei] -match 'VerifyRecovery') { $vrIdx = $ei }
+                    if ($clkIdx -lt 0 -and $evTexts[$ei] -match 'ClickObserved') { $clkIdx = $ei }
+                }
+                $verifyBeforeClickOk = ($vrIdx -ge 0 -and $clkIdx -gt $vrIdx)
+            }
+            $inspectedRuns += [ordered]@{
+                label               = $lbl
+                pluginId            = $sr.Plugin
+                instanceId          = $sr.Inst
+                runGeneration       = $sr.Gen
+                selected            = $true
+                itemName            = [string]$itemEl.Current.Name
+                integrity           = $intTxt
+                visibleEventCount   = $evTexts.Count
+                verifyBeforeClickOk = $verifyBeforeClickOk
+            }
+        }
+
         Invoke-BtnByName $host1.Proc.Id 'Refresh incidents'
         Start-Sleep -Milliseconds 600
-        $incList = Find-ByName $host1.Proc.Id 'Incident selection'
-        if ($incList) {
-            $incItems = $incList.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
-            $traceViewerIncidentCount = $incItems.Count
+        $incList = Await-ByName $host1.Proc.Id 'Incident selection' 10
+        $incItems = $incList.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+        $traceViewerIncidentCount = $incItems.Count
+        if ($currentWinCount -lt 1 -or $histFileCount -lt 4 -or $traceViewerIncidentCount -lt 2) {
+            throw "Scenario L TraceViewer mismatch: current=$currentWinCount historical=$histFileCount incidents=$traceViewerIncidentCount"
         }
-        if ($traceViewerTraceCount -lt 4 -or $traceViewerIncidentCount -lt 2) {
-            throw "Scenario L TraceViewer mismatch: traces=$traceViewerTraceCount incidents=$traceViewerIncidentCount"
+        $tvReport = [ordered]@{
+            totalOptions              = $traceViewerTraceCount
+            currentWindowOptionCount  = $currentWinCount
+            historicalFileOptionCount = $histFileCount
+            incidentOptionCount       = $traceViewerIncidentCount
+            catalogStatus             = $traceViewerIntegrity
+            inspectedRuns             = $inspectedRuns
         }
-        Write-Output "STAGE scenarioL_trace_viewer_pass traces=$traceViewerTraceCount incidents=$traceViewerIncidentCount status='$traceViewerIntegrity'"
+        [System.IO.File]::WriteAllText((Join-Path $runRoot 'scenarioL-trace-viewer.json'), ($tvReport | ConvertTo-Json -Depth 5) + "`n", $utf8NoBom)
+        Write-Output "STAGE scenarioL_trace_viewer_pass current=$currentWinCount historical=$histFileCount inspected=4 incidents=$traceViewerIncidentCount"
 
         # ====================================================================
         # Scenario M: Clean close (exit 0) + Restart verification (no resurrected instance)
