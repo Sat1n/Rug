@@ -515,7 +515,7 @@ try {
         Write-Output "STAGE scenarioF_minimal_70_reject_pass calc='$dispF' line=$fLine"
 
         # ====================================================================
-        # Scenarios G, H, I, J: calculator-recovery (strict waits, no silent skip)
+        # Scenarios G, H, I, J: calculator-recovery (strict waits, explicit Return control before H AND before J)
         # ====================================================================
         Select-NavByName $host1.Proc.Id 'Windows Calculator recovery loop'
         Start-Sleep -Milliseconds 250
@@ -523,20 +523,25 @@ try {
         Invoke-BtnByName $host1.Proc.Id 'Start bound task'
         Invoke-BtnByName $host1.Proc.Id 'Allow permissions'
         $null = Await-HostLine $host1 '\[calculator-recovery\] REQUEST_RECOVERY' $gFrom 20
+        $null = Await-BtnEnabled $host1.Proc.Id 'Return control' 15
         $null = Await-BtnEnabled $host1.Proc.Id 'Verify recovery' 15
         Write-Output "STAGE scenarioG_recovery_awaiting_human_pass calc='$(Get-CalcDisplay $calcHwnd)'"
 
-        # H: Verify while still 70 -> rejected, returns to AwaitingHuman (Verify recovery re-enabled, 0 RECOVERY_RETURNED)
-        Invoke-BtnByName $host1.Proc.Id 'Verify recovery'
+        # H: While still 70, FIRST return control -> 自动化可用, THEN invoke Verify recovery!
+        # Must actually enter Validating -> HandingOff(ValidationRejected) -> AwaitingHuman (Return control re-enabled, 0 RECOVERY_RETURNED)
+        Invoke-BtnByName $host1.Proc.Id 'Return control' 10
+        $null = Await-ByName $host1.Proc.Id '自动化可用' 10
+        Invoke-BtnByName $host1.Proc.Id 'Verify recovery' 10
         Start-Sleep -Milliseconds 600
+        $null = Await-BtnEnabled $host1.Proc.Id 'Return control' 15
         $null = Await-BtnEnabled $host1.Proc.Id 'Verify recovery' 15
         $hRetCount = @($host1.OutLines.ToArray() | Where-Object { $_ -match '\[calculator-recovery\] RECOVERY_RETURNED' }).Count
         if ($hRetCount -ne 0 -or (Get-CalcDisplay $calcHwnd) -notmatch '70$') {
-            throw "Scenario H bad verify did not stay in AwaitingHuman: retCount=$hRetCount calc='$(Get-CalcDisplay $calcHwnd)'"
+            throw "Scenario H bad verify did not return to AwaitingHuman: retCount=$hRetCount calc='$(Get-CalcDisplay $calcHwnd)'"
         }
-        Write-Output 'STAGE scenarioH_bad_verify_rejected_pass awaitingHuman=True retCount=0'
+        Write-Output 'STAGE scenarioH_bad_verify_rejected_pass returnControlFirst=True awaitingHuman=True retCount=0'
 
-        # I: Clear to 0, explicitly invoke Return control (NO silent skip!) -> confirm 自动化可用, still waiting, 0 RECOVERY_RETURNED
+        # I: Clear to 0, explicitly invoke Return control again (NO silent skip!) -> confirm 自动化可用, still waiting, 0 RECOVERY_RETURNED
         Set-CalcZero $calcHwnd
         $null = [Rug5Ac02bNative]::SetForegroundWindow($mHwnd)
         Start-Sleep -Milliseconds 150
@@ -550,8 +555,8 @@ try {
         }
         Write-Output 'STAGE scenarioI_return_only_still_waiting_pass returnControlInvoked=True retCount=0'
 
-        # J: Explicit Verify -> same Lua coroutine resumes -> 0 -> 7
-        Invoke-BtnByName $host1.Proc.Id 'Verify recovery'
+        # J: Explicit Verify -> 2nd validation Validating -> Resolved -> same Lua coroutine resumes -> 0 -> 7
+        Invoke-BtnByName $host1.Proc.Id 'Verify recovery' 10
         $jRet = Await-HostLine $host1 '\[calculator-recovery\] RECOVERY_RETURNED status=resolved' $gFrom 20
         $jDone = Await-HostLine $host1 '\[calculator-recovery\] CONFIRMED display=7' $gFrom 25
         Start-Sleep -Milliseconds 250
@@ -612,6 +617,77 @@ try {
                 $startedRuns += [pscustomobject]@{ Plugin = $Matches[1]; Inst = $Matches[2].ToLowerInvariant(); InstN = $Matches[2].Replace('-', '').ToLowerInvariant(); Gen = [int]$Matches[3] }
             }
         }
+        # Helper: collect all realized events from current TraceViewer page by scrolling ListView,
+        # and paginate through all pages via 'Next trace events' button!
+        function Collect-AllTraceViewerEvents([int]$ProcId) {
+            $bySeq = [System.Collections.Generic.SortedDictionary[long, string]]::new()
+            $pagesLoaded = 0
+            $firstPageInt = ''
+            $lastPageInt = ''
+            for ($pg = 1; $pg -le 10; $pg++) {
+                $swWait = [Diagnostics.Stopwatch]::StartNew()
+                $curInt = ''
+                while ($swWait.Elapsed.TotalSeconds -lt 10) {
+                    $stEl = Find-ById $ProcId 'Trace integrity'
+                    if ($stEl) {
+                        $curInt = [string]$stEl.Current.Name
+                        if ($curInt -notmatch '查询中' -and $curInt -match '本页 \d+ 条') { break }
+                    }
+                    Start-Sleep -Milliseconds 100
+                }
+                if ($pg -eq 1) { $firstPageInt = $curInt }
+                $lastPageInt = $curInt
+                $pagesLoaded++
+
+                $evList = Find-ByName $ProcId 'Trace event list'
+                if ($evList) {
+                    function Read-VisibleItems($ListEl, $Dict) {
+                        $items = $ListEl.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+                        for ($k = 0; $k -lt $items.Count; $k++) {
+                            $txt = [string]$items[$k].Current.Name
+                            if ($txt -match '^#(\d+)\s+·') {
+                                $seq = [long]$Matches[1]
+                                if (-not $Dict.ContainsKey($seq)) { $Dict[$seq] = $txt }
+                            }
+                        }
+                    }
+                    Read-VisibleItems $evList $bySeq
+                    $scrollPat = $null
+                    if (-not $evList.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$scrollPat)) {
+                        $scEl = $evList.FindFirst([System.Windows.Automation.TreeScope]::Subtree, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty, $true)))
+                        if ($scEl) { $null = $scEl.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$scrollPat) }
+                    }
+                    if ($null -ne $scrollPat -and $scrollPat.Current.VerticallyScrollable) {
+                        foreach ($pct in @(0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 100)) {
+                            try { $scrollPat.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, [double]$pct) } catch {}
+                            Start-Sleep -Milliseconds 35
+                            Read-VisibleItems $evList $bySeq
+                        }
+                    }
+                }
+
+                $nextBtn = Find-ByName $ProcId 'Next trace events'
+                if ($null -eq $nextBtn -or -not $nextBtn.Current.IsEnabled) { break }
+                $prevMaxSeq = if ($bySeq.Count -gt 0) { ($bySeq.Keys | Select-Object -Last 1) } else { -1 }
+                $nextBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                $swNext = [Diagnostics.Stopwatch]::StartNew()
+                while ($swNext.Elapsed.TotalSeconds -lt 10) {
+                    Start-Sleep -Milliseconds 120
+                    $evList2 = Find-ByName $ProcId 'Trace event list'
+                    if ($evList2) {
+                        $firstIt = $evList2.FindFirst([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+                        if ($firstIt -and ([string]$firstIt.Current.Name) -match '^#(\d+)\s+·' -and [long]$Matches[1] -gt $prevMaxSeq) { break }
+                    }
+                }
+            }
+            return [pscustomobject]@{
+                PagesLoaded  = $pagesLoaded
+                FirstPageInt = $firstPageInt
+                LastPageInt  = $lastPageInt
+                EventsBySeq  = $bySeq
+            }
+        }
+
         $runLabels = @('E_minimal_normal', 'F_minimal_70', 'GJ_recovery_resume', 'K_recovery_stop')
         $inspectedRuns = @()
         for ($ri = 0; $ri -lt 4; $ri++) {
@@ -619,42 +695,84 @@ try {
             $lbl = $runLabels[$ri]
             $itemEl = $histItemByInstN[$sr.InstN]
             if ($null -eq $itemEl) { throw "Scenario L historical trace item not found in TraceViewer for $lbl ($($sr.Inst))" }
+            $itemName = [string]$itemEl.Current.Name
+            $uiTraceId = ''
+            if ($itemName -match 'trace ([0-9a-fA-F]{32})') { $uiTraceId = [guid]::Parse($Matches[1]).ToString() }
+
             $itemEl.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-            $swTv = [Diagnostics.Stopwatch]::StartNew()
-            $intTxt = ''
-            while ($swTv.Elapsed.TotalSeconds -lt 10) {
-                $stEl = Find-ById $host1.Proc.Id 'Trace integrity'
-                if ($stEl) {
-                    $intTxt = [string]$stEl.Current.Name
-                    if ($intTxt -match 'Valid|完整') { break }
-                }
-                Start-Sleep -Milliseconds 120
+            Start-Sleep -Milliseconds 250
+            $collected = Collect-AllTraceViewerEvents $host1.Proc.Id
+            $intTxt = $collected.FirstPageInt
+            $sessionState = if ($intTxt -match '未封存 session 出现 Incomplete 是正常情况') { 'unsealed_while_host_running' } elseif ($intTxt -match '^Valid\b') { 'sealed_valid' } else { 'unknown' }
+
+            $hasStart = $false
+            $hasStop = $false
+            $hasAwaitingHuman = $false
+            $clkDispSeqs = @()
+            $clkSuccSeqs = @()
+            $valSeqs = @()
+            $handSeqs = @()
+            $awaitSeqs = @()
+            $resSeqs = @()
+
+            foreach ($kv in $collected.EventsBySeq.GetEnumerator()) {
+                $s = $kv.Key
+                $txt = $kv.Value
+                if ($txt -match '· Start ·') { $hasStart = $true }
+                if ($txt -match '· Stop ·') { $hasStop = $true }
+                if ($txt -match '· Dispatch · ClickObserved ·') { $clkDispSeqs += $s }
+                if ($txt -match '· CallerReturned · ClickObserved · .* · Success ·') { $clkSuccSeqs += $s }
+                if ($txt -match '· Validation · .* · Validating ·') { $valSeqs += $s }
+                if ($txt -match '· Validation · .* · HandingOff ·') { $handSeqs += $s }
+                if ($txt -match '· Validation · .* · AwaitingHuman ·') { $hasAwaitingHuman = $true; $awaitSeqs += $s }
+                if ($txt -match '· Validation · .* · Resolved ·') { $resSeqs += $s }
             }
-            $evList = Find-ByName $host1.Proc.Id 'Trace event list'
-            $evTexts = @()
-            if ($evList) {
-                $evItems = $evList.FindAll([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
-                for ($ei = 0; $ei -lt $evItems.Count; $ei++) { $evTexts += [string]$evItems[$ei].Current.Name }
-            }
-            $verifyBeforeClickOk = $false
+
+            $recoveryOrderVerified = $false
+            $recoveryEvidence = $null
             if ($lbl -eq 'GJ_recovery_resume') {
-                $vrIdx = -1; $clkIdx = -1
-                for ($ei = 0; $ei -lt $evTexts.Count; $ei++) {
-                    if ($evTexts[$ei] -match 'VerifyRecovery') { $vrIdx = $ei }
-                    if ($clkIdx -lt 0 -and $evTexts[$ei] -match 'ClickObserved') { $clkIdx = $ei }
+                $v1 = if ($valSeqs.Count -ge 1) { $valSeqs[0] } else { -1 }
+                $h1 = if ($v1 -gt 0) { $handSeqs | Where-Object { $_ -gt $v1 } | Select-Object -First 1 } else { -1 }
+                if ($null -eq $h1) { $h1 = -1 }
+                $a1 = if ($h1 -gt 0) { $awaitSeqs | Where-Object { $_ -gt $h1 } | Select-Object -First 1 } else { -1 }
+                if ($null -eq $a1) { $a1 = -1 }
+                $v2 = if ($a1 -gt 0) { $valSeqs | Where-Object { $_ -gt $a1 } | Select-Object -First 1 } else { -1 }
+                if ($null -eq $v2) { $v2 = -1 }
+                $r2 = if ($v2 -gt 0) { $resSeqs | Where-Object { $_ -gt $v2 } | Select-Object -First 1 } else { -1 }
+                if ($null -eq $r2) { $r2 = -1 }
+                $cd = if ($clkDispSeqs.Count -eq 1) { $clkDispSeqs[0] } else { -1 }
+                $cs = if ($clkSuccSeqs.Count -eq 1) { $clkSuccSeqs[0] } else { -1 }
+                $recoveryOrderVerified = ($v1 -gt 0 -and $h1 -gt $v1 -and $a1 -gt $h1 -and $v2 -gt $a1 -and $r2 -gt $v2 -and $cd -gt $r2 -and $cs -gt $cd)
+                $recoveryEvidence = [ordered]@{
+                    v1Seq            = [long]$v1
+                    h1Seq            = [long]$h1
+                    a1Seq            = [long]$a1
+                    v2Seq            = [long]$v2
+                    r2Seq            = [long]$r2
+                    clickDispatchSeq = [long]$cd
+                    clickSuccessSeq  = [long]$cs
                 }
-                $verifyBeforeClickOk = ($vrIdx -ge 0 -and $clkIdx -gt $vrIdx)
             }
+
             $inspectedRuns += [ordered]@{
-                label               = $lbl
-                pluginId            = $sr.Plugin
-                instanceId          = $sr.Inst
-                runGeneration       = $sr.Gen
-                selected            = $true
-                itemName            = [string]$itemEl.Current.Name
-                integrity           = $intTxt
-                visibleEventCount   = $evTexts.Count
-                verifyBeforeClickOk = $verifyBeforeClickOk
+                label                      = $lbl
+                pluginId                   = $sr.Plugin
+                instanceId                 = $sr.Inst
+                runGeneration              = $sr.Gen
+                traceId                    = $uiTraceId
+                selected                   = $true
+                itemName                   = $itemName
+                integrity                  = $intTxt
+                sessionState               = $sessionState
+                pagesLoaded                = $collected.PagesLoaded
+                capturedEventCount         = $collected.EventsBySeq.Count
+                hasStart                   = $hasStart
+                hasStop                    = $hasStop
+                hasAwaitingHuman           = $hasAwaitingHuman
+                clickObservedDispatchCount = $clkDispSeqs.Count
+                clickObservedSuccessCount  = $clkSuccSeqs.Count
+                recoveryOrderVerified      = $recoveryOrderVerified
+                recoveryEvidence           = $recoveryEvidence
             }
         }
 
