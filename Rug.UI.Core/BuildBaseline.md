@@ -91,3 +91,12 @@ completeness (`RUG5AC01`) and synchronize managed native DLLs by SHA-256 across 
 `.\tests\verify-5ac01-build.ps1 -Configuration Debug|Release` and
 `.\tests\verify-5ac01-msbuild-negatives.ps1 -Configuration Debug|Release` to verify. See
 [docs/phase5/5-AC-01.md](../docs/phase5/5-AC-01.md).
+
+## 5-AC-02A Portable win-x64 release workflow (2026-12-25)
+
+Formal self-contained portable Windows x64 releases are built with
+`.\scripts\publish-rug.ps1 -Runtime win-x64` (producing `artifacts/releases/<ver>-<commit>-win-x64/`
+with self-contained `Rug.UI`, `cli/rug.exe`, `mcp-relay/Rug.Mcp.Relay.exe`, Release VC++ CRT,
+samples, `release-manifest.json`, and `.zip`/`.zip.sha256`) and verified from an extracted ZIP
+with `.\tests\verify-5ac02a-portable.ps1 [-IncludeLiveUi]`. See
+[docs/phase5/5-AC-02A.md](../docs/phase5/5-AC-02A.md).
