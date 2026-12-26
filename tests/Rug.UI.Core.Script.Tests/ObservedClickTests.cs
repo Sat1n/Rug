@@ -76,6 +76,7 @@ internal static partial class CheckpointTests
         await ObservedFinalGeometryAsync();
         await ObservedTimeDiagnosticsAsync();
         await ObservedConcurrentAsync();await ObservedPauseAsync();await ObservedCleanupFailureAsync();await ObservedLuaAsync();
+        await CalculatorMinimalObservedSendInputSceneChangedAsync();
         await RunPrivateCandidatesAsync();
         Console.WriteLine("Observed clicks PASS: actual Lua/Gateway, input arbitration, trusted QPC/ROI, all execution boundaries, one-shot sources, cancellation/Stop/release and bounded resources");
     }
@@ -419,5 +420,186 @@ internal static partial class CheckpointTests
         f.CaptureNext=()=>Task.FromResult<CapturedFrame?>(clock.Frame());var c=await f.StartAsync();
         await Until(()=>f.StoreState.GetState(c.InstanceScope,"observed_done",0)==1||c.TaskStatus==AutomationTaskStatus.Faulted);
         Check(c.TaskStatus!=AutomationTaskStatus.Faulted&&f.Inputs[0].MouseDownCalls==1&&f.Inputs[0].MouseUpCalls==1,"actual Lua observed click: "+c.LastError);
+    }
+    private sealed class CalcSceneMatcher(Func<string, IReadOnlyList<TemplateMatchResult>> match) : Rug.UI.Core.Contracts.Services.ITemplateMatchService
+    {
+        public Task<IReadOnlyList<TemplateMatchResult>> MatchAsync(string targetImagePath, string templateImagePath, float threshold = 0.8f, CancellationToken cancellationToken = default)
+            => Task.FromResult(match(templateImagePath));
+        public Task<IReadOnlyList<TemplateMatchResult>> MatchFrameAsync(CapturedFrame frame, string templateImagePath, float threshold = 0.8f, CancellationToken cancellationToken = default)
+            => Task.FromResult(match(templateImagePath));
+    }
+    private static async Task CalculatorMinimalObservedSendInputSceneChangedAsync()
+    {
+        string repo=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","..",".."));
+        string pluginDir=Path.Combine(repo,"samples","calculator-minimal","plugin");
+        string script=await File.ReadAllTextAsync(Path.Combine(pluginDir,"main.lua"));
+        var clock=new ClickEnvironment();
+        var pool=new ObservationFramePool(new(4*1024*1024,16*1024*1024));
+        int captures=0;
+        CapturedFrame MakeCalcFrame(byte fill)
+        {
+            const int w=320,h=240,stride=w*4;
+            byte[] px=new byte[stride*h];
+            Array.Fill(px,fill);
+            var baseFrame=clock.Frame(fill);
+            var f=baseFrame.CaptureFacts!;
+            var geom=f.Geometry with
+            {
+                ClientWidth=w,ClientHeight=h,
+                ImageToClient=new("capture-image-pixels","client-physical-pixels",new(0,0,w,h),new(0,0,w,h),1,1,0,0),
+                ClientToScreen=new("client-physical-pixels","screen-physical-pixels",new(0,0,w,h),new(100,100,w,h),1,1,100,100)
+            };
+            return new CapturedFrame(px,w,h,stride)
+            {
+                CaptureFacts=f with{ContentWidth=w,ContentHeight=h,BufferWidth=w,BufferHeight=h,Geometry=geom}
+            };
+        }
+        var traceRoot=Path.Combine(Path.GetTempPath(),"rug-calc-scene-"+Guid.NewGuid().ToString("N"));
+        var traces=new ExecutionTraceRecorder(traceRoot);
+        await using var f=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:script,
+            observationFrames:pool,observedClicks:new(environment:clock),traces:traces,
+            templateMatcher:new CalcSceneMatcher(path=>path.EndsWith("display_0.png",StringComparison.OrdinalIgnoreCase)
+                ?[new TemplateMatchResult(22,10,1.0f)]
+                :path.EndsWith("key_7.png",StringComparison.OrdinalIgnoreCase)?[new TemplateMatchResult(50,40,1.0f)]:[]));
+        // Copy shipped template files into the fixture's isolated plugin dir so TemplateResourcePath resolves them.
+        string fixturePluginDir=Path.Combine(f.Root,"plugins","probe");
+        foreach(string tpl in new[]{"display_0.png","key_7.png","display_7.png"})
+            File.Copy(Path.Combine(pluginDir,tpl),Path.Combine(fixturePluginDir,tpl),true);
+        // Capture #1 (initial display_0 check + key_7 match on the SAME held frame) returns initial
+        // scene (0xF3); capture #2+ (during click_observed ROI verification) returns mutated scene (0x20).
+        f.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakeCalcFrame(Interlocked.Increment(ref captures)==1?(byte)0xF3:(byte)0x20));
+        var c=await f.StartAsync();
+        await Until(()=>f.StoreState.GetState(c.InstanceScope,"done",false)||c.TaskStatus==AutomationTaskStatus.Faulted);
+        string traceOps=c.Trace is null?"":string.Join(";",traces.Query(c.Trace.TraceId,limit:64).Events.Select(e=>$"{e.Kind}:{e.Operation}:{e.Status}:{e.Reason}"));
+        Check(c.TaskStatus!=AutomationTaskStatus.Faulted,"calculator_minimal scene-changed faulted: "+c.LastError+" | "+traceOps);
+        Check(f.StoreState.GetState(c.InstanceScope,"input_status","")=="rejected"&&
+            f.StoreState.GetState(c.InstanceScope,"input_reason","")=="SceneChanged"&&
+            f.StoreState.GetState(c.InstanceScope,"business","")=="stopped_input_SceneChanged"&&
+            f.Inputs[0].MouseDownCalls==0&&f.Inputs[0].MouseUpCalls==0,
+            $"calculator_minimal scene-changed expected rejected/SceneChanged/0 clicks, got status={f.StoreState.GetState(c.InstanceScope,"input_status","")} reason={f.StoreState.GetState(c.InstanceScope,"input_reason","")} business={f.StoreState.GetState(c.InstanceScope,"business","")} down={f.Inputs[0].MouseDownCalls}");
+
+        // Display-changed / non-zero display (e.g. 70) while key_7 ROI remains unchanged:
+        // main.lua checks display_0 and key_7 on the SAME single capture, so a non-zero display
+        // rejects immediately with zero input and never reaches click_observed.
+        int negCaptures=0;
+        await using var fNeg=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:script,
+            observationFrames:new ObservationFramePool(new(4*1024*1024,16*1024*1024)),
+            observedClicks:new(environment:clock),
+            templateMatcher:new CalcSceneMatcher(path=>path.EndsWith("key_7.png",StringComparison.OrdinalIgnoreCase)
+                ?[new TemplateMatchResult(50,40,1.0f)]:[]));
+        string negPluginDir=Path.Combine(fNeg.Root,"plugins","probe");
+        foreach(string tpl in new[]{"display_0.png","key_7.png","display_7.png"})
+            File.Copy(Path.Combine(pluginDir,tpl),Path.Combine(negPluginDir,tpl),true);
+        fNeg.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakeCalcFrame(Interlocked.Increment(ref negCaptures)>=1?(byte)0xF3:(byte)0xF3));
+        var cNeg=await fNeg.StartAsync();
+        await Until(()=>fNeg.StoreState.GetState(cNeg.InstanceScope,"done",false)||cNeg.TaskStatus==AutomationTaskStatus.Faulted);
+        Check(cNeg.TaskStatus!=AutomationTaskStatus.Faulted,"calculator_minimal display-70 faulted: "+cNeg.LastError);
+        Check(negCaptures==1&&
+            fNeg.StoreState.GetState(cNeg.InstanceScope,"business","")=="rejected_unexpected_initial_display"&&
+            !fNeg.StoreState.GetState(cNeg.InstanceScope,"input_submitted",true)&&
+            fNeg.Inputs[0].MouseDownCalls==0&&fNeg.Inputs[0].MouseUpCalls==0,
+            $"calculator_minimal display-70 expected 1 capture + rejected_unexpected_initial_display + 0 clicks, got captures={negCaptures} business={fNeg.StoreState.GetState(cNeg.InstanceScope,"business","")} down={fNeg.Inputs[0].MouseDownCalls}");
+
+        // Post-match display drift (0 -> 70) while key_7 ROI stays 100% identical:
+        // Capture #1 matches BOTH display_0.png and key_7.png (keypad_roi y=108 + match y=40 ->
+        // hit (50,148) -> click center (66,167), completely disjoint from display_roi y=[33,89]).
+        // Capture #2+ mutates ONLY pixels inside display_roi (simulating 0 -> 70) while leaving
+        // the entire keypad / key_7 ROI unchanged. ObservedClickTransaction must reject with
+        // SceneChanged via guardRegion before mouse down/up.
+        int driftCaptures=0;
+        CapturedFrame MakeDriftFrame(bool mutateDisplayOnly)
+        {
+            var frame=MakeCalcFrame(0xF3);
+            if(mutateDisplayOnly)
+            {
+                for(int y=40;y<76;y++)
+                for(int x=200;x<290;x++)
+                {
+                    int idx=y*frame.Stride+x*4;
+                    frame.Pixels[idx]=0x1A;frame.Pixels[idx+1]=0x1A;frame.Pixels[idx+2]=0x1A;
+                }
+            }
+            return frame;
+        }
+        await using var fDrift=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:script,
+            observationFrames:new ObservationFramePool(new(4*1024*1024,16*1024*1024)),
+            observedClicks:new(environment:clock),
+            templateMatcher:new CalcSceneMatcher(path=>path.EndsWith("display_0.png",StringComparison.OrdinalIgnoreCase)
+                ?[new TemplateMatchResult(22,10,1.0f)]
+                :path.EndsWith("key_7.png",StringComparison.OrdinalIgnoreCase)?[new TemplateMatchResult(50,40,1.0f)]:[]));
+        string driftPluginDir=Path.Combine(fDrift.Root,"plugins","probe");
+        foreach(string tpl in new[]{"display_0.png","key_7.png","display_7.png"})
+            File.Copy(Path.Combine(pluginDir,tpl),Path.Combine(driftPluginDir,tpl),true);
+        fDrift.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakeDriftFrame(Interlocked.Increment(ref driftCaptures)>1));
+        var cDrift=await fDrift.StartAsync();
+        await Until(()=>fDrift.StoreState.GetState(cDrift.InstanceScope,"done",false)||cDrift.TaskStatus==AutomationTaskStatus.Faulted);
+        Check(cDrift.TaskStatus!=AutomationTaskStatus.Faulted,"calculator_minimal display-drift faulted: "+cDrift.LastError);
+        Check(fDrift.StoreState.GetState(cDrift.InstanceScope,"input_status","")=="rejected"&&
+            fDrift.StoreState.GetState(cDrift.InstanceScope,"input_reason","")=="SceneChanged"&&
+            fDrift.StoreState.GetState(cDrift.InstanceScope,"business","")=="stopped_input_SceneChanged"&&
+            fDrift.Inputs[0].MouseDownCalls==0&&fDrift.Inputs[0].MouseUpCalls==0,
+            $"calculator_minimal display-drift expected rejected/SceneChanged/0 clicks, got status={fDrift.StoreState.GetState(cDrift.InstanceScope,"input_status","")} reason={fDrift.StoreState.GetState(cDrift.InstanceScope,"input_reason","")} business={fDrift.StoreState.GetState(cDrift.InstanceScope,"business","")} down={fDrift.Inputs[0].MouseDownCalls} up={fDrift.Inputs[0].MouseUpCalls}");
+
+        // GuardRegion pixel-boundary contract: fractional guardRegion (e.g. width=1.1) must be rejected
+        // rather than silently truncating pixel (51,73); integer width=2 catches single-pixel change at (51,73).
+        using(var doc=JsonDocument.Parse("""{"frameReference":"ref","observationId":"11111111-1111-1111-1111-111111111111","frameId":"22222222-2222-2222-2222-222222222222","runGeneration":1,"x":66,"y":167,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1","guardRegion":{"x":50,"y":73,"width":1.1,"height":1}}"""))
+        {
+            bool rejected=false;
+            try { _=ObservedClickRequest.Parse(doc.RootElement); }
+            catch(ArgumentException) { rejected=true; }
+            Check(rejected,"fractional guardRegion JSON must be rejected");
+        }
+        int pxCaptures=0;
+        CapturedFrame MakePixelGuardFrame(bool mutatePixel51)
+        {
+            var frame=MakeCalcFrame(0xF3);
+            if(mutatePixel51)
+            {
+                int idx=73*frame.Stride+51*4;
+                frame.Pixels[idx]=0x1A;frame.Pixels[idx+1]=0x1A;frame.Pixels[idx+2]=0x1A;
+            }
+            return frame;
+        }
+        const string fracGuardLua="""
+            function on_init()
+              local c=rug.capture(); local o=c.observation
+              local bad=string.format('{"frameReference":"%s","observationId":"%s","frameId":"%s","runGeneration":%d,"x":66,"y":167,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1","guardRegion":{"x":50,"y":73,"width":1.1,"height":1}}',o.frameReference,o.observationId,o.frameId,o.run.runGeneration)
+              rug.click_observed(bad)
+              rug.set_state('done', true)
+            end
+            function on_tick() rug.sleep(60000) end
+            """;
+        await using var fFrac=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:fracGuardLua,
+            observationFrames:new ObservationFramePool(new(4*1024*1024,16*1024*1024)),
+            observedClicks:new(environment:clock));
+        fFrac.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakePixelGuardFrame(false));
+        var cFrac=await fFrac.StartAsync();
+        await Until(()=>fFrac.StoreState.GetState(cFrac.InstanceScope,"done",false)||cFrac.TaskStatus==AutomationTaskStatus.Faulted);
+        Check(cFrac.TaskStatus==AutomationTaskStatus.Faulted&&(cFrac.LastError?.Message??"").Contains("InvalidParameters")&&
+            fFrac.Inputs[0].MouseDownCalls==0&&fFrac.Inputs[0].MouseUpCalls==0,
+            $"fractional guardRegion Lua expected InvalidParameters + 0 clicks, got status={cFrac.TaskStatus} err={cFrac.LastError} down={fFrac.Inputs[0].MouseDownCalls}");
+
+        const string intGuardLua="""
+            function on_init()
+              local c=rug.capture(); local o=c.observation
+              local good=string.format('{"frameReference":"%s","observationId":"%s","frameId":"%s","runGeneration":%d,"x":66,"y":167,"coordinateSpace":"capture-image-pixels","button":0,"mode":0,"policyId":"roi-consistency-sendinput-v1","guardRegion":{"x":50,"y":73,"width":2,"height":1}}',o.frameReference,o.observationId,o.frameId,o.run.runGeneration)
+              local res=rug.click_observed(good)
+              rug.set_state('int_status', res.status)
+              rug.set_state('int_reason', res.reason)
+              rug.set_state('done', true)
+            end
+            function on_tick() rug.sleep(60000) end
+            """;
+        await using var fPx=await Fixture.CreateAsync(input:true,checkpoint:false,vision:true,script:intGuardLua,
+            observationFrames:new ObservationFramePool(new(4*1024*1024,16*1024*1024)),
+            observedClicks:new(environment:clock));
+        fPx.CaptureNext=()=>Task.FromResult<CapturedFrame?>(MakePixelGuardFrame(Interlocked.Increment(ref pxCaptures)>1));
+        var cPx=await fPx.StartAsync();
+        await Until(()=>fPx.StoreState.GetState(cPx.InstanceScope,"done",false)||cPx.TaskStatus==AutomationTaskStatus.Faulted);
+        Check(cPx.TaskStatus!=AutomationTaskStatus.Faulted,"guardRegion integer boundary test faulted: "+cPx.LastError);
+        Check(fPx.StoreState.GetState(cPx.InstanceScope,"int_status","")=="rejected"&&
+            fPx.StoreState.GetState(cPx.InstanceScope,"int_reason","")=="SceneChanged"&&
+            fPx.Inputs[0].MouseDownCalls==0&&fPx.Inputs[0].MouseUpCalls==0,
+            $"guardRegion integer boundary expected rejected/SceneChanged + 0 clicks, got status={fPx.StoreState.GetState(cPx.InstanceScope,"int_status","")} reason={fPx.StoreState.GetState(cPx.InstanceScope,"int_reason","")} down={fPx.Inputs[0].MouseDownCalls}");
     }
 }

@@ -19,6 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\plugins\checkpoint_probe\main.lua" LogicalName="Rug.CheckpointProbe.lua" />
+    <EmbeddedResource Include="..\plugins\checkpoint_break_probe\main.lua" LogicalName="Rug.CheckpointBreakProbe.lua" />
     <EmbeddedResource Include="..\plugins\update_probe\main.lua" LogicalName="Rug.UpdateProbe.lua" />
     <EmbeddedResource Include="..\plugins\update_probe\manifest.json" LogicalName="Rug.UpdateProbe.manifest" />
     <EmbeddedResource Include="..\plugins\update_probe\ui.json" LogicalName="Rug.UpdateProbe.ui" />

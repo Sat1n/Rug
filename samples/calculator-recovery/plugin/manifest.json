@@ -1,0 +1,15 @@
+{
+  "id": "calculator_recovery",
+  "name": "Windows Calculator recovery loop",
+  "version": "1.0.0",
+  "entry": "main.lua",
+  "targetProcess": "ApplicationFrameHost",
+  "inputDelivery": "Win32SendInput",
+  "permissions": [
+    "vision.capture",
+    "vision.match",
+    "input",
+    "timer",
+    "agent"
+  ]
+}

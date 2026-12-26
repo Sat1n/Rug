@@ -20,7 +20,7 @@ public sealed class SchemaParser
         }
         catch (JsonException ex)
         {
-            throw new SchemaValidationException($"Invalid UI JSON: {ex.Message}");
+            throw new SchemaValidationException($"Invalid UI JSON: {ex.Message}", ex);
         }
     }
 

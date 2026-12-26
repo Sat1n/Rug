@@ -58,6 +58,7 @@ if (args.Contains("--execution-trace-tests")) { await CheckpointTests.RunExecuti
 if (args.Contains("--trace-review-tests")) { await CheckpointTests.RunTraceReviewAsync(); return; }
 if (args.Contains("--trace-review-ui")) { await TraceReviewUi.RunAsync(); return; }
 if (args.Contains("--controlled-visual-sample")) { await ControlledVisualSample.RunAsync(args.Length>1?args[1]:Path.Combine(Environment.CurrentDirectory,"artifacts","controlled-visual")); return; }
+if (args.Contains("--trace-operation-replay-acceptance")) { await TraceOperationReplayAcceptance.RunAsync(args.Length>1?args[1]:Path.Combine(Environment.CurrentDirectory,"artifacts","5b03-evidence","live")); return; }
 if (args.Contains("--controlled-recovery-sample")) { await ControlledRecoverySample.RunAsync(args.Length>1?args[1]:Path.Combine(Environment.CurrentDirectory,"artifacts","controlled-recovery")); return; }
 if (args.Contains("--capture-time-probe")) { await CaptureTimeProbe.RunAsync(args[^1]); return; }
 if (args.Contains("--host-exit-ui")) { await HostExitMatrix.RunAsync(); return; }
@@ -90,6 +91,11 @@ if (args.Contains("--runtime-update-ui")) { await RuntimeUpdateUi.RunAsync(); re
 if (args.Contains("--runtime-switch-ui")) { await RuntimeUpdateUi.RunAsync("Switch"); await RuntimeUpdateUi.RunAsync("SwitchPause"); await RuntimeUpdateUi.RunAsync("SwitchReject"); return; }
 if (args.Contains("--runtime-switch-manual")) { await RuntimeUpdateUi.RunSwitchManualAsync(); return; }
 if (args.Contains("--checkpoint-child-read")) { await CheckpointTests.ChildReadAsync(args); return; }
+if (args.Contains("--checkpoint-break-tests")) { await CheckpointTests.RunCheckpointBreakAsync(); return; }
+if (args.Contains("--checkpoint-step-tests")) { await CheckpointTests.RunCheckpointStepAsync(); return; }
+if (args is ["--checkpoint-step-ui", var stepOutput]) { await CheckpointBreakUiAcceptance.RunAsync(stepOutput, step: true); return; }
+if (args.Contains("--checkpoint-break-ui")) { await CheckpointBreakUiAcceptance.RunAsync(args.Length > 1 ? args[1] : Path.Combine(Environment.CurrentDirectory, "artifacts", "5c01-evidence", "live")); return; }
+if (args.Contains("--lifecycle-tests")) { await LifecycleTests.RunAsync(); return; }
 if (args.Contains("--checkpoint-tests")) { await CheckpointTests.RunAsync(); return; }
 
 if (args.Contains("--recovery-ui")) { await ManualRecovery.RunAsync(automated: true); return; }

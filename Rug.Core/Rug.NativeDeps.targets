@@ -1,0 +1,284 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- ===========================================================================
+       Shared managed native-runtime validation & content-hash sync target
+       (5-AC-01 Review Fix 01)
+
+       - Imports Rug.NativeDeps.props (shared with Rug.Core\ThirdParty.props) so
+         Native and Managed share one configuration-matched dependency definition.
+       - Strictly validates Rug.Core.runtime-deps.txt on build, publish, and
+         no-build publish (missing required DLLs, duplicates, invalid paths,
+         wildcards, opposite-config or unexpected DLLs -> RUG5AC01).
+       - Synchronizes managed native DLLs into $(OutDir) and $(PublishDir) by
+         SHA-256 content equality (overwriting even newer wrong-config DLLs such
+         as Debug/Release Rug.Core.dll or jpeg62.dll) and removes only known
+         stale / opposite-config DLLs without touching unrelated files.
+       ======================================================================== -->
+  <Import Project="$(MSBuildThisFileDirectory)Rug.NativeDeps.props" />
+
+  <PropertyGroup>
+    <RugNativePlatform Condition="'$(RugNativePlatform)' == '' and ('$(Platform)' == 'x64' or '$(Platform)' == 'AnyCPU' or '$(Platform)' == '')">x64</RugNativePlatform>
+    <RugNativePlatform Condition="'$(RugNativePlatform)' == ''">$(Platform)</RugNativePlatform>
+    <RugNativeOutputDir Condition="'$(RugNativeOutputDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\$(RugNativePlatform)\$(Configuration)\'))</RugNativeOutputDir>
+    <RugNativeOutputDir>$([MSBuild]::EnsureTrailingSlash('$(RugNativeOutputDir)'))</RugNativeOutputDir>
+    <RugNativeManifestPath Condition="'$(RugNativeManifestPath)' == ''">$(RugNativeOutputDir)Rug.Core.runtime-deps.txt</RugNativeManifestPath>
+    <RugRequireNativeRuntime Condition="'$(RugRequireNativeRuntime)' == ''">false</RugRequireNativeRuntime>
+  </PropertyGroup>
+
+  <UsingTask TaskName="ValidateRugNativeManifest"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ManifestPath ParameterType="System.String" Required="true" />
+      <NativeOutputDir ParameterType="System.String" Required="true" />
+      <Configuration ParameterType="System.String" Required="true" />
+      <RequiredDlls ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <OptionalDlls ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <OppositeConfigDlls ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <ValidatedDlls ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="Microsoft.Build.Utilities" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        if (!File.Exists(ManifestPath))
+        {
+            Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                "Native runtime manifest '{0}' was not found. Build Rug.Core\\Rug.Core.vcxproj for '{1}|x64' first.",
+                ManifestPath, Configuration);
+            Success = false;
+        }
+        else
+        {
+            var required = new HashSet<string>(RequiredDlls.Select(i => i.ItemSpec.Trim()), StringComparer.OrdinalIgnoreCase);
+            var optional = new HashSet<string>(OptionalDlls.Select(i => i.ItemSpec.Trim()), StringComparer.OrdinalIgnoreCase);
+            var opposite = new HashSet<string>(OppositeConfigDlls.Select(i => i.ItemSpec.Trim()), StringComparer.OrdinalIgnoreCase);
+
+            var rawLines = File.ReadAllLines(ManifestPath);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var validated = new List<ITaskItem>();
+            bool hasError = false;
+
+            foreach (var raw in rawLines)
+            {
+                var entry = raw.Trim();
+                if (entry.Length == 0) continue;
+
+                if (entry.Contains("/") || entry.Contains("\\") || entry.Contains(":") ||
+                    entry.Contains("..") || entry.Contains("*") || entry.Contains("?") ||
+                    !entry.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(Path.GetFileName(entry), entry, StringComparison.Ordinal))
+                {
+                    Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                        "Invalid manifest entry '{0}' in '{1}': only bare single-file .dll names are allowed.",
+                        entry, ManifestPath);
+                    hasError = true;
+                    continue;
+                }
+
+                if (!seen.Add(entry))
+                {
+                    Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                        "Duplicate entry '{0}' in native runtime manifest '{1}'.",
+                        entry, ManifestPath);
+                    hasError = true;
+                    continue;
+                }
+
+                if (opposite.Contains(entry))
+                {
+                    Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                        "Opposite-configuration DLL '{0}' is not allowed in '{1}' manifest '{2}'.",
+                        entry, Configuration, ManifestPath);
+                    hasError = true;
+                    continue;
+                }
+
+                if (!required.Contains(entry) && !optional.Contains(entry))
+                {
+                    Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                        "Unexpected native DLL '{0}' in manifest '{1}' for configuration '{2}'.",
+                        entry, ManifestPath, Configuration);
+                    hasError = true;
+                    continue;
+                }
+
+                var fullPath = Path.Combine(NativeOutputDir, entry);
+                if (!File.Exists(fullPath))
+                {
+                    Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                        "Native runtime DLL '{0}' listed in '{1}' does not exist at '{2}'.",
+                        entry, ManifestPath, fullPath);
+                    hasError = true;
+                    continue;
+                }
+
+                validated.Add(new TaskItem(entry));
+            }
+
+            if (seen.Count == 0)
+            {
+                Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                    "Native runtime manifest '{0}' is empty.", ManifestPath);
+                hasError = true;
+            }
+            else
+            {
+                var missingRequired = required.Where(r => !seen.Contains(r)).OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
+                if (missingRequired.Count > 0)
+                {
+                    Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                        "Native runtime manifest '{0}' for '{1}' is missing required DLL(s): {2}.",
+                        ManifestPath, Configuration, string.Join(", ", missingRequired));
+                    hasError = true;
+                }
+            }
+
+            if (hasError)
+            {
+                Success = false;
+            }
+            else
+            {
+                ValidatedDlls = validated.ToArray();
+            }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <UsingTask TaskName="SyncRugNativeDlls"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <NativeOutputDir ParameterType="System.String" Required="true" />
+      <TargetDir ParameterType="System.String" Required="true" />
+      <ManagedDlls ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <DisallowedDlls ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Security.Cryptography" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        if (!string.IsNullOrWhiteSpace(TargetDir) && Directory.Exists(TargetDir))
+        {
+            Func<string, byte[]> hashFile = path =>
+            {
+                using (var sha = SHA256.Create())
+                using (var fs = File.OpenRead(path))
+                {
+                    return sha.ComputeHash(fs);
+                }
+            };
+
+            Func<byte[], byte[], bool> bytesEqual = (a, b) =>
+            {
+                if (a.Length != b.Length) return false;
+                for (int i = 0; i < a.Length; i++)
+                    if (a[i] != b[i]) return false;
+                return true;
+            };
+
+            foreach (var item in ManagedDlls)
+            {
+                var name = item.ItemSpec.Trim();
+                if (name.Length == 0) continue;
+                var src = Path.Combine(NativeOutputDir, name);
+                var dst = Path.Combine(TargetDir, name);
+                if (!File.Exists(src))
+                {
+                    Log.LogError(null, "RUG5AC01", null, null, 0, 0, 0, 0,
+                        "Managed native DLL source missing during sync: '{0}'.", src);
+                    Success = false;
+                    break;
+                }
+
+                bool needCopy = !File.Exists(dst);
+                if (!needCopy)
+                {
+                    var srcInfo = new FileInfo(src);
+                    var dstInfo = new FileInfo(dst);
+                    if (srcInfo.Length != dstInfo.Length || !bytesEqual(hashFile(src), hashFile(dst)))
+                    {
+                        needCopy = true;
+                    }
+                }
+
+                if (needCopy)
+                {
+                    File.Copy(src, dst, true);
+                    Log.LogMessage(MessageImportance.Normal, "Synced native runtime DLL '{0}' -> '{1}' (SHA-256 verified).", name, dst);
+                }
+            }
+
+            if (Success)
+            {
+                foreach (var item in DisallowedDlls)
+                {
+                    var name = item.ItemSpec.Trim();
+                    if (name.Length == 0) continue;
+                    var dst = Path.Combine(TargetDir, name);
+                    if (File.Exists(dst))
+                    {
+                        File.Delete(dst);
+                        Log.LogMessage(MessageImportance.Normal, "Removed disallowed/stale native DLL '{0}'.", dst);
+                    }
+                }
+            }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="ResolveRugNativeRuntimeContent"
+          BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems;ComputeFilesToPublish;CopyFilesToPublishDirectory"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(RugRequireNativeRuntime)' == 'true' and '$(RugSkipNativeRuntimeCheck)' != 'true' and ('$(RugNativePlatform)' == 'x64' or Exists('$(RugNativeManifestPath)'))">
+
+    <ValidateRugNativeManifest ManifestPath="$(RugNativeManifestPath)"
+                               NativeOutputDir="$(RugNativeOutputDir)"
+                               Configuration="$(Configuration)"
+                               RequiredDlls="@(RugRequiredNativeDll)"
+                               OptionalDlls="@(RugAllowedOptionalNativeDll)"
+                               OppositeConfigDlls="@(RugDisallowedOppositeConfigDll)">
+      <Output TaskParameter="ValidatedDlls" ItemName="_RugValidatedNativeDll" />
+    </ValidateRugNativeManifest>
+
+    <ItemGroup>
+      <Content Include="@(_RugValidatedNativeDll->'$(RugNativeOutputDir)%(Identity)')">
+        <Link>%(Filename)%(Extension)</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <Visible>false</Visible>
+      </Content>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="SyncRugNativeDllsToOutDir"
+          AfterTargets="CopyFilesToOutputDirectory"
+          DependsOnTargets="ResolveRugNativeRuntimeContent"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(RugRequireNativeRuntime)' == 'true' and '$(RugSkipNativeRuntimeCheck)' != 'true' and '@(_RugValidatedNativeDll)' != ''">
+    <ItemGroup>
+      <_RugDisallowedForSync Include="@(RugDisallowedOppositeConfigDll);@(RugKnownStaleNativeDll)" />
+    </ItemGroup>
+    <SyncRugNativeDlls NativeOutputDir="$(RugNativeOutputDir)"
+                       TargetDir="$(OutDir)"
+                       ManagedDlls="@(_RugValidatedNativeDll)"
+                       DisallowedDlls="@(_RugDisallowedForSync)" />
+  </Target>
+
+  <Target Name="SyncRugNativeDllsToPublishDir"
+          AfterTargets="CopyFilesToPublishDirectory"
+          DependsOnTargets="ResolveRugNativeRuntimeContent"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(RugRequireNativeRuntime)' == 'true' and '$(RugSkipNativeRuntimeCheck)' != 'true' and '$(HighlightLayoutProbe)' != 'true' and '$(PublishDir)' != '' and '@(_RugValidatedNativeDll)' != ''">
+    <ItemGroup>
+      <_RugDisallowedForPublishSync Include="@(RugDisallowedOppositeConfigDll);@(RugKnownStaleNativeDll)" />
+    </ItemGroup>
+    <SyncRugNativeDlls NativeOutputDir="$(RugNativeOutputDir)"
+                       TargetDir="$(PublishDir)"
+                       ManagedDlls="@(_RugValidatedNativeDll)"
+                       DisallowedDlls="@(_RugDisallowedForPublishSync)" />
+  </Target>
+</Project>

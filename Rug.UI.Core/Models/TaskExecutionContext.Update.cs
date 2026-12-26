@@ -32,6 +32,7 @@ public sealed partial class TaskExecutionContext
             paused = _pauseRequested;
             if (!IsTerminalLocked())
             {
+                ClearCheckpointBreakLocked();
                 _status = AutomationTaskStatus.Stopping; _revision++;
                 _stopping.TrySetResult(); _preservedForHuman = false;
                 _pauseRequested = _resumeRequested = false;
@@ -79,17 +80,30 @@ public sealed partial class TaskExecutionContext
         finally { for (int i = entered - 1; i >= 0; i--) Monitor.Exit(ordered[i]._gate); }
     }
     internal CheckpointUpdateAttempt CaptureCheckpointAttempt()
-    { lock (_gate) return new(Guid.NewGuid(), Identity, _updateId); }
+    { lock (_gate) return new(Guid.NewGuid(), Identity, _updateId, ActiveCheckpointBreakIdLocked()); }
     internal bool ArmUpdate(Guid id)
     {
         lock (_gate)
         {
             if (_updateId is not null || _status != AutomationTaskStatus.Running || _pauseRequested ||
+                _checkpointBreak is { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: true } ||
                 LastError is not null || LifetimeToken.IsCancellationRequested) return false;
             _updateId = id; _updateAfterSequence = _checkpointSequence;
             _updateReleased = Signal(); _revision++; return true;
         }
     }
+    internal bool ClearCheckpointBreakForUpdate(Guid id)
+    {
+        lock (_gate)
+        {
+            if (_updateId != id || _checkpointBreak is not { Stage: CheckpointBreakStage.WaitingCheckpoint, IsStep: false })
+                return false;
+            if (!ClearCheckpointBreakLocked(onlyWaiting: true)) return false;
+            _revision++;
+            return true;
+        }
+    }
+    internal void NotifyLifecycle() => Notify();
     internal bool FreezeUpdate(Guid id, CheckpointRecord record)
     {
         lock (_gate)

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "docs": [
+    "user/QuickStart.md",
+    "user/PluginManagement.md",
+    "user/Permissions.md",
+    "user/Recovery.md",
+    "user/Troubleshooting.md",
+    "plugin-development/GettingStarted.md",
+    "plugin-development/PluginStructure.md",
+    "plugin-development/Manifest.md",
+    "plugin-development/LuaAPI.md",
+    "plugin-development/UI.md",
+    "plugin-development/Vision.md",
+    "plugin-development/Input.md",
+    "plugin-development/Debugging.md",
+    "plugin-development/Recovery.md",
+    "plugin-development/CLI.md",
+    "plugin-development/Examples.md",
+    "plugin-development/AI_AGENT_GUIDE.md"
+  ]
+}

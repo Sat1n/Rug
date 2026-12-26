@@ -41,4 +41,4 @@ public static class ControlCardSchema
     };
 }
 
-public sealed class SchemaValidationException(string message) : FormatException(message);
+public sealed class SchemaValidationException(string message, Exception? innerException = null) : FormatException(message, innerException);

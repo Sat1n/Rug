@@ -1,0 +1,340 @@
+{
+    "schemaVersion":  1,
+    "task":  "5B-03",
+    "title":  "Trace viewer operation step-by-step replay and structured evidence presentation",
+    "baseCommit":  "7ee3d9bd5ba6775df8ffadf48d3b57cb87d12d4c",
+    "baseShortSha":  "7ee3d9b",
+    "branch":  "codex/phase4-vlm-base",
+    "dotnetSdk":  "10.0.402",
+    "platform":  "x64",
+    "configurations":  [
+                           "Debug",
+                           "Release"
+                       ],
+    "contract":  {
+                     "flow":  "Select event with operationId in TraceViewerPage -\u003e View operation (reuse active hostSessionId/traceId) -\u003e Step by sequence (Prev/Next/LoadMore) -\u003e Inspect separated structured evidence + preserved raw JSON -\u003e Cross-verify with rug trace inspect --operation-id",
+                     "readOnlyGuarantee":  "Replay only moves selection inside the diagnostic view; never mutates historical trace files and never dispatches input to any target window.",
+                     "coordinateSpace":  "Target client physical pixels (ClientPoint); absent coordinates render as 未采集 rather than (0, 0).",
+                     "integrityVsOutcome":  "Trace integrity (Valid/Incomplete/Corrupt/memory window) is presented separately from business outcome, caller return, actual work completion, and cleanup results.",
+                     "staleQueryFencing":  "Reuses TraceReviewService single-read broker revisions plus page-level ExpectedPageQuery matching and _programmaticFilterText async TextChanged echo defense."
+                 },
+    "implementation":  {
+                           "taskDoc":  "docs/phase5/5B-03.md",
+                           "taskDocSha256":  "a63f030eea3e18b6a68965d34666c5602fe56d478d3c13687a30627736b1a575",
+                           "files":  [
+                                         {
+                                             "path":  "Rug.UI/Helpers/TracePresentation.cs",
+                                             "sizeBytes":  15273,
+                                             "sha256":  "fcd9ff95109f97cb30e9b6b68a1966c6d6fc43858c3ac7f6723ef1c71c6dd8a0"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Views/TraceViewerPage.xaml",
+                                             "sizeBytes":  5002,
+                                             "sha256":  "ee20be494623f701d8ce00cfb25d2a890ebcb5da6a6ab4a5e29092fa3475bc71"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Views/TraceViewerPage.xaml.cs",
+                                             "sizeBytes":  24916,
+                                             "sha256":  "c6d3e876e0ac13263bd76285b34dbf8edd6abd2ecf56c2575768582cd33b6c46"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/TraceViewerPageRegression.cs",
+                                             "sizeBytes":  35790,
+                                             "sha256":  "d054a625796e5d892bc564d814e816673657e2d82de9e105728a1cf9e78f10f4"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/TraceOperationReplayUi.ps1",
+                                             "sizeBytes":  15265,
+                                             "sha256":  "4bd2ae1c9a4361209f308e0ca3aede2f95ab88ec0396387e12711d3a35d5ef90"
+                                         },
+                                         {
+                                             "path":  "tests/Rug.UI.Core.Script.Tests/Program.cs",
+                                             "sizeBytes":  84460,
+                                             "sha256":  "3127e12e70d99bd3e068618af304197ee88f2517de3d314d3f9cdfa67b646b1b"
+                                         },
+                                         {
+                                             "path":  "tests/Rug.UI.Core.Script.Tests/TraceOperationReplayAcceptance.cs",
+                                             "sizeBytes":  17672,
+                                             "sha256":  "768b7bb46837ff39deb26de2337b17275d40743bbe3ad7d923f1e574e36c309c"
+                                         }
+                                     ],
+                           "documentation":  [
+                                                 {
+                                                     "path":  "AGENTS.md",
+                                                     "sizeBytes":  7131,
+                                                     "sha256":  "83b10de4a6962b518c46a8da02fde470301248139bd0b631896a0c264bcb0292"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI/README.md",
+                                                     "sizeBytes":  23913,
+                                                     "sha256":  "bf80ef943701ac23904714355b7a64d7c6deae78d7ff2f729c984141961222cd"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI.Tests/README.md",
+                                                     "sizeBytes":  14396,
+                                                     "sha256":  "e41ead4bd1b0384d3dd6140a779005c1eaacba9fb5086a52535f5497fa33ade0"
+                                                 },
+                                                 {
+                                                     "path":  "tests/Rug.UI.Core.Script.Tests/README.md",
+                                                     "sizeBytes":  58250,
+                                                     "sha256":  "1ed7a58304fb45f45e8a5d59663dbb09c70cb82008d91a147c2636feac31b05d"
+                                                 },
+                                                 {
+                                                     "path":  "docs/phase5/5B-03.md",
+                                                     "sizeBytes":  10651,
+                                                     "sha256":  "a63f030eea3e18b6a68965d34666c5602fe56d478d3c13687a30627736b1a575"
+                                                 }
+                                             ]
+                       },
+    "verification":  {
+                         "unitAndCliTests":  {
+                                                 "rugUiTestsDebug":  "PASS (exit 0)",
+                                                 "rugUiTestsRelease":  "PASS (exit 0)",
+                                                 "traceReviewTestsDebug":  "PASS (exit 0)",
+                                                 "traceReviewTestsRelease":  "PASS (exit 0)",
+                                                 "rugCliTestsDebug":  "PASS (387/387, exit 0)",
+                                                 "rugCliTestsRelease":  "PASS (385/385, exit 0)",
+                                                 "verifyTraceCliDebug":  "PASS (exit 0)",
+                                                 "verifyTraceCliRelease":  "PASS (exit 0)"
+                                             },
+                         "winUiAcceptance":  {
+                                                 "debug":  {
+                                                               "schemaVersion":  1,
+                                                               "task":  "5B-03",
+                                                               "configuration":  "Debug",
+                                                               "passed":  true,
+                                                               "scenes":  [
+                                                                              {
+                                                                                  "scene":  "stable",
+                                                                                  "expectedReason":  "RoiConsistent",
+                                                                                  "hostSessionId":  "bd63a449-aef4-4c30-9ec8-be3bc226b0cf",
+                                                                                  "traceId":  "694a9b6f-1d8e-4ea0-a983-ed8da983831a",
+                                                                                  "operationId":  "0439d458-1925-450b-a1e4-e01f56a9ba26",
+                                                                                  "inputApi":  "completed",
+                                                                                  "reason":  "RoiConsistent",
+                                                                                  "businessConfirmation":  "confirmed",
+                                                                                  "targetClicksBeforeReplay":  {
+                                                                                                                   "down":  1,
+                                                                                                                   "up":  1
+                                                                                                               },
+                                                                                  "targetClicksAfterReplay":  {
+                                                                                                                  "down":  1,
+                                                                                                                  "up":  1
+                                                                                                              },
+                                                                                  "targetInputCountUnchanged":  true,
+                                                                                  "traceFileHashesUnchanged":  true,
+                                                                                  "uiProcessExitCode":  0,
+                                                                                  "stepCount":  18,
+                                                                                  "prevStepVerified":  true,
+                                                                                  "cliParityExact":  true,
+                                                                                  "uiReportPath":  "F:\\Cardinal\\Rug\\Rug\\artifacts\\5b03-evidence\\Debug\\stable\\ui-replay-report.json",
+                                                                                  "cliJsonPath":  "F:\\Cardinal\\Rug\\Rug\\artifacts\\5b03-evidence\\Debug\\stable\\cli-op-inspect.json"
+                                                                              },
+                                                                              {
+                                                                                  "scene":  "changed",
+                                                                                  "expectedReason":  "SceneChanged",
+                                                                                  "hostSessionId":  "f3a1f86a-7a84-4f86-bb59-3fcb35961e94",
+                                                                                  "traceId":  "6a483e74-6eb1-40ee-ae99-b430e4849939",
+                                                                                  "operationId":  "94ea502b-35e0-45ad-a032-b7ec1b9019ea",
+                                                                                  "inputApi":  "rejected",
+                                                                                  "reason":  "SceneChanged",
+                                                                                  "businessConfirmation":  "not_confirmed",
+                                                                                  "targetClicksBeforeReplay":  {
+                                                                                                                   "down":  0,
+                                                                                                                   "up":  0
+                                                                                                               },
+                                                                                  "targetClicksAfterReplay":  {
+                                                                                                                  "down":  0,
+                                                                                                                  "up":  0
+                                                                                                              },
+                                                                                  "targetInputCountUnchanged":  true,
+                                                                                  "traceFileHashesUnchanged":  true,
+                                                                                  "uiProcessExitCode":  0,
+                                                                                  "stepCount":  10,
+                                                                                  "prevStepVerified":  true,
+                                                                                  "cliParityExact":  true,
+                                                                                  "uiReportPath":  "F:\\Cardinal\\Rug\\Rug\\artifacts\\5b03-evidence\\Debug\\changed\\ui-replay-report.json",
+                                                                                  "cliJsonPath":  "F:\\Cardinal\\Rug\\Rug\\artifacts\\5b03-evidence\\Debug\\changed\\cli-op-inspect.json"
+                                                                              }
+                                                                          ]
+                                                           },
+                                                 "release":  {
+                                                                 "schemaVersion":  1,
+                                                                 "task":  "5B-03",
+                                                                 "configuration":  "Release",
+                                                                 "passed":  true,
+                                                                 "scenes":  [
+                                                                                {
+                                                                                    "scene":  "stable",
+                                                                                    "expectedReason":  "RoiConsistent",
+                                                                                    "hostSessionId":  "30efd8f2-b3ac-44ba-a720-30e8438c3723",
+                                                                                    "traceId":  "725d8957-8e55-4f96-a4cd-4e174f152041",
+                                                                                    "operationId":  "64bde672-a113-4d51-99e3-bba74429afd6",
+                                                                                    "inputApi":  "completed",
+                                                                                    "reason":  "RoiConsistent",
+                                                                                    "businessConfirmation":  "confirmed",
+                                                                                    "targetClicksBeforeReplay":  {
+                                                                                                                     "down":  1,
+                                                                                                                     "up":  1
+                                                                                                                 },
+                                                                                    "targetClicksAfterReplay":  {
+                                                                                                                    "down":  1,
+                                                                                                                    "up":  1
+                                                                                                                },
+                                                                                    "targetInputCountUnchanged":  true,
+                                                                                    "traceFileHashesUnchanged":  true,
+                                                                                    "uiProcessExitCode":  0,
+                                                                                    "stepCount":  18,
+                                                                                    "prevStepVerified":  true,
+                                                                                    "cliParityExact":  true,
+                                                                                    "uiReportPath":  "F:\\Cardinal\\Rug\\Rug\\artifacts\\5b03-evidence\\Release\\stable\\ui-replay-report.json",
+                                                                                    "cliJsonPath":  "F:\\Cardinal\\Rug\\Rug\\artifacts\\5b03-evidence\\Release\\stable\\cli-op-inspect.json"
+                                                                                },
+                                                                                {
+                                                                                    "scene":  "changed",
+                                                                                    "expectedReason":  "SceneChanged",
+                                                                                    "hostSessionId":  "2b3059e2-c570-42b4-bdfa-21f04692fa65",
+                                                                                    "traceId":  "5fbe8ad6-93f7-4964-b258-fc3096f4d026",
+                                                                                    "operationId":  "c8f1e5f9-8c8f-42d9-82d2-d02841571fcc",
+                                                                                    "inputApi":  "rejected",
+                                                                                    "reason":  "SceneChanged",
+                                                                                    "businessConfirmation":  "not_confirmed",
+                                                                                    "targetClicksBeforeReplay":  {
+                                                                                                                     "down":  0,
+                                                                                                                     "up":  0
+                                                                                                                 },
+                                                                                    "targetClicksAfterReplay":  {
+                                                                                                                    "down":  0,
+                                                                                                                    "up":  0
+                                                                                                                },
+                                                                                    "targetInputCountUnchanged":  true,
+                                                                                    "traceFileHashesUnchanged":  true,
+                                                                                    "uiProcessExitCode":  0,
+                                                                                    "stepCount":  10,
+                                                                                    "prevStepVerified":  true,
+                                                                                    "cliParityExact":  true,
+                                                                                    "uiReportPath":  "F:\\Cardinal\\Rug\\Rug\\artifacts\\5b03-evidence\\Release\\changed\\ui-replay-report.json",
+                                                                                    "cliJsonPath":  "F:\\Cardinal\\Rug\\Rug\\artifacts\\5b03-evidence\\Release\\changed\\cli-op-inspect.json"
+                                                                                }
+                                                                            ]
+                                                             }
+                                             },
+                         "artifacts":  [
+                                           {
+                                               "path":  "artifacts/5b03-evidence/ui-tests-debug.log",
+                                               "sizeBytes":  7422,
+                                               "sha256":  "31778c6e019eb81c3d166e1084ae9b816b729ea54710da87ebdc2cd0cc0f59b7"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/ui-tests-release.log",
+                                               "sizeBytes":  7422,
+                                               "sha256":  "31778c6e019eb81c3d166e1084ae9b816b729ea54710da87ebdc2cd0cc0f59b7"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/cli-tests-debug.log",
+                                               "sizeBytes":  1556,
+                                               "sha256":  "1e9aa3e251125bd3c121761520b5aae5ed004ed0fbea36df7f589f8143f42110"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/cli-tests-release.log",
+                                               "sizeBytes":  1556,
+                                               "sha256":  "090e914f40fc6df3fae59486c08336da3769a284ed889dda7469daac4d8ddda5"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/cli-trace-verify-debug.log",
+                                               "sizeBytes":  3158,
+                                               "sha256":  "430157af8270fdb7b5efc9f6dacb6762f1fb6cba4eb119fcb567867ff8bc150c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/cli-trace-verify-release.log",
+                                               "sizeBytes":  3170,
+                                               "sha256":  "ae794dcf61bc1a5d43ed84b7aea1d3b2d729cc21a273bb1b2d71b742f93e7bc1"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/trace-review-tests-debug.log",
+                                               "sizeBytes":  404,
+                                               "sha256":  "cda7a33d88c75f9b167fabe3f6ccbb9bf6edeca63d7b99ea1554aed0f4e145a2"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/trace-review-tests-release.log",
+                                               "sizeBytes":  404,
+                                               "sha256":  "cda7a33d88c75f9b167fabe3f6ccbb9bf6edeca63d7b99ea1554aed0f4e145a2"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/run.log",
+                                               "sizeBytes":  1159,
+                                               "sha256":  "bd46f9495b7a170a7064b8db15893bb0d9fb061983fc10b2000955511a6438ea"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/acceptance-summary.json",
+                                               "sizeBytes":  2054,
+                                               "sha256":  "13ae40ff92194bb5bc911adcbd3229b790a8003624c1c699be56e692b74cab97"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/first-round-failure.log",
+                                               "sizeBytes":  1619,
+                                               "sha256":  "3f8fd70ae676ad5880aac0aa2f2c937003d3812e672459a064bd171a75fdc426"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/second-round-encoding-failure.log",
+                                               "sizeBytes":  1538,
+                                               "sha256":  "9d9864955c8eb55bce07979d930a564ef9ddfd2fc2c6fdd3bbdfb70de4ee10b0"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/third-round-host-trace-file.log",
+                                               "sizeBytes":  989,
+                                               "sha256":  "21d16a9cb50a7abc1b6f9fee4cd28f9f0958194e0def90f3eab837c381e6e846"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/stable/ui-replay-report.json",
+                                               "sizeBytes":  18469,
+                                               "sha256":  "4acbdcc9bcaf4138eabaf56e8c33d36303ea80458689c46a9928e19a98241c65"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/stable/cli-op-inspect.json",
+                                               "sizeBytes":  33547,
+                                               "sha256":  "1c02557b6efae2448f7fe21460d380b8d65702148d65a61dab0456a5993a3f9e"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/changed/ui-replay-report.json",
+                                               "sizeBytes":  9662,
+                                               "sha256":  "c74cf292c75bfc62871f1f2b8bf64998740f37e1f0322d9fa6e92582a3308eb4"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Debug/changed/cli-op-inspect.json",
+                                               "sizeBytes":  18245,
+                                               "sha256":  "d24317d42b914618e9baf691d43b0cd108b0028dc7f4c63aa1aa1820be71ce8b"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Release/run.log",
+                                               "sizeBytes":  1167,
+                                               "sha256":  "9d8082d6a6324b20be1b7c174a69489a3da3df2353d5f2f3e65e4b2302aae413"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Release/acceptance-summary.json",
+                                               "sizeBytes":  2064,
+                                               "sha256":  "6ff7410db3892a55d11a0fc08df94721c65e5bfd51b5d2765c937f7573f17d46"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Release/stable/ui-replay-report.json",
+                                               "sizeBytes":  18469,
+                                               "sha256":  "1bb72bb20abab9795578a4f090064fb04dd6e14cc44ac5363203ce5ef6848d36"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Release/stable/cli-op-inspect.json",
+                                               "sizeBytes":  33548,
+                                               "sha256":  "ec759d7a3c468337d94eba52f89b14de5b5b9119048c01475811dac4313df868"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Release/changed/ui-replay-report.json",
+                                               "sizeBytes":  9662,
+                                               "sha256":  "199639cd3a47c4830bbb0f89d9751e844c3a3b9019b9a51cf82d55614f4ac7f8"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b03-evidence/Release/changed/cli-op-inspect.json",
+                                               "sizeBytes":  18247,
+                                               "sha256":  "8a2de055bf9dba815a97dee15b6f468373d5008add10a96b59c27c433cd00bb6"
+                                           }
+                                       ]
+                     }
+}

@@ -138,6 +138,14 @@ internal static partial class CheckpointTests
         Check(rejected, "non-.lua entry escaped compile validation");
         await File.WriteAllTextAsync(Path.Combine(dir, "entry.txt"), UpdateScript);
         Check((await pipeline.ValidateAsync(await pipeline.PrepareAsync(dir, 102))).EntryCode.Entry == "entry.txt", "valid non-.lua entry was not captured");
+        byte[] bom = [0xEF, 0xBB, 0xBF];
+        await File.WriteAllBytesAsync(Path.Combine(dir, "entry.txt"), [.. bom, .. System.Text.Encoding.UTF8.GetBytes(UpdateScript)]);
+        Check((await pipeline.ValidateAsync(await pipeline.PrepareAsync(dir, 103))).EntryCode.Source == UpdateScript, "valid UTF-8 with BOM was not decoded cleanly");
+        await File.WriteAllBytesAsync(Path.Combine(dir, "entry.txt"), [.. bom, .. System.Text.Encoding.UTF8.GetBytes("local x = 1\n-- "), 0xFF, 0x80]);
+        bool bomInvalidRejected = false;
+        try { await pipeline.PrepareAsync(dir, 104); } catch (System.Text.DecoderFallbackException) { bomInvalidRejected = true; }
+        Check(bomInvalidRejected, "invalid UTF-8 bytes after UTF-8 BOM escaped decoding check");
+        await File.WriteAllTextAsync(Path.Combine(dir, "entry.txt"), UpdateScript);
     }
     private static async Task UpdateRecoveryStatesAsync()
     {

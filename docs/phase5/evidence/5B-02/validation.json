@@ -1,0 +1,524 @@
+{
+    "schemaVersion":  1,
+    "task":  "5B-02",
+    "title":  "DevTools frozen-frame template matching and result overlay",
+    "baseCommit":  "4881b9620afc36ce94bf6ae912f11b182cd2201b",
+    "baseShortSha":  "4881b96",
+    "branch":  "codex/phase4-vlm-base",
+    "dotnetSdk":  "10.0.402",
+    "platform":  "x64",
+    "configurations":  [
+                           "Debug",
+                           "Release"
+                       ],
+    "hostEnvironment":  {
+                            "monitorCount":  1,
+                            "primaryMonitor":  "DISPLAY1 (0,0,3840x2160, workingArea 0,0,3840x2088)",
+                            "dpi":  144,
+                            "dpiPercent":  150,
+                            "crossMonitorNote":  "Tested on a single physical 4K monitor at 150% DPI (PerMonitorV2); multi-monitor cross-DPI scenarios were not exercised on hardware."
+                        },
+    "contract":  {
+                     "flow":  "Freeze displayed frame -\u003e Select local PNG template -\u003e Choose full frame or current ROI -\u003e Run match -\u003e Inspect hit boxes, coordinates and scores -\u003e Cross-verify with rug vision match",
+                     "coordinateSpace":  "original-image-physical-pixels",
+                     "roiOffsetRule":  "Non-zero-origin ROI hit coordinates translate back to full-frame physical pixels exactly once, matching rug vision match.",
+                     "scoreTolerance":  {
+                                            "rawFloatParity":  1E-05,
+                                            "uiDisplayTolerance":  0.0001,
+                                            "uiDisplayFormat":  "F4 (4 decimal places, max rounding error 5e-5)"
+                                        },
+                     "overlayIsolation":  "MatchOverlayCanvas renders Lime Green (#FF00E676) hit boxes and badges inside PreviewRoot (Viewbox), distinct from Gold OCR and Cyan ROI overlays, scaling with preview resizes and never leaking into exported PNGs.",
+                     "lifecycleAndConcurrency":  "Input edits immediately invalidate old results; resume/rebind/leave-page/shutdown fence late native returns; _matchNativeGate serializes native matching (max 1 concurrent); ShutdownAsync drains active matches (match-drain)."
+                 },
+    "implementation":  {
+                           "taskDoc":  "docs/phase5/5B-02.md",
+                           "taskDocSha256":  "0c7430b50c1e32a81063d9e11c0d3109beacd8662aeadf7b41930adaa8dcf97b",
+                           "files":  [
+                                         {
+                                             "path":  "Rug.UI.Core/Services/PngSnapshotValidator.cs",
+                                             "sizeBytes":  19120,
+                                             "sha256":  "2e0cb0082079780bc3e9ecc81644ab93a5ed94875ceb87d0c795b8a85c986b6a"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Core/Contracts/Services/ITemplateMatchService.cs",
+                                             "sizeBytes":  1753,
+                                             "sha256":  "5ec3686c2fdab6ea59a87f6adfcce88c1f8abad6471045c39dbbc78da3f69701"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Core/Services/TemplateMatchService.cs",
+                                             "sizeBytes":  14920,
+                                             "sha256":  "beb4f385b0078a464659d99b80e26ad06c8bb451308b2eef4e2ed6b77b5d45fb"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli/VisionMatcher.cs",
+                                             "sizeBytes":  14986,
+                                             "sha256":  "0d349418e4028055a2f3b282bc121bfe94b6d65c46dfe05d7ee461555b25d5a3"
+                                         },
+                                         {
+                                             "path":  "Rug.Cli.Tests/VisionMatchTests.cs",
+                                             "sizeBytes":  51316,
+                                             "sha256":  "b710d8054cfa089cbac4f07d533f0f60b00b873d9aa59bf06ab189657a6813df"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Models/DevTools.cs",
+                                             "sizeBytes":  3643,
+                                             "sha256":  "154b2583f858fa032f1ac16392ebb0e8bd733b8cce4d8fa61f356adb99179347"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Helpers/DevToolsFreezeRoi.cs",
+                                             "sizeBytes":  6335,
+                                             "sha256":  "54c6587ea8f28c79c8204336db3ef0a6a6e948d9d7d81d13313ea4fbaa949eaa"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/ViewModels/DevToolsViewModel.cs",
+                                             "sizeBytes":  68590,
+                                             "sha256":  "92429c3b6231927ccbe2ebf32d595e1d42a668d180034243e16803acb364f762"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Views/DevToolsPage.xaml",
+                                             "sizeBytes":  33991,
+                                             "sha256":  "c486d7a6d249743c8faa5c342bc2e5739edd6651211e0344042442b26db5defc"
+                                         },
+                                         {
+                                             "path":  "Rug.UI/Views/DevToolsPage.xaml.cs",
+                                             "sizeBytes":  20994,
+                                             "sha256":  "403c8610f9be24d7fff24d75276b8b867dbfc79e5d4c04d0be9bf76036281a58"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/Program.cs",
+                                             "sizeBytes":  7299,
+                                             "sha256":  "aeef51fcd7a0a413a5144da738153198f4e948c645419c9695df08a53832f3a0"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/DevToolsTemplateMatchTests.cs",
+                                             "sizeBytes":  35113,
+                                             "sha256":  "4b6e3ccd95d2b9f36f5365cef92cb57db6eb34e18dd9ef9b377121985eddd520"
+                                         },
+                                         {
+                                             "path":  "Rug.UI.Tests/DevToolsTemplateMatchUi.ps1",
+                                             "sizeBytes":  51369,
+                                             "sha256":  "6c705e0bb443306e6bdfaeea28f5f5043d03c586607ae970c090a3afb47874ec"
+                                         }
+                                     ],
+                           "documentation":  [
+                                                 {
+                                                     "path":  "AGENTS.md",
+                                                     "sizeBytes":  6699,
+                                                     "sha256":  "07f373a39d0c6c7563f8c3840cf85548d7e589e91f1da5edd3e1e5be49edceff"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI/README.md",
+                                                     "sizeBytes":  22884,
+                                                     "sha256":  "d9eba1e286326321e3b93b2e7776aab9c9f13b08a054c86d46031c4fc3a4d74c"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI.Core/README.md",
+                                                     "sizeBytes":  43759,
+                                                     "sha256":  "c17fdf2379e6654e4d866c71fd9733faddb906f3d404ce60b9e3f3e838367755"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.UI.Tests/README.md",
+                                                     "sizeBytes":  13369,
+                                                     "sha256":  "04579d06e1f56e215b1a4c1788fcd7d4bb58e1e93ae65c7876bdd9560eb52229"
+                                                 },
+                                                 {
+                                                     "path":  "Rug.Cli/README.md",
+                                                     "sizeBytes":  10909,
+                                                     "sha256":  "49ba84a3e6ed095396d7781b72221ea439b036cd02c6b3a6d90055e9f424daac"
+                                                 },
+                                                 {
+                                                     "path":  "docs/phase5/5B-02.md",
+                                                     "sizeBytes":  10713,
+                                                     "sha256":  "0c7430b50c1e32a81063d9e11c0d3109beacd8662aeadf7b41930adaa8dcf97b"
+                                                 }
+                                             ]
+                       },
+    "verification":  {
+                         "unitTests":  {
+                                           "rugUiTestsDebug":  "PASS (exit 0)",
+                                           "rugUiTestsRelease":  "PASS (exit 0)",
+                                           "rugCliTestsDebug":  "PASS (387/387, exit 0)",
+                                           "rugCliTestsRelease":  "PASS (385/385, exit 0)",
+                                           "verifyVisionCliDebug":  "PASS (exit 0)",
+                                           "verifyVisionCliRelease":  "PASS (exit 0)"
+                                       },
+                         "winUiAcceptance":  {
+                                                 "debug":  {
+                                                               "status":  "PASS",
+                                                               "capturedFrame":  {
+                                                                                     "height":  300,
+                                                                                     "width":  400
+                                                                                 },
+                                                               "knownMarker":  {
+                                                                                   "y":  80,
+                                                                                   "width":  64,
+                                                                                   "height":  48,
+                                                                                   "x":  120
+                                                                               },
+                                                               "enclosingRoi":  {
+                                                                                    "y":  62,
+                                                                                    "width":  112,
+                                                                                    "height":  84,
+                                                                                    "x":  96
+                                                                                },
+                                                               "uiFullMatch":  {
+                                                                                   "y":  80,
+                                                                                   "score":  1,
+                                                                                   "width":  64,
+                                                                                   "height":  48,
+                                                                                   "x":  120
+                                                                               },
+                                                               "uiRoiMatch":  {
+                                                                                  "y":  80,
+                                                                                  "score":  1,
+                                                                                  "width":  64,
+                                                                                  "height":  48,
+                                                                                  "x":  120
+                                                                              },
+                                                               "cliFullMatch":  {
+                                                                                    "y":  80,
+                                                                                    "score":  0.9999999403953552,
+                                                                                    "width":  64,
+                                                                                    "height":  48,
+                                                                                    "x":  120
+                                                                                },
+                                                               "cliRoiMatch":  {
+                                                                                   "y":  80,
+                                                                                   "score":  1,
+                                                                                   "width":  64,
+                                                                                   "height":  48,
+                                                                                   "x":  120
+                                                                               },
+                                                               "scoreToleranceContract":  {
+                                                                                              "fullScoreDiff":  0,
+                                                                                              "uiDisplayNote":  "DevTools UI formats score with F4 (4 decimals, max rounding error 5e-5); raw float parity verified \u003c= 1e-5 in Rug.Cli.Tests",
+                                                                                              "roiScoreDiff":  0,
+                                                                                              "uiDisplayTolerance":  0.0001
+                                                                                          },
+                                                               "overlayAlignmentSize1":  {
+                                                                                             "surfaceWidth":  1242,
+                                                                                             "surfaceHeight":  613,
+                                                                                             "imageRect":  {
+                                                                                                               "left":  1193,
+                                                                                                               "width":  817,
+                                                                                                               "top":  607,
+                                                                                                               "height":  613
+                                                                                                           },
+                                                                                             "labelRect":  {
+                                                                                                               "left":  1445,
+                                                                                                               "width":  296,
+                                                                                                               "top":  736,
+                                                                                                               "height":  27
+                                                                                                           },
+                                                                                             "scale":  2.043333,
+                                                                                             "imageBoxErrorPx":  0.67,
+                                                                                             "expectedLabelLeft":  1444.23,
+                                                                                             "expectedLabelTop":  735.73,
+                                                                                             "labelLeftErrorPx":  0.77,
+                                                                                             "labelTopErrorPx":  0.27
+                                                                                         },
+                                                               "overlayAlignmentSize2":  {
+                                                                                             "surfaceWidth":  882,
+                                                                                             "surfaceHeight":  372,
+                                                                                             "imageRect":  {
+                                                                                                               "left":  1173,
+                                                                                                               "width":  496,
+                                                                                                               "top":  607,
+                                                                                                               "height":  372
+                                                                                                           },
+                                                                                             "labelRect":  {
+                                                                                                               "left":  1325,
+                                                                                                               "width":  180,
+                                                                                                               "top":  685,
+                                                                                                               "height":  16
+                                                                                                           },
+                                                                                             "scale":  1.24,
+                                                                                             "imageBoxErrorPx":  0,
+                                                                                             "expectedLabelLeft":  1325.52,
+                                                                                             "expectedLabelTop":  685.12,
+                                                                                             "labelLeftErrorPx":  0.52,
+                                                                                             "labelTopErrorPx":  0.12
+                                                                                         },
+                                                               "exportOverlayFreeExactPixels":  true,
+                                                               "negativeChecks":  {
+                                                                                      "noMatch":  true,
+                                                                                      "corruptTemplate":  true,
+                                                                                      "invalidThreshold":  true
+                                                                                  },
+                                                               "lifecycleChecks":  {
+                                                                                       "naturalCloseExitCode":  0,
+                                                                                       "scopeChangeCleared":  true,
+                                                                                       "rebindCleared":  true,
+                                                                                       "thresholdChangeCleared":  true,
+                                                                                       "leavePageCleared":  true,
+                                                                                       "resumeCleared":  true
+                                                                                   },
+                                                               "regression5B01":  "PASS (exit 0)"
+                                                           },
+                                                 "release":  {
+                                                                 "status":  "PASS",
+                                                                 "capturedFrame":  {
+                                                                                       "height":  300,
+                                                                                       "width":  400
+                                                                                   },
+                                                                 "knownMarker":  {
+                                                                                     "y":  80,
+                                                                                     "width":  64,
+                                                                                     "height":  48,
+                                                                                     "x":  120
+                                                                                 },
+                                                                 "enclosingRoi":  {
+                                                                                      "y":  62,
+                                                                                      "width":  112,
+                                                                                      "height":  84,
+                                                                                      "x":  96
+                                                                                  },
+                                                                 "uiFullMatch":  {
+                                                                                     "y":  80,
+                                                                                     "score":  1,
+                                                                                     "width":  64,
+                                                                                     "height":  48,
+                                                                                     "x":  120
+                                                                                 },
+                                                                 "uiRoiMatch":  {
+                                                                                    "y":  80,
+                                                                                    "score":  1,
+                                                                                    "width":  64,
+                                                                                    "height":  48,
+                                                                                    "x":  120
+                                                                                },
+                                                                 "cliFullMatch":  {
+                                                                                      "y":  80,
+                                                                                      "score":  0.9999999403953552,
+                                                                                      "width":  64,
+                                                                                      "height":  48,
+                                                                                      "x":  120
+                                                                                  },
+                                                                 "cliRoiMatch":  {
+                                                                                     "y":  80,
+                                                                                     "score":  1,
+                                                                                     "width":  64,
+                                                                                     "height":  48,
+                                                                                     "x":  120
+                                                                                 },
+                                                                 "scoreToleranceContract":  {
+                                                                                                "fullScoreDiff":  0,
+                                                                                                "uiDisplayNote":  "DevTools UI formats score with F4 (4 decimals, max rounding error 5e-5); raw float parity verified \u003c= 1e-5 in Rug.Cli.Tests",
+                                                                                                "roiScoreDiff":  0,
+                                                                                                "uiDisplayTolerance":  0.0001
+                                                                                            },
+                                                                 "overlayAlignmentSize1":  {
+                                                                                               "surfaceWidth":  1242,
+                                                                                               "surfaceHeight":  613,
+                                                                                               "imageRect":  {
+                                                                                                                 "left":  1193,
+                                                                                                                 "width":  817,
+                                                                                                                 "top":  607,
+                                                                                                                 "height":  613
+                                                                                                             },
+                                                                                               "labelRect":  {
+                                                                                                                 "left":  1445,
+                                                                                                                 "width":  296,
+                                                                                                                 "top":  736,
+                                                                                                                 "height":  27
+                                                                                                             },
+                                                                                               "scale":  2.043333,
+                                                                                               "imageBoxErrorPx":  0.67,
+                                                                                               "expectedLabelLeft":  1444.23,
+                                                                                               "expectedLabelTop":  735.73,
+                                                                                               "labelLeftErrorPx":  0.77,
+                                                                                               "labelTopErrorPx":  0.27
+                                                                                           },
+                                                                 "overlayAlignmentSize2":  {
+                                                                                               "surfaceWidth":  882,
+                                                                                               "surfaceHeight":  372,
+                                                                                               "imageRect":  {
+                                                                                                                 "left":  1173,
+                                                                                                                 "width":  496,
+                                                                                                                 "top":  607,
+                                                                                                                 "height":  372
+                                                                                                             },
+                                                                                               "labelRect":  {
+                                                                                                                 "left":  1325,
+                                                                                                                 "width":  180,
+                                                                                                                 "top":  685,
+                                                                                                                 "height":  16
+                                                                                                             },
+                                                                                               "scale":  1.24,
+                                                                                               "imageBoxErrorPx":  0,
+                                                                                               "expectedLabelLeft":  1325.52,
+                                                                                               "expectedLabelTop":  685.12,
+                                                                                               "labelLeftErrorPx":  0.52,
+                                                                                               "labelTopErrorPx":  0.12
+                                                                                           },
+                                                                 "exportOverlayFreeExactPixels":  true,
+                                                                 "negativeChecks":  {
+                                                                                        "noMatch":  true,
+                                                                                        "corruptTemplate":  true,
+                                                                                        "invalidThreshold":  true
+                                                                                    },
+                                                                 "lifecycleChecks":  {
+                                                                                         "naturalCloseExitCode":  0,
+                                                                                         "scopeChangeCleared":  true,
+                                                                                         "rebindCleared":  true,
+                                                                                         "thresholdChangeCleared":  true,
+                                                                                         "leavePageCleared":  true,
+                                                                                         "resumeCleared":  true
+                                                                                     },
+                                                                 "regression5B01":  "PASS (exit 0)"
+                                                             }
+                                             },
+                         "artifacts":  [
+                                           {
+                                               "path":  "artifacts/5b02-evidence/ui-tests-debug.log",
+                                               "sizeBytes":  7072,
+                                               "sha256":  "c750902905b1bee4390d71b3fe8e5eca6122c2e7971e99a273ad0e4a1043216f"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/ui-tests-release.log",
+                                               "sizeBytes":  7072,
+                                               "sha256":  "c750902905b1bee4390d71b3fe8e5eca6122c2e7971e99a273ad0e4a1043216f"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/cli-tests-debug.log",
+                                               "sizeBytes":  1556,
+                                               "sha256":  "1e9aa3e251125bd3c121761520b5aae5ed004ed0fbea36df7f589f8143f42110"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/cli-tests-release.log",
+                                               "sizeBytes":  1556,
+                                               "sha256":  "090e914f40fc6df3fae59486c08336da3769a284ed889dda7469daac4d8ddda5"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/cli-vision-verify-debug.log",
+                                               "sizeBytes":  3462,
+                                               "sha256":  "71c6ff3d3aa407ada7c2f0156de7ad8cce5633b0c49faced74f7d30758cfe712"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/cli-vision-verify-release.log",
+                                               "sizeBytes":  3474,
+                                               "sha256":  "e8e7547a73b72924a85b8c56d0f27a35c17c7c1aaf8a4b984d294eadcbba087a"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/run.log",
+                                               "sizeBytes":  1826,
+                                               "sha256":  "3a6a4cb64db502f5b8ce1bff0cc88b29bdcbdf218380f6a8a10459a10d8f9d0f"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/acceptance-summary.json",
+                                               "sizeBytes":  8175,
+                                               "sha256":  "90a362bb1786f5ef7677a0d7e4087095aaab6b499603ffb68528e1e3aa049389"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/exported-full.png",
+                                               "sizeBytes":  363693,
+                                               "sha256":  "babab4af4b7d14867d3ef8c839d986203f5998df1b8a53c4f78407f47370db0c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/exported-template.png",
+                                               "sizeBytes":  1238,
+                                               "sha256":  "880f5ac93aeb88654a30e95281dfe51ebeccdd1cd0c2c2b4632d46311c51eddd"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/exported-full-with-overlay.png",
+                                               "sizeBytes":  363693,
+                                               "sha256":  "babab4af4b7d14867d3ef8c839d986203f5998df1b8a53c4f78407f47370db0c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/exported-roi-with-overlay.png",
+                                               "sizeBytes":  1238,
+                                               "sha256":  "880f5ac93aeb88654a30e95281dfe51ebeccdd1cd0c2c2b4632d46311c51eddd"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/nomatch-template.png",
+                                               "sizeBytes":  168,
+                                               "sha256":  "a8ccf4be9566e11ca3453137cc82f4e5241091cfc9d48af6788133e57cc237ab"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/corrupt-template.png",
+                                               "sizeBytes":  12,
+                                               "sha256":  "320d1c9bbc36e84cb1693e47516ebaff0fd83bc5d333f322051edaeec1a33a4a"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/cli-match-full.json",
+                                               "sizeBytes":  1090,
+                                               "sha256":  "6f68fa1af053a3ff8239851002fdf87683765146d8acc25a314001e3105e8ed7"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Debug/cli-match-roi.json",
+                                               "sizeBytes":  1151,
+                                               "sha256":  "a2ff687aae9c81b19a50c865e9c3195fd4e5a6832bd569981512242078c2c3f2"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/run.log",
+                                               "sizeBytes":  1840,
+                                               "sha256":  "f661b308e21395d2aaac315463adda39b2f61f4e4fdbef9147140e5dc70d2cd6"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/acceptance-summary.json",
+                                               "sizeBytes":  8189,
+                                               "sha256":  "b096c92f55c3c18f2fae4f79b6ecc236f87ecf367ffc6521066c09502620152f"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/exported-full.png",
+                                               "sizeBytes":  363693,
+                                               "sha256":  "babab4af4b7d14867d3ef8c839d986203f5998df1b8a53c4f78407f47370db0c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/exported-template.png",
+                                               "sizeBytes":  1238,
+                                               "sha256":  "880f5ac93aeb88654a30e95281dfe51ebeccdd1cd0c2c2b4632d46311c51eddd"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/exported-full-with-overlay.png",
+                                               "sizeBytes":  363693,
+                                               "sha256":  "babab4af4b7d14867d3ef8c839d986203f5998df1b8a53c4f78407f47370db0c"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/exported-roi-with-overlay.png",
+                                               "sizeBytes":  1238,
+                                               "sha256":  "880f5ac93aeb88654a30e95281dfe51ebeccdd1cd0c2c2b4632d46311c51eddd"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/nomatch-template.png",
+                                               "sizeBytes":  168,
+                                               "sha256":  "a8ccf4be9566e11ca3453137cc82f4e5241091cfc9d48af6788133e57cc237ab"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/corrupt-template.png",
+                                               "sizeBytes":  12,
+                                               "sha256":  "320d1c9bbc36e84cb1693e47516ebaff0fd83bc5d333f322051edaeec1a33a4a"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/cli-match-full.json",
+                                               "sizeBytes":  1094,
+                                               "sha256":  "03f4a620d3c4142fbdcdb61749bca93e5f9504acf5783fc322196ea6e09c8b9b"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/Release/cli-match-roi.json",
+                                               "sizeBytes":  1155,
+                                               "sha256":  "042010b904b0f4701e0c8403a8991329a057dc109447ee688bf81f9beea34c08"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/5b01-regression/Debug/run.log",
+                                               "sizeBytes":  1849,
+                                               "sha256":  "6ba0fea1ee04ec7d14b773487a69b2c794b50c197e11cad144725d4439f2eb7f"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/5b01-regression/Debug/acceptance-summary.json",
+                                               "sizeBytes":  11326,
+                                               "sha256":  "fc420b60d809fa32c3410d4d6fc4b9c1407c9941dba40c8c5d8fba931229b5ab"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/5b01-regression/Release/run.log",
+                                               "sizeBytes":  1861,
+                                               "sha256":  "0c9bf3a3016a2f557d8a7af67a147c9ef97b98a5add898bca0ee5f2276ed1722"
+                                           },
+                                           {
+                                               "path":  "artifacts/5b02-evidence/5b01-regression/Release/acceptance-summary.json",
+                                               "sizeBytes":  11341,
+                                               "sha256":  "5147ad1b4e66ef3544d6c8e480e4227e0edebaad0e9801cbe9195aaa6639da47"
+                                           }
+                                       ]
+                     }
+}

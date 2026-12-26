@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Rug.UI.Core.Abstractions;
+using Rug.UI.Core.Contracts.Services;
 using Rug.UI.Core.Exceptions;
 using Rug.UI.Core.Models;
 
@@ -66,6 +67,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
     private readonly ObservationFramePool _frames;
     private readonly SemanticTargetPreviewComposition? _previews;
     private readonly INotificationPublisher? _notifications;
+    private readonly ITemplateMatchService? _templateMatcher;
     private int _adviceInFlight;
     public const int AdviceCapacity = 32;
     public int ActiveRecoveries => _sessions.Count;
@@ -74,7 +76,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
     public RecoveryCoordinator(IAnomalyLogger logger, IPluginAuthorization authorization,
         IRecoveryValidatorRegistry validators, IRecoveryExecutor? executor = null, RecoveryOptions? options = null, ILogger<RecoveryCoordinator>? diagnostics = null,
         TimeProvider? clock = null, ObservationFramePool? frames = null, SemanticTargetPreviewComposition? previews = null,
-        INotificationPublisher? notifications = null)
+        INotificationPublisher? notifications = null, ITemplateMatchService? templateMatcher = null)
     {
         _logger = logger; _authorization = authorization; _validators = validators; _executor = executor;
         _options = options ?? RecoveryOptions.Default; _diagnostics = diagnostics ?? NullLogger<RecoveryCoordinator>.Instance;
@@ -82,6 +84,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
         _frames = frames ?? ObservationFramePool.Shared;
         _previews = previews;
         _notifications = notifications;
+        _templateMatcher = templateMatcher;
         if (_options.AttemptTimeout <= TimeSpan.Zero || _options.ValidationTimeout <= TimeSpan.Zero ||
             _options.AttemptTimeout > TimeSpan.FromMinutes(1) || _options.ValidationTimeout > TimeSpan.FromMinutes(1))
             throw new ArgumentOutOfRangeException(nameof(options));
@@ -521,7 +524,15 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
             Check(session);
             if (!automatic && session.Context.AcquireRecoveryInput is { } acquire) await acquire().ConfigureAwait(false);
             var binding = semantic is null ? null : _validators.FindBinding(session.Request.Installation, session.Request.Scenario);
-            var validator = semantic is null ? _validators.Find(session.Request.Installation, session.Request.Scenario) : binding?.Validator;
+            var registryValidator = semantic is null ? _validators.Find(session.Request.Installation, session.Request.Scenario) : binding?.Validator;
+            bool fromSnapshot = false;
+            IRecoveryValidator? validator = registryValidator;
+            if (validator is null && semantic is null && _templateMatcher is not null &&
+                session.Context.RecoverySpec?.Find(session.Request.Scenario) is { } declarativeSpec)
+            {
+                validator = new DeclarativeTemplateRecoveryValidator(declarativeSpec, _templateMatcher, _authorization, session.Context);
+                fromSnapshot = true;
+            }
             if (validator is null || (semantic is not null && !ReferenceEquals(binding, session.SemanticValidator)))
                 return await NeedsHuman(RecoveryError.NoValidator).ConfigureAwait(false);
             if (semantic is not null && !ReferenceEquals(session.SemanticRegistration,
@@ -562,7 +573,7 @@ public sealed class RecoveryCoordinator : IRecoveryCoordinator
                 }).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             Check(session);
-            if (!ReferenceEquals(_validators.Find(session.Request.Installation, session.Request.Scenario), validator))
+            if (!fromSnapshot && !ReferenceEquals(_validators.Find(session.Request.Installation, session.Request.Scenario), validator))
                 return await NeedsHuman(RecoveryError.NoValidator).ConfigureAwait(false);
             if (!valid) return await NeedsHuman(result.Error).ConfigureAwait(false);
             if (semantic is not null)
@@ -773,5 +784,53 @@ public sealed class FreshGreenFrameValidator : IRecoveryValidator
                 if (frame.Pixels[offset + 1] > 130 && frame.Pixels[offset] < 90 && frame.Pixels[offset + 2] < 90) green++;
             }
         return total > 0 && green > total * 0.7;
+    }
+}
+
+/// <summary>Host-implemented read-only declarative template_match validator bound to an immutable snapshot spec.
+/// Never reads plugin files from disk during recovery and never exposes input or arbitrary script execution.</summary>
+internal sealed class DeclarativeTemplateRecoveryValidator : IRecoveryValidator
+{
+    private readonly PluginRecoveryValidatorSpec _spec;
+    private readonly ITemplateMatchService _matcher;
+    private readonly IPluginAuthorization _authorization;
+    private readonly TaskExecutionContext _context;
+    private readonly int _maxAttempts;
+    private readonly TimeSpan _pollInterval;
+
+    public DeclarativeTemplateRecoveryValidator(
+        PluginRecoveryValidatorSpec spec,
+        ITemplateMatchService matcher,
+        IPluginAuthorization authorization,
+        TaskExecutionContext context,
+        int maxAttempts = 3,
+        TimeSpan? pollInterval = null)
+    {
+        _spec = spec;
+        _matcher = matcher;
+        _authorization = authorization;
+        _context = context;
+        _maxAttempts = Math.Max(1, maxAttempts);
+        _pollInterval = pollInterval ?? TimeSpan.FromMilliseconds(60);
+    }
+
+    public async Task<bool> ValidateAsync(RecoveryValidationContext context, CancellationToken cancellationToken)
+    {
+        for (int attempt = 1; attempt <= _maxAttempts; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using (var admission = _authorization.Admit(_context.RecoveryAuthorization!, [Permission.VisionMatch]))
+                admission.Token.ThrowIfCancellationRequested();
+            CapturedFrame? frame = await context.CaptureFreshAsync().ConfigureAwait(false);
+            if (frame is not null)
+            {
+                TemplateMatchFileReport report = await _matcher.MatchFrameWithTemplateBytesAsync(
+                    frame, _spec.TemplatePngBytes, roi: null, threshold: _spec.Threshold, cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (report.Matches.Count > 0) return true;
+            }
+            if (attempt < _maxAttempts)
+                await Task.Delay(_pollInterval, cancellationToken).ConfigureAwait(false);
+        }
+        return false;
     }
 }

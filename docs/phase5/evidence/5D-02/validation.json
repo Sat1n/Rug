@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "task": "5D-02",
+  "title": "Real plugin hot-reload acceptance",
+  "baseCommit": "bcca369fad8ed14ee63b7dc25151a4b01c22df90",
+  "baseShortSha": "bcca369",
+  "branch": "codex/phase4-vlm-base",
+  "configuration": "Release",
+  "platform": "x64",
+  "environment": {
+    "sdkVersion": "11.0.101",
+    "hostVersion": "1.0.0.0",
+    "cliVersion": "1.0.0.0",
+    "calculatorVersion": "11.2607.0.0",
+    "calculatorMode": "Standard",
+    "exactBoundCapture": true,
+    "inputMode": "Win32SendInput",
+    "dpi": 144,
+    "dpiScale": "150%",
+    "screen": "3840x2160"
+  },
+  "implementation": {
+    "taskDoc": "docs/phase5/5D-02.md",
+    "taskDocSha256": "da785cea9b0b898c5b9e6180aaec723692d42f62e69c95ed45e125eb3a30f01c",
+    "files": [
+      {
+        "path": "samples/calculator-minimal/verify-5d02-hotreload.ps1",
+        "sizeBytes": 49960,
+        "sha256": "961e7cc67159036ec3d43c01c537aae01686530a9fa5a2f63ed76a240a4f0c67"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/manifest.json",
+        "sizeBytes": 274,
+        "sha256": "0f5ff88c886054e90e58a079bf29535ebc48a44ec755e82ffdbddbb664eac2b2"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/main.lua",
+        "sizeBytes": 6926,
+        "sha256": "a58cc62a8b64ff87e830afa7cfb171cc6d1109e12536e38e568b951e2881aa69"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/ui.json",
+        "sizeBytes": 348,
+        "sha256": "17d1120c60c7d18407867ed75eadf45d80fb06a0e788070ffba9165b609f8b8a"
+      }
+    ],
+    "documentation": [
+      {
+        "path": "docs/phase5/5D-02.md",
+        "sizeBytes": 10915,
+        "sha256": "da785cea9b0b898c5b9e6180aaec723692d42f62e69c95ed45e125eb3a30f01c"
+      }
+    ]
+  },
+  "verification": {
+    "offlineRegressions": {
+      "pluginUpdateTestsDebug": "PASS (exit 0)",
+      "pluginUpdateTestsRelease": "PASS (exit 0)",
+      "uiTestsDebug": "PASS (exit 0, 0 Warning(s), 0 Error(s))",
+      "uiTestsRelease": "PASS (exit 0, 0 Warning(s), 0 Error(s))",
+      "offlineScriptSelfTests": "PASS (exit 0, existing-dir/traversal refusal + Incomplete/v2-click/missing-id/hasMore/cli-exit/unobserved-click rejected)",
+      "offlineTraceReplay": "PASS (exit 0, verified run-live-1 traces into fresh run dir; run-live-1 untouched)"
+    },
+    "versionMarkers": {
+      "v1Initial": {
+        "contentVersion": "4d4fc6833bdf6d490c2cef4b9c64bdea1d1fc19b374084d481ade5604683d49b",
+        "runtimeVersion": "e53ca34312b8f4f0ccc36b74afec3461abc02a643f37cd2c39c275ca04210c00"
+      },
+      "s1UiOnly": {
+        "contentVersion": "c1c0753204d5bcd03e106612e5f20f27d628a32c10988bc06cc38450183ac31a",
+        "runtimeVersion": "e53ca34312b8f4f0ccc36b74afec3461abc02a643f37cd2c39c275ca04210c00"
+      },
+      "s2SyntaxError": {
+        "ok": false,
+        "exitCode": 1,
+        "code": "LUA_SYNTAX_ERROR",
+        "file": "main.lua",
+        "line": 152
+      },
+      "s3V2Pending": {
+        "contentVersion": "f455dbbaebbfa2944c6c64d5d1ac8f1fce52a46c318eee4fc1372360f3001265",
+        "runtimeVersion": "1b7415393671113671a4055a5baba5dc7b78a9c9019c715b86990ba079c34a62"
+      },
+      "s4V2Applied": {
+        "contentVersion": "3b5ebca2bf5bb62973ce2becc23efc3abec682aff6d5d84cf3515ad9913e67d2",
+        "runtimeVersion": "9b31897c3d616071e2bbd86c411389f38ec961a6df9a5a30a57d73ad57fa702c",
+        "onInitMarker": "ON_INIT_MARKER version=v2-5d02"
+      }
+    },
+    "liveRun": {
+      "runName": "run-live-1",
+      "sessionId": "588d321e-825e-41e2-8fe1-f3b611b37e99",
+      "hostExitCode": 0,
+      "v1BaselineAndHotReload": {
+        "traceId": "e99445bb-ff47-4c6d-9a94-2a53544abcd1",
+        "readStatus": "Valid",
+        "instanceId": "6d7a50a1-2c73-4d1b-82e2-75517467abd3",
+        "runGeneration": 1,
+        "eventsReturned": 97,
+        "clickDispatched": 1,
+        "observedClickValidationState": "Present",
+        "observedClickStatus": "Success",
+        "uiOnlyTitle": "Windows Calculator minimal loop [UI-v2-5D02]",
+        "syntaxErrorBanner": "热重载失败",
+        "runtimePendingBanner": "更新待应用",
+        "calcUia": "Display is 7"
+      },
+      "v2AfterStopAndApply": {
+        "traceId": "b2c643fa-5346-4449-a422-99e107087a3f",
+        "readStatus": "Valid",
+        "instanceId": "798a0028-9cf7-4857-87c1-a70aeb15f199",
+        "runGeneration": 2,
+        "eventsReturned": 34,
+        "clickDispatched": 0,
+        "appliedBanner": "自动更新完成",
+        "onInitMarkerLogged": true,
+        "rejectReason": "unexpected_initial_display",
+        "calcUia": "Display is 7"
+      }
+    },
+    "publishedArtifacts": [
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.exe",
+        "sizeBytes": 350208,
+        "sha256": "040a6556966eecbd54e94a93ac8ba6fe1311791c84b9b60ffe6906812b602ca7"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.dll",
+        "sizeBytes": 1511424,
+        "sha256": "0074ac2e4f8587da55a55cd1f53b2e83acc1784262daa6f97b0e70d52bfeb932"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.Core.dll",
+        "sizeBytes": 178176,
+        "sha256": "6a9eb8cd2e65f2f9b709fe45be4ecd146c60b690a513c61116f41b2bd09fcba7"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.exe",
+        "sizeBytes": 162816,
+        "sha256": "daa030c75a294602742f13682d20cfdf6ede4b68edee5e6ef1b4a4b93dfe2c3c"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.dll",
+        "sizeBytes": 137728,
+        "sha256": "7d0f2228c4457c241d824912296bb07e9c75f63a227e13eade835465f48d5c7b"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/Rug.Core.dll",
+        "sizeBytes": 178176,
+        "sha256": "6a9eb8cd2e65f2f9b709fe45be4ecd146c60b690a513c61116f41b2bd09fcba7"
+      }
+    ],
+    "artifacts": [
+      {
+        "path": "artifacts/5d02-evidence/plugin-update-tests-debug.log",
+        "sizeBytes": 175,
+        "sha256": "42e9a054448596147695fdb4721eb92dd4f960cbda29c423c44edd63a9ea1f06"
+      },
+      {
+        "path": "artifacts/5d02-evidence/plugin-update-tests-release.log",
+        "sizeBytes": 175,
+        "sha256": "42e9a054448596147695fdb4721eb92dd4f960cbda29c423c44edd63a9ea1f06"
+      },
+      {
+        "path": "artifacts/5d02-evidence/ui-tests-debug.log",
+        "sizeBytes": 3957,
+        "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
+      },
+      {
+        "path": "artifacts/5d02-evidence/ui-tests-release.log",
+        "sizeBytes": 3957,
+        "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
+      },
+      {
+        "path": "artifacts/5d02-evidence/offline-selftests.log",
+        "sizeBytes": 2755,
+        "sha256": "cfd4f12b7dcd0b8d9ddb50bd1cbf71ac291ee5f0dac7f934451500f74ea5b8cc"
+      },
+      {
+        "path": "artifacts/5d02-evidence/offline-trace-replay.log",
+        "sizeBytes": 1423,
+        "sha256": "da2f8442e75528567f4e98554c49a73bd98493c8e86b5d089d8c1a1c432fa2f8"
+      },
+      {
+        "path": "artifacts/5d02-evidence/existing-dir-guard.log",
+        "sizeBytes": 499,
+        "sha256": "b433b61c0d1754b66eae92c8ec5dc08799eddedd6c123b0cf6f289b45e2a0e94"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1-first-failure.log",
+        "sizeBytes": 3566,
+        "sha256": "b43af363201c8567e4155111d6012689b40b1cf72a39740f30b38f844ccadf48"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/host.log",
+        "sizeBytes": 10715,
+        "sha256": "7de6c26b214e16202f14e0f34040bde051aac2e6d146f2f62061bfd30573257b"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/validate-v1-initial.json",
+        "sizeBytes": 816,
+        "sha256": "8d5b906769b5755c5c2b335f960eaceef8cc748ec3a02f9ad3cafe7bc3351ffd"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/validate-s1-ui-v2.json",
+        "sizeBytes": 816,
+        "sha256": "28fa3bf577db21d85dc0660a7eccc0e5a35167521bb2747ceca35fffdbcd5e8c"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/validate-s2-syntax-error.json",
+        "sizeBytes": 468,
+        "sha256": "2aa95dc50df82ac4dfc4a66e8a4b11a1d213bfc04f47c2092a79b058fed97f61"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/validate-s3-v2-pending.json",
+        "sizeBytes": 816,
+        "sha256": "7f55083a6e4ada9f4bd2aac177c7134edec92899c2d06a771f5fd305d4149c59"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/validate-s4-v2-applied.json",
+        "sizeBytes": 816,
+        "sha256": "4de52247211574253a18d3be2090fd13bbf782f25b73834305b11259a1e13ade"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/frames/01-initial-0.png",
+        "sizeBytes": 66347,
+        "sha256": "cb19770acc591e52fae4cac99ea19c0e3274d109d6e88f203566dea72ca3a91d"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/frames/02-baseline-calc-7.png",
+        "sizeBytes": 42239,
+        "sha256": "3ed8569f5fa0d66dc21556b70298df0a42839251c840e5a5d4e8c4482171b6ee"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/frames/03-s1-host-ui-only.png",
+        "sizeBytes": 238012,
+        "sha256": "7cdabf190ebf421875c81d3e568e34a5672a6b2d2d48e9d8fe57a163c9cf74ad"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/frames/04-s2-host-syntax-error.png",
+        "sizeBytes": 236475,
+        "sha256": "8fab9b6c406cf7c15c5e1ff43c5b0e11a686cb0f31ff6d6262f9e7f88fed08a4"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/frames/05-s3-host-runtime-pending.png",
+        "sizeBytes": 233770,
+        "sha256": "366a6034a18a6dc63a0d6b12857585cdb5cb1f6523e8e9f9555985b91f2d468e"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/frames/06-s4-host-runtime-applied.png",
+        "sizeBytes": 223613,
+        "sha256": "91874a0cb5119cbae8e074f859f1e8ca33e153b30cc93ae1fb85db432af34569"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/frames/07-s4-calc-after-v2.png",
+        "sizeBytes": 41920,
+        "sha256": "1740d34194e0551d1e3bcb7aaa37716bdd54d4f6eabf7b811fd08e5d69edf40c"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/frames/07-s4-host-after-v2.png",
+        "sizeBytes": 224321,
+        "sha256": "d97c3f06813d05bfd61feb785904fd93de87230cc4063a0ed3c2177e1ce3010e"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/trace-inspect-e99445bb-ff47-4c6d-9a94-2a53544abcd1.json",
+        "sizeBytes": 152711,
+        "sha256": "86ec871ddfca8ee74b0f1a6e094f76f37aa2db9b104bb80a511edb8c3d1296c3"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/trace-inspect-b2c643fa-5346-4449-a422-99e107087a3f.json",
+        "sizeBytes": 50062,
+        "sha256": "3302ca366d2a327a3cd3aff0b0cfce516d0a5a8a4705c5263002f42c082735d8"
+      },
+      {
+        "path": "artifacts/5d02-evidence/live/run-live-1/trace-inspect-bae2335c-44e3-4e52-aba1-f86e82abf9c9.json",
+        "sizeBytes": 44226,
+        "sha256": "00063c14cbfce9c3a34cd6559dbeb5ec41635af0097fc7664f3ffd6337c5ab27"
+      }
+    ]
+  }
+}

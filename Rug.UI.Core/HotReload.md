@@ -21,14 +21,14 @@ Input detection and the independent Hook observation gap remain unchanged.
 
 ## Snapshot and validation
 
-PrepareAsync captures manifest, optional config/ui (explicit absent entries), entry
+PrepareAsync captures manifest, optional config/ui (explicit absent entries), optional `recovery.json` plus any declared `.png` recovery templates (as immutable binary snapshots validated by `PngSnapshotValidator`), entry
 regardless of extension, and recursive Lua inventory. Inventory membership records
-Lua presence/deletion; empty and absent differ. Each detached file has text, exact
+Lua presence/deletion; empty and absent differ. Each detached file has text (or binary bytes for recovery templates), exact
 raw-byte SHA-256 and byte length. Decode once using strict UTF-8 with BOM detection;
-preserve newlines. Reject links, linked directories and escaping entry paths.
+preserve newlines. Reject links, linked directories and escaping entry/template paths.
 PluginCandidate exposes immutable strings/records/read-only maps. PluginSnapshot's
-manifest/config getters return independent copies.
-The watcher monitors JSON/Lua paths plus the last validated entry path even if its
+manifest/config getters return independent copies, and its `Recovery` (`PluginRecoverySpec`) is fixed onto `TaskExecutionContext` at start so disk edits cannot mutate an in-flight recovery validator.
+The watcher monitors JSON/Lua paths, declared recovery template `.png` paths, plus the last validated entry path even if its
 extension is not .lua; unrelated asset writes do not trigger reconstruction.
 
 ContentVersion hashes ordinal-path-sorted JSON tuples (path, existence, file hash).

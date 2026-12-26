@@ -1,0 +1,428 @@
+{
+  "schemaVersion": 1,
+  "task": "5D-03",
+  "title": "Real plugin incident recovery and human intervention acceptance",
+  "baseCommit": "5f876b1c6518386a034b588021a2c1ac8df3b6b3",
+  "baseShortSha": "5f876b1",
+  "candidateBaseline": "7c0b407b8c0ca049e15fcad268ae2b0daedf1d35",
+  "branch": "codex/phase4-vlm-base",
+  "configuration": "Release",
+  "platform": "x64",
+  "environment": {
+    "sdkVersion": "11.0.101",
+    "hostVersion": "1.0.0.0",
+    "cliVersion": "1.0.0.0",
+    "calculatorVersion": "11.2607.0.0",
+    "calculatorMode": "Standard",
+    "exactBoundCapture": true,
+    "inputMode": "Win32SendInput",
+    "dpi": 144,
+    "dpiScale": "150%",
+    "screen": "3840x2160"
+  },
+  "implementation": {
+    "taskDoc": "docs/phase5/5D-03.md",
+    "taskDocSha256": "95c87c5f9342d6c82a02ba47a96de0e383894a7c13a637df1fd200260547ab86",
+    "files": [
+      {
+        "path": "Rug.UI.Core/Models/PluginSnapshot.cs",
+        "sizeBytes": 3589,
+        "sha256": "b68047ee5f6bf5960ff9491fd75e3123011d4ca0c3ff6429b04fc2025561019b"
+      },
+      {
+        "path": "Rug.UI.Core/Models/TaskExecutionContext.cs",
+        "sizeBytes": 33524,
+        "sha256": "c83e880a674d46170dffd3dcfb745a73b8e4625f3fe3e92e8aa294cc5eda3dc4"
+      },
+      {
+        "path": "Rug.UI.Core/Services/PluginUpdatePipeline.cs",
+        "sizeBytes": 27200,
+        "sha256": "529eb961be7670251fe17358f9620f2f859186c949d37b4fc196ba47323dca7a"
+      },
+      {
+        "path": "Rug.UI.Core/Services/PngSnapshotValidator.cs",
+        "sizeBytes": 27597,
+        "sha256": "35f4c046922da5f83ee5ae32a71ffd2532dbcbe6150d2eb5c92195e7c6f82554"
+      },
+      {
+        "path": "Rug.UI.Core/Services/HotReloadService.cs",
+        "sizeBytes": 14250,
+        "sha256": "46af2a4135a58d00052000dd508ba352181de2880fe086f0025bb04c48513550"
+      },
+      {
+        "path": "Rug.UI.Core/Services/TaskScheduler.cs",
+        "sizeBytes": 44455,
+        "sha256": "0a21f12a71431368b53000d1fdfa567ea917372be5e176019cf8c96584892a20"
+      },
+      {
+        "path": "Rug.UI.Core/Services/RecoveryCoordinator.cs",
+        "sizeBytes": 53275,
+        "sha256": "cdd6d2155409f39d9233834de905c50f483664155d20235a25c69adb3f4e3480"
+      },
+      {
+        "path": "Rug.Cli/CliModels.cs",
+        "sizeBytes": 7960,
+        "sha256": "6eae84dda21bb9a39695dd2016b72a1fecccff741ad539c647b1b5ac223601e4"
+      },
+      {
+        "path": "Rug.Cli/PluginValidator.cs",
+        "sizeBytes": 14022,
+        "sha256": "e44d31a17403fc1573ce457a24c5bfde21e7f03784cda5562346290b3fe945f4"
+      },
+      {
+        "path": "Rug.Cli.Tests/Program.cs",
+        "sizeBytes": 39963,
+        "sha256": "0de7d1e117e9455aaa80316240c6b7f529afd0fb76872249ccae4c4a051cc2ef"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.cs",
+        "sizeBytes": 44163,
+        "sha256": "9bd3f7ecf7063aca1528952d4c8cda56d595f0eb1cc724e44fae045225a8f0f6"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/RecoveryTests.Declarative.cs",
+        "sizeBytes": 41663,
+        "sha256": "c2f216e8b4010de3dd6582b06ea29ac70c0fca7b076e6a44e297ac83bca53e23"
+      },
+      {
+        "path": "samples/calculator-recovery/README.md",
+        "sizeBytes": 1844,
+        "sha256": "d25baf613cb31b7e35ef313ce5e97122948c928742d86e5d09f7186b9ba9a501"
+      },
+      {
+        "path": "samples/calculator-recovery/verify-5d03-recovery.ps1",
+        "sizeBytes": 30113,
+        "sha256": "0b866071d716493eeefe8db1d9ea93096212a07cf6feee70eb624f07e6ce2fda"
+      },
+      {
+        "path": "samples/calculator-recovery/plugin/manifest.json",
+        "sizeBytes": 309,
+        "sha256": "5da8eeea0c9566fe80c67dfa44582ebb62e88ec058c45440c10a923db7a376fd"
+      },
+      {
+        "path": "samples/calculator-recovery/plugin/recovery.json",
+        "sizeBytes": 198,
+        "sha256": "f2909b03d5940bef262ef8210193f3e699b9f8879660eb9b67e632f1a786b2cc"
+      },
+      {
+        "path": "samples/calculator-recovery/plugin/ui.json",
+        "sizeBytes": 422,
+        "sha256": "40f8fb8044b76351e959d0c745d78bd268ecdfa4ffa8c365a0947fa88343baf5"
+      },
+      {
+        "path": "samples/calculator-recovery/plugin/main.lua",
+        "sizeBytes": 9321,
+        "sha256": "26521b2018073e5aa99fa0204dc344cca0be6b3d80d763db011c8cb00ddc11f0"
+      },
+      {
+        "path": "samples/calculator-recovery/plugin/display_0.png",
+        "sizeBytes": 1842,
+        "sha256": "0b9619b71a722224598dad7bf33131ab5327ecdead89f4d34e499326ad1d4b0b"
+      },
+      {
+        "path": "samples/calculator-recovery/plugin/key_7.png",
+        "sizeBytes": 346,
+        "sha256": "cdc4c7becc8f09b27ddc588306c91259bf7439f9372a72570a11cee040dd9f45"
+      },
+      {
+        "path": "samples/calculator-recovery/plugin/display_7.png",
+        "sizeBytes": 1535,
+        "sha256": "a0779410004dc1821f77f304b655a94b647237674eb722b6356a27ebb3ba154b"
+      }
+    ],
+    "documentation": [
+      {
+        "path": "Rug.UI.Core/HotReload.md",
+        "sizeBytes": 9215,
+        "sha256": "0d776519165249fa668f264ec38761520f1d83e0cffd71c19883f054d4879e81"
+      },
+      {
+        "path": "Rug.Cli/README.md",
+        "sizeBytes": 11728,
+        "sha256": "900538dfe0f4b9318c6d463f48358bd90e93c2175fa0d8a143fbfde5be5a6deb"
+      },
+      {
+        "path": "docs/phase5/5D-03.md",
+        "sizeBytes": 11878,
+        "sha256": "95c87c5f9342d6c82a02ba47a96de0e383894a7c13a637df1fd200260547ab86"
+      }
+    ]
+  },
+  "verification": {
+    "pluginValidate": {
+      "schemaVersion": 1,
+      "command": "plugin.validate",
+      "ok": true,
+      "exitCode": 0,
+      "targetDirectory": "F:\\Cardinal\\Rug\\Rug\\samples\\calculator-recovery\\plugin",
+      "plugin": {
+        "id": "calculator_recovery",
+        "name": "Windows Calculator recovery loop",
+        "version": "1.0.0",
+        "entry": "main.lua",
+        "targetProcess": "ApplicationFrameHost",
+        "permissions": [
+          "vision.capture",
+          "vision.match",
+          "input",
+          "timer",
+          "agent"
+        ],
+        "contentVersion": "13e97005dff1b1b5cfc238379e07d1f32d0e10bea027bbf7fc2ff3ec63539989",
+        "runtimeVersion": "521388384f0f6204c3d787d14ce6b482642f0049a072edea13370d33f0c3edc5",
+        "files": {
+          "captured": 5,
+          "luaCompiled": 1,
+          "hasConfig": false,
+          "hasUi": true
+        }
+      },
+      "diagnostics": []
+    },
+    "controlledRegressions": {
+      "recoveryTestsDebug": "PASS (exit 0, includes 5D-03 scenarios A-M)",
+      "recoveryTestsRelease": "PASS (exit 0, includes 5D-03 scenarios A-M)",
+      "cliTestsDebug": "PASS (exit 0, 404 checks incl. recovery.json positive & negative)",
+      "cliTestsRelease": "PASS (exit 0, 402 checks incl. recovery.json positive & negative)",
+      "observedClickTests": "PASS (Debug & Release x64, exit 0)",
+      "observationTests": "PASS (Debug & Release x64, exit 0)",
+      "pluginUpdateTests": "PASS (Debug & Release x64, exit 0)",
+      "lifecycleTests": "PASS (Debug & Release x64, exit 0)",
+      "uiTests": "PASS (Debug & Release x64, exit 0)"
+    },
+    "liveDesktopAutomation": {
+      "runName": "run-live-20261215-120549-3f922a",
+      "hostSessionId": "b41d6b14-0047-473e-9a1c-b6ef30efe68b",
+      "hostExitCode": 0,
+      "pluginBusinessClicks": 2,
+      "fixtureUiaActions": 4,
+      "humanOperatedAcceptance": "NotRun (UIA-driven on real desktop; see 5D-03.md section 4)",
+      "phase1Normal": {
+        "traceId": "8519fb81-8317-447b-87dd-3ced4137269e",
+        "instanceId": "c4a83a75-bc4b-49fa-b091-cae099645246",
+        "runGeneration": 1,
+        "readStatus": "Valid",
+        "hasMore": false,
+        "clicks": 1,
+        "pairedObservedClick": 1
+      },
+      "phase2Recovery": {
+        "traceId": "927460b7-2502-4829-aa9a-9ddc70d2f595",
+        "instanceId": "16b9d4da-be0e-430e-b39e-6531d5ed6d96",
+        "runGeneration": 2,
+        "incidentId": "b8b5453b-aaca-4366-a9cd-059cc71adc1f",
+        "recoveryId": "5de0914b-5fa1-4489-9edb-a2f919a72d02",
+        "verificationGeneration": 2,
+        "verificationStatus": "resolved",
+        "readStatus": "Valid",
+        "hasMore": false,
+        "clicks": 1,
+        "pairedObservedClick": 1,
+        "localsPreserved": true
+      },
+      "phase3StopWhileWaiting": {
+        "traceId": "710151c0-a0b8-4a3c-971d-18e28e3a712e",
+        "instanceId": "cafcac54-6925-4170-9b0b-96d47bbd7505",
+        "runGeneration": 3,
+        "incidentId": "5535424e-0fbe-4b0b-870c-b2162283fc47",
+        "readStatus": "Valid",
+        "hasMore": false,
+        "clicks": 0
+      }
+    },
+    "publishedArtifacts": [
+      {
+        "path": "artifacts/5d03-evidence/published/Rug.UI/Rug.UI.exe",
+        "sizeBytes": 350208,
+        "sha256": "28fd2cc10c4ff317447a61ff5b0acde587bec5f390d84ef94892fb368e6c96dc"
+      },
+      {
+        "path": "artifacts/5d03-evidence/published/Rug.UI/Rug.UI.dll",
+        "sizeBytes": 1511424,
+        "sha256": "6b6966647ddfd12d8bd652aea5b9308387ee5b0ae66dfd77f2769b3a4f34b1c8"
+      },
+      {
+        "path": "artifacts/5d03-evidence/published/Rug.UI/Rug.Core.dll",
+        "sizeBytes": 178176,
+        "sha256": "6a9eb8cd2e65f2f9b709fe45be4ecd146c60b690a513c61116f41b2bd09fcba7"
+      },
+      {
+        "path": "artifacts/5d03-evidence/published/Rug.Cli/rug.exe",
+        "sizeBytes": 162816,
+        "sha256": "ca2ede0a6df22b5b84d46ec0293c15448c74db4d9fce78d28480884bd10e4875"
+      },
+      {
+        "path": "artifacts/5d03-evidence/published/Rug.Cli/rug.dll",
+        "sizeBytes": 138752,
+        "sha256": "b281dd15477edc53df649305ff42564dc2ca3547d4d412ff327a4d40b8b80be0"
+      },
+      {
+        "path": "artifacts/5d03-evidence/published/Rug.Cli/Rug.Core.dll",
+        "sizeBytes": 178176,
+        "sha256": "6a9eb8cd2e65f2f9b709fe45be4ecd146c60b690a513c61116f41b2bd09fcba7"
+      }
+    ],
+    "artifacts": [
+      {
+        "path": "artifacts/5d03-evidence/plugin-validate.json",
+        "sizeBytes": 828,
+        "sha256": "5ac7d5f943ecdcb3e3d49bd558c2bca4db520a352363d6381c41b2fa0e96b901"
+      },
+      {
+        "path": "artifacts/5d03-evidence/recovery-tests-debug.log",
+        "sizeBytes": 1009,
+        "sha256": "addcdce09ecc0be2d036bd983d3e6a0036979aa794da3e17f699aeeb3e6dc835"
+      },
+      {
+        "path": "artifacts/5d03-evidence/recovery-tests-release.log",
+        "sizeBytes": 1009,
+        "sha256": "addcdce09ecc0be2d036bd983d3e6a0036979aa794da3e17f699aeeb3e6dc835"
+      },
+      {
+        "path": "artifacts/5d03-evidence/cli-tests-debug.log",
+        "sizeBytes": 778,
+        "sha256": "148de4d14d411539bb952e1107be41eb1eaf8467b3dbcf3ccc5aaf52b208a45a"
+      },
+      {
+        "path": "artifacts/5d03-evidence/cli-tests-release.log",
+        "sizeBytes": 778,
+        "sha256": "6e0b2e1b8ae86463c7818604758d4d98b8f946d4744c0800b3357f371319ecec"
+      },
+      {
+        "path": "artifacts/5d03-evidence/observed-click-tests-debug.log",
+        "sizeBytes": 1631,
+        "sha256": "0bdc78d810950d5e03d339b17f5140a01ee9029dae7e78bf7bee86102dd23aa4"
+      },
+      {
+        "path": "artifacts/5d03-evidence/observed-click-tests-release.log",
+        "sizeBytes": 1631,
+        "sha256": "0bdc78d810950d5e03d339b17f5140a01ee9029dae7e78bf7bee86102dd23aa4"
+      },
+      {
+        "path": "artifacts/5d03-evidence/observation-tests-debug.log",
+        "sizeBytes": 340,
+        "sha256": "bc7bc31b1aaff137e1b893e652d27fc67594e04c0e2ba9768d566aafe56f18f4"
+      },
+      {
+        "path": "artifacts/5d03-evidence/observation-tests-release.log",
+        "sizeBytes": 340,
+        "sha256": "bc7bc31b1aaff137e1b893e652d27fc67594e04c0e2ba9768d566aafe56f18f4"
+      },
+      {
+        "path": "artifacts/5d03-evidence/plugin-update-tests-debug.log",
+        "sizeBytes": 175,
+        "sha256": "42e9a054448596147695fdb4721eb92dd4f960cbda29c423c44edd63a9ea1f06"
+      },
+      {
+        "path": "artifacts/5d03-evidence/plugin-update-tests-release.log",
+        "sizeBytes": 175,
+        "sha256": "42e9a054448596147695fdb4721eb92dd4f960cbda29c423c44edd63a9ea1f06"
+      },
+      {
+        "path": "artifacts/5d03-evidence/lifecycle-tests-debug.log",
+        "sizeBytes": 1123,
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      },
+      {
+        "path": "artifacts/5d03-evidence/lifecycle-tests-release.log",
+        "sizeBytes": 1123,
+        "sha256": "dac3f0b2c3c45aceedfbff005996ac10a09a671f88309099f902ef64781706c6"
+      },
+      {
+        "path": "artifacts/5d03-evidence/ui-tests-debug.log",
+        "sizeBytes": 3957,
+        "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
+      },
+      {
+        "path": "artifacts/5d03-evidence/ui-tests-release.log",
+        "sizeBytes": 3957,
+        "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-1-first-failure.log",
+        "sizeBytes": 996,
+        "sha256": "7aa07ea0b36539b43a604eac87b39fd0a1300a67d8010168744b2968868fced8"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/host.log",
+        "sizeBytes": 17991,
+        "sha256": "5b75d64124ed2c9a950eeb69b6aa62d098dc892f4bc4986b32c76ce77d71d6eb"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/plugin-validate.json",
+        "sizeBytes": 855,
+        "sha256": "ec4460b76822dd38bda2a52e8c0edffaed5278d9d23a8820172ee191970bc3db"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/frames/01-normal-before-0.png",
+        "sizeBytes": 51681,
+        "sha256": "4fbc4c99289c40d8ae5deac743edcf1a8719c7f874fbd4cbb03a85975b42ee7c"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/frames/02-normal-after-7.png",
+        "sizeBytes": 37956,
+        "sha256": "f51c495c51e93fbd39bc39da924ba0f78033b55ac2d3bc2584ee5e4d7d07222a"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/frames/03-recovery-before-70.png",
+        "sizeBytes": 43293,
+        "sha256": "13f3cb923a608f700302dd3b5793c6131701c2ba884dc8f2910821007582d155"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/frames/04-recovery-awaiting-human.png",
+        "sizeBytes": 336180,
+        "sha256": "7b505ef034881a7d593896d83489b4ac4df6a044a9fc78d24367058b4a3dafb0"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/frames/05-recovery-repaired-0.png",
+        "sizeBytes": 38257,
+        "sha256": "3ddeaeccedbe6d3a2dc211e7cace53aa63304875b946beb2912cab190ba7b407"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/frames/06-recovery-after-7.png",
+        "sizeBytes": 37956,
+        "sha256": "f51c495c51e93fbd39bc39da924ba0f78033b55ac2d3bc2584ee5e4d7d07222a"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/anomalies/20261215_040554_8136781_calculator_recovery_16b9d4dabe0e430eb39e6531d5ed6d96_c2e28a916e114f678f50c9757e282d92.json",
+        "sizeBytes": 1659,
+        "sha256": "4b195d1334a3c8b70bb6db09fef7c9d0325a84267fccb482c1537ac6672155a9"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/anomalies/20261215_040554_8136781_calculator_recovery_16b9d4dabe0e430eb39e6531d5ed6d96_c2e28a916e114f678f50c9757e282d92.png",
+        "sizeBytes": 53070,
+        "sha256": "f2f4546ac4729993792023a710683c7625d1705f80400888b72cf074f4085fca"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/anomalies/20261215_040603_0797802_calculator_recovery_cafcac54692541709b0b96d47bbd7505_c1f8b6ed43e1456eb4050021d03a767e.json",
+        "sizeBytes": 1427,
+        "sha256": "1aa7428882384c23d4770f157304164b65e99a11dedc67d8a06cc0fbb4582aea"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/anomalies/20261215_040603_0797802_calculator_recovery_cafcac54692541709b0b96d47bbd7505_c1f8b6ed43e1456eb4050021d03a767e.png",
+        "sizeBytes": 53070,
+        "sha256": "f2f4546ac4729993792023a710683c7625d1705f80400888b72cf074f4085fca"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/trace-inspect-8519fb81-8317-447b-87dd-3ced4137269e.json",
+        "sizeBytes": 152825,
+        "sha256": "5a69fc470f0fee65f34d4faee85e4e137cd4ad4903c0b6c423f26e7aa65a76ad"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/trace-inspect-927460b7-2502-4829-aa9a-9ddc70d2f595.json",
+        "sizeBytes": 216114,
+        "sha256": "6108114c43f1720c185bbcf6e31ba30d695b1e14b57578a252321e26b2407a74"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/trace-inspect-710151c0-a0b8-4a3c-971d-18e28e3a712e.json",
+        "sizeBytes": 50387,
+        "sha256": "f1e777b6cb0709c0c01d5c4898a6587c1c499a676e80a82917b90c7bbbc1e8dd"
+      },
+      {
+        "path": "artifacts/5d03-evidence/live/run-live-20261215-120549-3f922a/trace-inspect-10cb08ad-69f6-4804-a5f9-af0b5e164583.json",
+        "sizeBytes": 37371,
+        "sha256": "7ef6b55bb908ed24b68ae06bc95c5d3705916662295e45bb845262b2f55b599b"
+      }
+    ]
+  }
+}

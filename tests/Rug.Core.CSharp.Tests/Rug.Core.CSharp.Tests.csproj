@@ -17,15 +17,10 @@
     <ProjectReference Include="..\..\Rug.UI.Core\Rug.UI.Core.csproj" />
   </ItemGroup>
 
-  <!-- Copy native Rug.Core.dll + its dependency DLLs (opencv_world, yaml-cpp,
-       onnxruntime, ...) from the native build output so P/Invoke resolves at
-       runtime. Build Rug.Core (x64) first. -->
-  <Target Name="CopyNativeDlls" AfterTargets="Build">
-    <ItemGroup>
-      <NativeDll Include="$(MSBuildThisFileDirectory)..\..\x64\$(Configuration)\*.dll" />
-    </ItemGroup>
-    <Copy SourceFiles="@(NativeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"
-          Condition="Exists('$(MSBuildThisFileDirectory)..\..\x64\$(Configuration)')" />
-  </Target>
+  <!-- Deploy verified native Rug.Core.dll + its runtime dependencies via shared manifest target. -->
+  <PropertyGroup>
+    <RugRequireNativeRuntime>true</RugRequireNativeRuntime>
+  </PropertyGroup>
+  <Import Project="..\..\Rug.Core\Rug.NativeDeps.targets" />
 
 </Project>

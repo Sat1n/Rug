@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- ===========================================================================
+       Single source of truth for Rug.Core native runtime DLL requirements
+       Shared by Rug.Core\ThirdParty.props (Native) and
+       Rug.Core\Rug.NativeDeps.targets (Managed build & publish).
+       ======================================================================== -->
+
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <RugRequiredVcpkgDll Include="opencv_world4d.dll" />
+    <RugRequiredVcpkgDll Include="yaml-cppd.dll" />
+    <RugRequiredVcpkgDll Include="libpng16d.dll" />
+    <RugRequiredVcpkgDll Include="zd.dll" />
+    <RugRequiredVcpkgDll Include="jpeg62.dll" />
+
+    <RugDisallowedOppositeConfigDll Include="opencv_world4.dll;yaml-cpp.dll;libpng16.dll;z.dll" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <RugRequiredVcpkgDll Include="opencv_world4.dll" />
+    <RugRequiredVcpkgDll Include="yaml-cpp.dll" />
+    <RugRequiredVcpkgDll Include="libpng16.dll" />
+    <RugRequiredVcpkgDll Include="z.dll" />
+    <RugRequiredVcpkgDll Include="jpeg62.dll" />
+
+    <RugDisallowedOppositeConfigDll Include="opencv_world4d.dll;yaml-cppd.dll;libpng16d.dll;zd.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <RugRequiredNativeDll Include="Rug.Core.dll" />
+    <RugRequiredNativeDll Include="@(RugRequiredVcpkgDll)" />
+
+    <RugAllowedOptionalNativeDll Include="onnxruntime.dll" />
+    <RugAllowedOptionalNativeDll Include="onnxruntime_providers_shared.dll" />
+
+    <!-- Known historical / test-probe DLLs that must never remain in managed outputs or publish dirs. -->
+    <RugKnownStaleNativeDll Include="Rug.NativeKeyboardHook.dll;Rug.NativeRawReceiver.dll;spng.dll;turbojpeg.dll" />
+  </ItemGroup>
+</Project>

@@ -324,16 +324,37 @@ public sealed partial class TaskScheduler : ITaskScheduler
                 await capture.StartAsync(hwnd, cancellation.Token).ConfigureAwait(false);
             cancellation.Token.ThrowIfCancellationRequested();
             if (restore is null && _snapshots?.GetValueOrDefault(pluginId) is { } effective)
+            {
+                context.RecoverySpec = effective.Recovery;
                 await runtime.InitializeLoadedAsync(effective.EntryCode, manifest, cancellation.Token).ConfigureAwait(false);
-            else if (restore is null) await runtime.InitializeAsync(Path.Combine(source.PluginDirectory, source.Entry), manifest, cancellation.Token).ConfigureAwait(false);
-            else await runtime.InitializeLoadedAsync(restore.Metadata.Code, manifest, cancellation.Token).ConfigureAwait(false);
+            }
+            else if (restore is null)
+            {
+                if (File.Exists(Path.Combine(source.PluginDirectory, "recovery.json")))
+                {
+                    var pipeline = new PluginUpdatePipeline();
+                    var candidate = await pipeline.PrepareAsync(source.PluginDirectory, 0, cancellation.Token).ConfigureAwait(false);
+                    var validated = await pipeline.ValidateAsync(candidate, cancellation.Token).ConfigureAwait(false);
+                    context.RecoverySpec = validated.Recovery;
+                }
+                await runtime.InitializeAsync(Path.Combine(source.PluginDirectory, source.Entry), manifest, cancellation.Token).ConfigureAwait(false);
+            }
+            else
+            {
+                context.RecoverySpec = _snapshots?.GetValueOrDefault(pluginId)?.Recovery;
+                await runtime.InitializeLoadedAsync(restore.Metadata.Code, manifest, cancellation.Token).ConfigureAwait(false);
+            }
             if (source.Permissions.Contains(Permission.Checkpoint))
             {
                 if (source.Version.Length > 128) throw new InvalidDataException("Checkpoint plugin version exceeds 128 characters.");
                 var code = runtime.LoadedCode ?? throw new InvalidOperationException("Runtime lacks immutable code snapshot.");
                 context.CheckpointMetadata = new(ticket.Installation, CheckpointJson.InstallationId(ticket.Installation), source.Version,
                     code, configRevision, CheckpointJson.ConfigHash(configuration));
-                context.CheckpointPublished = (attempt, record) => RuntimeUpdates.Published(context, attempt, record);
+                context.CheckpointPublished = (attempt, record) =>
+                {
+                    RuntimeUpdates.Published(context, attempt, record);
+                    context.TryPauseAtCommittedCheckpoint(attempt, record);
+                };
                 runtime.ConfigureCheckpointHandler(async (node, state, actions) =>
                 {
                     var result = await (_checkpoints ?? throw new InvalidOperationException("Host checkpoint coordinator is not configured.")).CommitAsync(context, node, state, actions).ConfigureAwait(false);
@@ -435,6 +456,39 @@ public sealed partial class TaskScheduler : ITaskScheduler
 
     public bool ResumeTask(Guid instanceId) =>
         _instances.TryGetValue(instanceId, out TaskExecutionContext? context) && context.Resume();
+
+    public bool SupportsCheckpointPause(RunIdentity identity) =>
+        !_disposed && !_hostAdmission.IsClosed &&
+        _instances.TryGetValue(identity.InstanceId, out TaskExecutionContext? context) &&
+        context.Identity == identity &&
+        _checkpoints?.SupportsUpdateFreeze(context) == true;
+
+    public CheckpointBreakOutcome ArmPauseAtNextCheckpoint(RunIdentity identity, TimeSpan? timeout = null)
+    {
+        if (_disposed || _hostAdmission.IsClosed)
+            return new(CheckpointBreakRequestStatus.Unavailable, Reason: "Host admission is closed.");
+        if (!_instances.TryGetValue(identity.InstanceId, out TaskExecutionContext? context) || context.Identity != identity)
+            return new(CheckpointBreakRequestStatus.NotFound, Reason: "Target run identity was not found.");
+        if (_checkpoints?.SupportsUpdateFreeze(context) != true)
+            return new(CheckpointBreakRequestStatus.Unavailable, Reason: "Selected instance does not support verified checkpoints.");
+        return context.ArmCheckpointBreak(identity, timeout);
+    }
+
+    public bool CancelPauseAtNextCheckpoint(RunIdentity identity, Guid? breakId = null) =>
+        !_disposed &&
+        _instances.TryGetValue(identity.InstanceId, out TaskExecutionContext? context) &&
+        context.Identity == identity &&
+        context.CancelCheckpointBreak(identity, breakId);
+
+    public bool StepToNextCheckpoint(RunIdentity identity, Guid breakId, TimeSpan timeout) =>
+        SupportsCheckpointPause(identity) &&
+        _instances.TryGetValue(identity.InstanceId, out var context) &&
+        context.Identity == identity && context.StepCheckpoint(breakId, timeout);
+
+    public bool ResumeCheckpoint(RunIdentity identity, Guid breakId) =>
+        !_disposed && !_hostAdmission.IsClosed &&
+        _instances.TryGetValue(identity.InstanceId, out var context) &&
+        context.Identity == identity && context.Resume(breakId);
 
     public async Task StopTaskAsync(Guid instanceId)
     {

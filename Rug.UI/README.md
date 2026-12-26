@@ -8,6 +8,85 @@ tags: [host, winui, ui]
 
 # Rug.UI Index (L2)
 
+[5C-03](../docs/phase5/5C-03.md) adds read-only checkpoint node highlighting in
+[MainWindow](MainWindow.xaml.cs#class:MainWindow) (`CheckpointHighlightRow` /
+`CheckpointNodeHighlightBadge` / `CheckpointNodeHighlightPrefix` /
+`CheckpointNodeHighlightText` / `CheckpointNodeHighlightSequence`) backed by
+`CheckpointNodeHighlight` (carrying segmented `PrefixText`, `NodeText`, `SequenceText` plus full
+`BadgeText` for UIA/tooltip) and `CheckpointHighlightState` in
+[LifecyclePresentation](Helpers/LifecyclePresentation.cs#class:LifecyclePresentation). The
+narrow-window layout probe hook (`RUG_HIGHLIGHT_LAYOUT_PROBE_OUT` /
+`RunHighlightLayoutProbeAsync`) in [App](App.xaml.cs#class:App) and
+[MainWindow](MainWindow.xaml.cs#class:MainWindow) is gated behind `#if HIGHLIGHT_LAYOUT_PROBE`
+and compiled only in isolated `-p:HighlightLayoutProbe=true` builds (`bin/layout-probe/`,
+`obj/layout-probe/` in [Rug.UI.csproj](Rug.UI.csproj)), leaving production Debug/Release builds
+completely free of probe code, while `BlockHighlightLayoutProbePublishEarly` /
+`BlockHighlightLayoutProbePublish` (`RUG5C03`, prepended ahead of `Build`, `PrepareForPublish`,
+`PublishOnlyDependsOn`, and publish clean/copy targets) reject `dotnet publish`,
+`dotnet publish --no-build`, and direct `dotnet msbuild -t:Publish` / `-t:PublishOnly` whenever
+`HighlightLayoutProbe=true` across `win-x64`/`win-x86`/`win-arm64` and `-o`/`PublishDir` outputs.
+It constrains the badge with an inner `Auto,*,Auto` `Grid` so
+only the middle node ID ellipsizes under narrow windows while `#<Sequence>` stays visible and full
+UIA text remains intact, highlights **「已暂停 · `<NodeId>` · `#<Sequence>`」**
+(`AutomationProperties.ItemStatus="highlighted"`) only when the selected instance is confirmed in
+`PausedAtNode`, updates across consecutive same-node hits, clears during waiting, stepping,
+`Pausing` drain, step timeout, ordinary pause, resuming, recovery, and terminal/close states
+(preserving partial known metadata without fabricating missing fields), and fences out late
+notifications from stale instances, generations, bindings, HWNDs, or lower revisions without
+modifying `Rug.UI.Core`.
+
+[5C-01](../docs/phase5/5C-01.md) extends [MainWindow](MainWindow.xaml.cs#class:MainWindow) and
+[LifecyclePresentation](Helpers/LifecyclePresentation.cs#class:LifecyclePresentation) with trusted
+host controls **「在下一个检查点暂停」** (`HostPauseAtCheckpointButton`), **「取消等待检查点」**
+(`HostCancelCheckpointPauseButton`), and status readout (`HostCheckpointBreakStatus`), clearly
+distinguishing **「等待检查点」**, **「正在暂停」**, and **「已暂停于节点 `<NodeId>` · 提交
+`#<SubmissionSequence>`」** while reusing the existing **「恢复」** button to continue the same
+Lua coroutine. Selection switches re-query by active plugin and `InstanceId` without stale callback
+overwrite, and [App.xaml.cs](App.xaml.cs#class:App) registers the embedded exact-hash
+`checkpoint_break_probe` sample node.
+
+[5C-02](../docs/phase5/5C-02.md) adds **「步进到下一检查点」** at confirmed
+checkpoint pauses. It displays the active wait, the next committed node and
+submission number, or the actual ordinary pause state if the step missed.
+The existing **「恢复」** button keeps normal continuation semantics.
+
+[5B-03](../docs/phase5/5B-03.md) extends [TraceViewerPage](Views/TraceViewerPage.xaml.cs#class:TraceViewerPage)
+and [TracePresentation](Helpers/TracePresentation.cs#class:TracePresentation) with read-only
+one-click operation replay (**「查看本次操作」**, reusing active `hostSessionId` and `traceId`):
+step-by-step `sequence` navigation (**「上一条」**, **「下一条」**, bounded **「继续翻页」** up
+to 1024 events, **「退出操作回看」**), structured evidence breakdown separating trace integrity
+from business outcomes (authorization, source/validation frame IDs, `ClientPoint` coordinates and
+coordinate space, validation verdict / rejection reason, `CallerReturned`, `WorkCompleted`, cleanup,
+and preserved raw JSON; missing fields stay「未采集」/「未知」), async `TextChanged` echo defense,
+initial-load list clearing (preventing stepping into another operation before page 1 loads),
+append-preserving intra-operation stepping, and expected-query fencing so stale reads never backfill.
+
+[5B-02](../docs/phase5/5B-02.md) extends [DevToolsPage](Views/DevToolsPage.xaml.cs#class:DevToolsPage)
+and [DevToolsViewModel](ViewModels/DevToolsViewModel.cs#class:DevToolsViewModel) with
+frozen-frame local PNG template matching (`FileOpenPicker` or path entry, full-frame default or
+selected ROI scope, finite `[0, 1]` threshold defaulting to `0.8`), reusing `Rug.UI.Core`'s
+`PngSnapshotValidator` and `TemplateMatchService.MatchFrameWithTemplateBytesAsync` over the frozen
+snapshot's original physical pixels. Hit boxes (`x, y, width, height, score`) render on
+`MatchOverlayCanvas` in Lime Green (`#FF00E676`) inside `PreviewRoot` (`Viewbox`), staying aligned
+across resizes without contaminating exported PNGs. Distinct status reporting covers `Matched` (with explicit 64-result cap warning), `NoMatch`,
+`InvalidInput` (invalid threshold, missing/directory/corrupt/oversized template, missing ROI), and
+`Failed` (IO/permission read errors, `FileOpenPicker` failures caught cleanly via
+`BrowseTemplateAsync` without escaping `async void`, or native errors); editing inputs or
+leaving/resuming/rebinding/closing immediately invalidates stale results, while `_matchNativeGate`
+serializes native matches and `ShutdownAsync` drains active work (`match-drain`).
+
+[5B-01](../docs/phase5/5B-01.md) extends [DevToolsPage](Views/DevToolsPage.xaml.cs#class:DevToolsPage)
+and [DevToolsViewModel](ViewModels/DevToolsViewModel.cs#class:DevToolsViewModel) with
+immutable displayed-frame freezing, any-direction physical-pixel ROI drag selection
+([DevToolsFreezeRoi](Helpers/DevToolsFreezeRoi.cs#class:DevToolsFreezeRoi), `--roi x,y,width,height`
+copy), overlay-free full-frame and cropped PNG export via `FileSavePicker` (reusing
+`FramePngEncoder` in `Rug.UI.Core`), a dedicated UIA-accessible preview host
+([PreviewSurfaceControl](Controls/PreviewSurfaceControl.cs#class:PreviewSurfaceControl)),
+and generation/CTS callback fencing across resume (with WGC refresh on static windows),
+window rebind (including pinning each capture session to its start-time target HWND and
+generation and verifying current binding after `StartAsync` completes), page unload and
+host shutdown. No direct P/Invoke is added to `Rug.UI`.
+
 [4B-02B](../docs/phase4/4B-02B.md) adds an explicit read-only MCP area in
 [Settings](Views/SettingsPage.xaml.cs#class:SettingsPage). The host-owned
 [connection manager](Services/McpConnections.cs#class:McpConnections) uses
@@ -115,11 +194,13 @@ The UI test suite executes the actual page handlers with controlled read/dispatc
 | Path | Responsibility |
 |---|---|
 | `Views/` | XAML pages (Main, DevTools, Settings, Shell) |
-| `Views/DevToolsPage.xaml(.cs)` | Dev sandbox UI: crosshair window picker (HWND/title/process/size/DPI/**monitor**), WriteableBitmap live preview + OCR box overlay, input-test buttons, a client-space coordinate picker for scripting, colored console log |
+| `Views/DevToolsPage.xaml(.cs)` | Dev sandbox UI: crosshair window picker (HWND/title/process/size/DPI/**monitor**), WriteableBitmap live preview + OCR/ROI box overlays, freeze/resume & on-demand PNG export (`FileSavePicker`), input-test buttons, client-space coordinate picker, colored console log |
+| `Controls/PreviewSurfaceControl.cs` | `ContentControl` wrapper for the DevTools preview viewport exposing a real UIA `FrameworkElementAutomationPeer` bounding rectangle without interfering with pointer capture |
 | `ViewModels/` | MVVM view-models (CommunityToolkit.Mvvm) |
-| `ViewModels/DevToolsViewModel.cs` | Orchestrates window binding, preview loop, input self-tests (client-space, confined to the bound window), coordinate picker (physical + logical DIP), stress run; emits `Logged`/`FrameReady` events |
+| `ViewModels/DevToolsViewModel.cs` | Orchestrates window binding, preview loop, immutable freeze-frame snapshots, physical-pixel ROI selection, fenced PNG export, input self-tests, coordinate picker, stress run; emits `Logged`/`FrameReady`/`FreezeStateCleared`/`SelectedRoiChanged` |
+| `Helpers/DevToolsFreezeRoi.cs` | Pure-managed uniform-scale/letterbox coordinate mapping, any-direction drag normalization (`MidpointRounding.AwayFromZero`, zero-area -> `null`) and `--roi` CLI formatting |
 | `Helpers/LogLevelToBrushConverter.cs` | `LogLevel` → console foreground brush |
-| `Models/DevTools.cs` | `LogLevel` / `LogEntry` / `PreviewFrame` UI-layer records |
+| `Models/DevTools.cs` | `LogLevel` / `LogEntry` / `PreviewFrame` / `FrozenFrameSnapshot` / `DevToolsExportOutcome` UI-layer records |
 | `Services/` | Activation, navigation, theming, local settings |
 | (consumes) `Rug.UI.Core` | `IOcrService` / `ITemplateMatchService` / `IInputService` / `ICaptureService` / `IWindowSpyService` plus shared `StateStore`/`ICommandBus` — no direct P/Invoke here |
 

@@ -6,18 +6,33 @@ public enum ObservedClickReason { InvalidReference, Stale, TimeUnavailable, Geom
     SceneChanged, ValidationUnavailable, CoordinateInvalid, PolicyUnavailable }
 public sealed record ObservedClickRequest(string FrameReference, Guid ObservationId, Guid FrameId,
     long RunGeneration, double X, double Y, string CoordinateSpace, MouseButton Button,
-    InputDeliveryMode Mode, string PolicyId, int? MaxAgeMs = null)
+    InputDeliveryMode Mode, string PolicyId, int? MaxAgeMs = null, PixelRegion? GuardRegion = null)
 {
     internal static ObservedClickRequest Parse(JsonElement json)
     {
-        string[] fields = ["frameReference","observationId","frameId","runGeneration","x","y","coordinateSpace","button","mode","policyId","maxAgeMs"];
+        string[] fields = ["frameReference","observationId","frameId","runGeneration","x","y","coordinateSpace","button","mode","policyId","maxAgeMs","guardRegion"];
         var names = json.EnumerateObject().Select(p=>p.Name).ToArray();
         if (names.Length != names.Distinct().Count() || names.Any(n=>!fields.Contains(n)) || json.GetRawText().Length > 2048) throw new ArgumentException("Observed click shape invalid.");
+        PixelRegion? guardRegion = null;
+        if (json.TryGetProperty("guardRegion", out var gr) && gr.ValueKind != JsonValueKind.Null)
+        {
+            if (gr.ValueKind != JsonValueKind.Object) throw new ArgumentException("Observed click guardRegion invalid.");
+            string[] grFields = ["x","y","width","height"];
+            var grNames = gr.EnumerateObject().Select(p=>p.Name).ToArray();
+            if (grNames.Length != 4 || grNames.Distinct().Count() != 4 || grNames.Any(n=>!grFields.Contains(n)))
+                throw new ArgumentException("Observed click guardRegion shape invalid.");
+            if (!gr.GetProperty("x").TryGetInt32(out int gx) || !gr.GetProperty("y").TryGetInt32(out int gy) ||
+                !gr.GetProperty("width").TryGetInt32(out int gw) || !gr.GetProperty("height").TryGetInt32(out int gh) ||
+                gx < 0 || gy < 0 || gw <= 0 || gh <= 0)
+                throw new ArgumentException("Observed click guardRegion bounds invalid.");
+            guardRegion = new PixelRegion(gx, gy, gw, gh);
+        }
         var r = new ObservedClickRequest(json.GetProperty("frameReference").GetString()!, json.GetProperty("observationId").GetGuid(),
             json.GetProperty("frameId").GetGuid(), json.GetProperty("runGeneration").GetInt64(), json.GetProperty("x").GetDouble(),
             json.GetProperty("y").GetDouble(), json.GetProperty("coordinateSpace").GetString()!,
             (MouseButton)json.GetProperty("button").GetInt32(), (InputDeliveryMode)json.GetProperty("mode").GetInt32(),
-            json.GetProperty("policyId").GetString()!, json.TryGetProperty("maxAgeMs",out var age) ? age.GetInt32() : null);
+            json.GetProperty("policyId").GetString()!, json.TryGetProperty("maxAgeMs",out var age) ? age.GetInt32() : null,
+            guardRegion);
         if (r.FrameReference is not {Length: >0 and <=128} || r.PolicyId is not {Length: >0 and <=64} ||
             r.ObservationId==Guid.Empty || r.FrameId==Guid.Empty || r.RunGeneration<=0 || !double.IsFinite(r.X) || !double.IsFinite(r.Y) ||
             !Enum.IsDefined(r.Button) || !Enum.IsDefined(r.Mode) || r.MaxAgeMs is <1 or >2000 ||

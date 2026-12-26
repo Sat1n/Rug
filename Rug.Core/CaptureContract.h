@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <climits>
+#include <type_traits>
 #include <windows.h>
 
 namespace rug::core {
@@ -25,11 +26,34 @@ inline bool SameSample(const WindowSample& a, const WindowSample& b) {
 }
 
 // Entire candidate (pixels + time + content) is replaced on every retry.
+// When wait() returns a bool, returning false aborts immediately without another read().
 template<class Candidate, class Read, class Accept, class Wait>
 Candidate ReadCaptureCandidate(Read read, Accept accept, Wait wait, int retries) {
     auto c = read();
-    for (int i = 0; !accept(c) && i < retries; ++i) { wait(); c = read(); }
+    for (int i = 0; !accept(c) && i < retries; ++i) {
+        if constexpr (std::is_convertible_v<decltype(wait()), bool>) {
+            if (!wait()) return {};
+        } else {
+            wait();
+        }
+        c = read();
+    }
     return c;
+}
+
+// Atomically close and restart a capture pipeline; on invalid size or any thrown exception,
+// leaves the pipeline cleanly closed (no dangling/null reads) and returns false.
+template<class CloseOld, class HasValidSize, class CreateNew, class CleanupPartial>
+bool RestartCapturePipeline(CloseOld closeOld, HasValidSize hasValidSize, CreateNew createNew, CleanupPartial cleanupPartial) {
+    closeOld();
+    try {
+        if (!hasValidSize()) return false;
+        createNew();
+        return true;
+    } catch (...) {
+        cleanupPartial();
+        return false;
+    }
 }
 // Exact quotient/remainder conversion. Reject unexplained frequency/overflow.
 inline int64_t Qpc100ns(int64_t ticks, int64_t frequency, bool ceil = false) {

@@ -50,6 +50,7 @@ internal static partial class CheckpointTests
         await InputFreezeAsync();
         await ConcurrentSourceAsync();
         await RunRestoreAsync();
+        await RunCheckpointBreakAsync();
         Console.WriteLine("Checkpoint PASS: actual Lua, trusted fresh observation, real files/reopen/child, isolated sources, Stop/IO boundaries, corruption/compatibility/limits/JSON");
     }
     private static CheckpointAddress Address(TaskExecutionContext c) => new(c.CheckpointMetadata?.InstallationId??CheckpointJson.InstallationId(c.RecoveryAuthorization!.Installation),c.PluginId,c.InstanceId,c.RunGeneration);
@@ -175,7 +176,7 @@ internal static partial class CheckpointTests
         public readonly Logger Log=new();public IDisposable? NodeRegistration;
         public Action<TaskExecutionContext>? OnReady;
         public static async Task<Fixture> CreateAsync(ICheckpointFilePublisher? publisher=null,Func<CancellationToken,Task>? beforePublish=null,TimeSpan? timeout=null,bool checkpoint=true,string? script=null,string version="1",bool input=false,bool agent=false,IAnomalyLogger? anomalyLogger=null,Func<CheckpointCoordinator,ICheckpointCoordinator>? checkpointHost=null,
-            bool vision=false,ObservationFramePool? observationFrames=null,ObservedClickServices? observedClicks=null,ExecutionTraceRecorder? traces=null)
+            bool vision=false,ObservationFramePool? observationFrames=null,ObservedClickServices? observedClicks=null,ExecutionTraceRecorder? traces=null,Rug.UI.Core.Contracts.Services.ITemplateMatchService? templateMatcher=null)
         {
             string root=Path.Combine(AppContext.BaseDirectory,"checkpoint-test-"+Guid.NewGuid().ToString("N"));string dir=Path.Combine(root,"plugins","probe");Directory.CreateDirectory(dir);
             var permissions=new List<string>{Permission.Capture,Permission.Timer};if(checkpoint)permissions.Add(Permission.Checkpoint);
@@ -191,7 +192,7 @@ internal static partial class CheckpointTests
             f.Arbiter=new InputArbiter(f.Windows);
             f.Scheduler=new(new PluginManager(NullLogger<PluginManager>.Instance),Path.Combine(root,"plugins"),
                 ()=>{var c=new Capture{Fail=f.CaptureFailure,Hold=f.HoldCapture,Facts=f.CaptureMetadata,Next=f.CaptureNext};f.Captures.Add(c);return c;},()=>{var i=new FakeInput();f.Inputs.Add(i);return i;},
-                (c,i)=>new LuaRuntime(c,new FakeOcr(),i,f.Log,new FakeCoordinateMapper(),ensureForeground:h=>f.Foreground?.Invoke(h)??true,commandBus:f.Bus,observationFrames:observationFrames,observedClicks:observedClicks),NullLogger<Scheduler>.Instance,anomalyLogger??new NoAnomaly(),
+                (c,i)=>new LuaRuntime(c,new FakeOcr(),i,f.Log,new FakeCoordinateMapper(),templateMatcher:templateMatcher,ensureForeground:h=>f.Foreground?.Invoke(h)??true,commandBus:f.Bus,observationFrames:observationFrames,observedClicks:observedClicks),NullLogger<Scheduler>.Instance,anomalyLogger??new NoAnomaly(),
                 commandBus:f.Bus,authorization:f.Authorization,inputArbiter:f.Arbiter,checkpoints:checkpointHost?.Invoke(f.Coordinator)??f.Coordinator,
                 checkpointStore:f.Store,checkpointRestores:f.Registry,updateCompatibility:f.UpdateRules,traces:traces);
             return f;

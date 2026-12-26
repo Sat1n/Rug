@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "validators": [
+    {
+      "reason": "calculator-display-not-zero",
+      "type": "template_match",
+      "template": "display_0.png",
+      "threshold": 0.90
+    }
+  ]
+}

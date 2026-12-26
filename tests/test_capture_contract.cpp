@@ -2,6 +2,7 @@
 #include "../Rug.Core/CaptureContract.h"
 #include <cstdio>
 #include <cstddef>
+#include <stdexcept>
 
 int RunCaptureContract() {
     using namespace rug::core;
@@ -10,6 +11,44 @@ int RunCaptureContract() {
     auto c = ReadCaptureCandidate<Candidate>([&] { ++read; return Candidate{read == 1 ? 0 : read, read * 100, read * 10}; },
         [](auto f) { return f.pixel != 0; }, [&] { ++waits; }, 5);
     bool ok = c.pixel == 2 && c.time == 200 && c.width == 20 && waits == 1;
+    // Restart failure: invalid size must abort immediately without reading a null pool.
+    {
+        bool poolAlive = true, cleaned = false;
+        int readsAfterRestart = 0, createCalls = 0;
+        auto aborted = ReadCaptureCandidate<Candidate>(
+            [&] {
+                if (!poolAlive) ++readsAfterRestart;
+                return Candidate{};
+            },
+            [](auto f) { return f.pixel != 0; },
+            [&]() -> bool {
+                return RestartCapturePipeline(
+                    [&] { poolAlive = false; },
+                    [] { return false; },
+                    [&] { ++createCalls; poolAlive = true; },
+                    [&] { cleaned = true; poolAlive = false; });
+            }, 5);
+        ok &= aborted.pixel == 0 && !poolAlive && createCalls == 0 && readsAfterRestart == 0 && !cleaned;
+    }
+    // Restart failure: exception in CreatePool must clean partial state and abort without reading a null pool.
+    {
+        bool poolAlive = true, partialCleaned = false;
+        int readsAfterRestart = 0;
+        auto aborted = ReadCaptureCandidate<Candidate>(
+            [&] {
+                if (!poolAlive) ++readsAfterRestart;
+                return Candidate{};
+            },
+            [](auto f) { return f.pixel != 0; },
+            [&]() -> bool {
+                return RestartCapturePipeline(
+                    [&] { poolAlive = false; },
+                    [] { return true; },
+                    [&] { throw std::runtime_error("CreatePool failed"); },
+                    [&] { partialCleaned = true; poolAlive = false; });
+            }, 5);
+        ok &= aborted.pixel == 0 && !poolAlive && partialCleaned && readsAfterRestart == 0;
+    }
     ok &= KnownLifetimeMatches(0, 0) && KnownLifetimeMatches(0, 42) && KnownLifetimeMatches(42, 42) &&
         !KnownLifetimeMatches(42, 0) && !KnownLifetimeMatches(42, 43);
     auto missing = ReadCaptureCandidate<Candidate>([] { return Candidate{}; }, [](auto f) { return f.pixel != 0; }, [] {}, 2);

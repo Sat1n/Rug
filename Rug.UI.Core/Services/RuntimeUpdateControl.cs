@@ -27,15 +27,25 @@ public sealed partial class TaskScheduler
         // Even replaceable trusted node lookups must not hold the startup lease.
         foreach (var run in observed)
             if (_checkpoints?.SupportsUpdateFreeze(run) != true) throw new AutomationGateway.GatewayRejectedException(OperationError.UpdateUnavailable);
-        await using var lease = await AcquirePluginReloadAsync(caller.PluginId, execution).ConfigureAwait(false);
-        var manifest = await GetPluginAsync(caller.PluginId, execution).ConfigureAwait(false);
-        if (PluginInstallation.From(manifest) != installation) throw new AutomationGateway.GatewayRejectedException(OperationError.InvalidCaller);
-        var runs = _instances.Values.Where(r => r.PluginId.Equals(caller.PluginId, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (!runs.Select(r => r.Identity).ToHashSet().SetEquals(observed.Select(r => r.Identity)) || runs.Any(r => r.TaskStatus != AutomationTaskStatus.Running ||
-            r.PauseRequested || r.CheckpointMetadata?.Installation != installation || !manifest.Permissions.Contains(Permission.Checkpoint)))
-            throw new AutomationGateway.GatewayRejectedException(OperationError.UpdateUnavailable);
-        using var grant = Gateway.Authorization.Admit(caller.Authorization, manifest.Permissions.Concat([Permission.Checkpoint]));
-        original.ThrowIfCancellationRequested(); execution.ThrowIfCancellationRequested(); grant.Token.ThrowIfCancellationRequested();
-        return RuntimeUpdates.Prepare(installation, runs, request.Deadline, original, execution);
+        RuntimeUpdateSnapshot prepared;
+        IReadOnlyList<TaskExecutionContext>? clearedBreaks;
+        Action notifyPrepared;
+        await using (await AcquirePluginReloadAsync(caller.PluginId, execution).ConfigureAwait(false))
+        {
+            var manifest = await GetPluginAsync(caller.PluginId, execution).ConfigureAwait(false);
+            if (PluginInstallation.From(manifest) != installation) throw new AutomationGateway.GatewayRejectedException(OperationError.InvalidCaller);
+            var runs = _instances.Values.Where(r => r.PluginId.Equals(caller.PluginId, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (!runs.Select(r => r.Identity).ToHashSet().SetEquals(observed.Select(r => r.Identity)) || runs.Any(r => r.TaskStatus != AutomationTaskStatus.Running ||
+                r.PauseRequested || r.CheckpointMetadata?.Installation != installation || !manifest.Permissions.Contains(Permission.Checkpoint)))
+                throw new AutomationGateway.GatewayRejectedException(OperationError.UpdateUnavailable);
+            using var grant = Gateway.Authorization.Admit(caller.Authorization, manifest.Permissions.Concat([Permission.Checkpoint]));
+            original.ThrowIfCancellationRequested(); execution.ThrowIfCancellationRequested(); grant.Token.ThrowIfCancellationRequested();
+            prepared = RuntimeUpdates.Prepare(installation, runs, request.Deadline, original, execution, out clearedBreaks, out notifyPrepared);
+        }
+        // Release the per-plugin startup/reload lease before invoking lifecycle/update observers.
+        if (clearedBreaks is not null)
+            foreach (var run in clearedBreaks) run.NotifyLifecycle();
+        notifyPrepared();
+        return prepared;
     }
 }

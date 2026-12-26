@@ -2,11 +2,60 @@
 id: rug_ui_core
 type: logic_node
 inputs: [rug_core]
-outputs: [rug_agent, rug_ui, rug_mcp]
+outputs: [rug_agent, rug_ui, rug_mcp, rug_cli]
 tags: [host, logic, interop, vision, lua, plugins]
 ---
 
 # Rug.UI.Core Index (L2)
+
+5C-01 adds a host-only one-shot **pause at next verified checkpoint** state machine
+([TaskExecutionContext.CheckpointBreak.cs](Models/TaskExecutionContext.CheckpointBreak.cs#class:TaskExecutionContext),
+[CheckpointModels.cs](Models/CheckpointModels.cs#enum:CheckpointBreakStage),
+[LifecycleSnapshot.cs](Models/LifecycleSnapshot.cs#record:LifecycleSnapshot),
+[ITaskScheduler.cs](Abstractions/ITaskScheduler.cs#interface:ITaskScheduler),
+[TaskScheduler.cs](Services/TaskScheduler.cs#class:TaskScheduler),
+[RuntimeUpdateCoordinator.cs](Services/RuntimeUpdateCoordinator.cs#class:RuntimeUpdateCoordinator),
+[RuntimeUpdateControl.cs](Services/RuntimeUpdateControl.cs#class:TaskScheduler)):
+`SupportsCheckpointPause`, `ArmPauseAtNextCheckpoint`, and `CancelPauseAtNextCheckpoint` bind full
+`RunIdentity`, stamp `BreakId` onto post-arm `CheckpointUpdateAttempt`s so historical, pre-arm
+in-flight, and validation-rejected submissions never hit, transition `WaitingCheckpoint` →
+`Pausing` → `PausedAtNode` on `CheckpointPublished` + `WaitIfPausedAsync` drain before Lua
+consumes the checkpoint result, resume the original coroutine via existing `ResumeTask` with locals
+and config snapshot intact, and preserve Stop/revocation/takeover/ordinary-Pause/Runtime-Update
+control precedence (with `RuntimeUpdateCoordinator.Prepare` / `ControlRuntimeUpdateAsync` clearing
+unhit waiting breaks only after whole-plan admission, deferring early-end `Failed` notifications via
+`End(..., notify: false)`, and notifying lifecycle/update subscribers only after releasing both
+coordinator locks and the per-plugin startup/reload lease so rolled-back or early-ended
+multi-instance update preparations retain surviving waits and observers never block same-plugin
+leases). Isolated trusted fixture: `CheckpointSamples.BreakNode` (`plugins/checkpoint_break_probe`).
+
+[5C-02](../docs/phase5/5C-02.md) adds BreakId-bound checkpoint step and Resume.
+The same serial driver arms the new wait before reopening admission. A missed
+step requests a normal drained pause. See the [lifecycle contract](Lifecycle.md#step-from-a-verified-checkpoint).
+
+5B-02 extracts 5A-03's single-read bounded PNG validator (`16 MiB` file cap, `8,192` max edge,
+`16,777,216` decoded pixels, CRC-32/chunk/zlib/scanline-filter checks) into
+[PngSnapshotValidator](Services/PngSnapshotValidator.cs#class:PngSnapshotValidator) (shared by
+`Rug.Cli`'s `VisionMatcher` and DevTools) and adds `MatchFrameWithTemplateBytesAsync` to
+[ITemplateMatchService](Contracts/Services/ITemplateMatchService.cs#interface:ITemplateMatchService) /
+[TemplateMatchService](Services/TemplateMatchService.cs#class:TemplateMatchService) so DevTools
+matches frozen in-memory BGRA8 pixels directly against pre-validated template PNG bytes with
+single-offset full-frame physical coordinates and guaranteed temp-dir cleanup.
+
+5B-01 extracts pure-managed BGRA8 frame cloning, physical-pixel ROI cropping, lossless
+8-bit RGBA PNG encoding, and atomic `.tmp` + `File.Move` writing into
+[FramePngEncoder](Services/FramePngEncoder.cs#class:FramePngEncoder), shared by
+[AnomalyLogger](Services/AnomalyLogger.cs#class:AnomalyLogger) and DevTools freeze-frame export.
+
+5A-01 adds non-breaking `Exception.Data` diagnostic tags (`DiagnosticStageKey`,
+`DiagnosticFileKey`, `DiagnosticCodeKey`, `DiagnosticSourceTextKey`), strict
+UTF-8 BOM stripping without falling back to non-throwing decoders, and
+deterministic Lua compile ordering to
+[PluginUpdatePipeline](Services/PluginUpdatePipeline.cs#class:PluginUpdatePipeline),
+plus an optional `innerException` on [SchemaValidationException](Schema/UISchemaNode.cs#class:SchemaValidationException)
+so [Rug.Cli](../Rug.Cli/README.md) reports exact plugin-relative paths and
+snapshot-only JSON/Lua line/column locations while keeping host exception types
+unchanged.
 
 4B-01 adds detached [inspection contracts](Models/InspectionQueries.cs#class:InspectionAccess)
 and an adapter over the host's existing
@@ -111,7 +160,8 @@ loading and the sandboxed Lua runtime. It contains no XAML.
 | `Models/Capture.cs` · `Models/WindowInfo.cs` · `Models/Geometry.cs` | `CapturedFrame` (managed BGRA8 copy) · `WindowInfo` (HWND/title/process/window+client size/DPI/**monitor name+bounds**) · `PointInt` |
 | `Contracts/Services/` | `IOcrService`, `ITemplateMatchService`, `IInputService`, `ICaptureService`, `IWindowSpyService`, `IFileService` |
 | `Services/OcrService.cs` | Async OCR (Task.Run / MTA) from a file **or** an in-memory `CapturedFrame`; engine = WinRT or Paddle by discovered id; frees native memory |
-| `Services/TemplateMatchService.cs` | Async template match over `Rug_MatchTemplate`, accepting a file or pinned managed BGRA frame |
+| `Services/PngSnapshotValidator.cs` | Single-read bounded PNG byte snapshot validator (5A-03 limits, IHDR/CRC-32/zlib/scanline-filter checks) shared by `Rug.Cli` and DevTools |
+| `Services/TemplateMatchService.cs` | Async template match over `Rug_MatchTemplate`, accepting a file, pinned managed BGRA frame, file+physical-pixel ROI (`MatchImageFileAsync`), immutable pre-validated PNG byte snapshots (`MatchPngBytesAsync`), or frozen in-memory BGRA frame + validated template PNG bytes (`MatchFrameWithTemplateBytesAsync`) with single-offset original coordinates and 64-result cap flag |
 | `Services/VisualEngineBridge.cs` · `Services/ObservationFramePool.cs` · `Models/Observation.cs` · `Models/CaptureFacts.cs` | Shared bounded host frame leases, immutable run/frame provenance, opaque current-cache references, safe template paths and ROI transforms; [08A observation/facts contract](Observations.md) |
 | `Services/ObservedClickServices.cs` · `Models/ObservedClick.cs` · `Native/ObservedInputEnvironment.cs` · `Native/ObservedInputCoordinates.cs` | Observation-bound click with shared post-geometry cancellation/deadline, live admission and QPC guard before activation/move/down; bounded private candidate selection/ROI comparison and typed time-rejection trace facts, PMv2 input and one-shot source qualification; [08A-02B contract](ObservedClicks.md) |
 | `Models/ExecutionTrace.cs` · `Services/ExecutionTraceRecorder.cs` · `Services/TraceFileStore.cs` | Host-issued run/control trace identities, detached Gateway/lifecycle/observation summaries, bounded nonblocking producer and local checked append/query; [08B-01 contract](ExecutionTraces.md) |

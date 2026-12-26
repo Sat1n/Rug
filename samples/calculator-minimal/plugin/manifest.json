@@ -1,0 +1,9 @@
+{
+  "id": "calculator_minimal",
+  "name": "Windows Calculator minimal loop",
+  "version": "1.0.0",
+  "entry": "main.lua",
+  "targetProcess": "ApplicationFrameHost",
+  "inputDelivery": "Win32SendInput",
+  "permissions": ["vision.capture", "vision.match", "input", "timer"]
+}

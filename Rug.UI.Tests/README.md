@@ -8,6 +8,24 @@ tags: [ui, tests]
 
 # Rug.UI.Tests
 
+5C-03 adds [CheckpointNodeHighlightTests](CheckpointNodeHighlightTests.cs) to the default
+`Rug.UI.Tests` suite (covering waiting/stepping/`Pausing` drain, `#1 → #2 → #3` same-node hits,
+60/64-char `CheckpointJson.ValidId` node IDs and badge segment splits, missing
+`NodeId`/`SubmissionSequence` fallbacks, timeout/ordinary-pause/recovery/terminal clearing, instance
+switching, full `RunIdentity` and lower-revision fencing, and closed-state rejection) and extends
+`CheckpointBreakUi.ps1` to assert UIA `CheckpointNodeHighlight` text and `ItemStatus` across
+waiting, `#1`/`#2`/`#3` pauses, stepping, explicit Resume, and Stop. See
+[5C-03 evidence](../docs/phase5/5C-03.md).
+
+5C-01 adds `LifecyclePresentation.CheckpointBreakCaption` assertions (waiting, pausing, paused-at-node,
+unsupported, and terminal-status override) to the default `Rug.UI.Tests` suite, plus UTF-8-BOM UI
+Automation script `CheckpointBreakUi.ps1` invoked by `Rug.UI.Core.Script.Tests --checkpoint-break-ui`
+to drive real WinUI (`Rug.UI.exe`) + real WGC + `plugins/checkpoint_break_probe`: bind green target,
+arm **「在下一个检查点暂停」**, verify **「等待检查点」** → **「已暂停于节点 panel-ready · 提交 #1」**,
+handshake live paused counts (`before=1, after=0`), resume via existing **「恢复」**, verify preserved
+Lua locals and single `on_init`, and verify clean Stop and natural exit code `0`. See
+[5C-01 evidence](../docs/phase5/5C-01.md).
+
 08C-02 `ControlledRecoveryUi.ps1` uses an owned host/target and production recovery
 controls: actual consent, planned wait, return-only, red rejection, green explicit
 verification, AFTER/new-frame confirmation, Stop and real incident-to-trace jump.
@@ -141,3 +159,46 @@ entered/queued notification callbacks and owned dialog drain. WinRT doubles are
 explicitly separate from the real UI matrix. No unused input service is created
 by shutdown. The script-host --host-exit-ui entry drives real preview, active task
 and AwaitingHuman shutdown. See [commands and evidence](../Rug.UI/Shutdown.md).
+
+## 5B-01 DevTools freeze-frame & ROI export tests
+
+The default suite compiles the actual `DevToolsFreezeRoi` helper and `DevToolsViewModel`
+in `DevToolsFreezeRoiTests.cs`, covering uniform-scale/letterbox/pillarbox mapping, all
+four drag directions, multi-size invariance, zero-area rejection, `MidpointRounding.AwayFromZero`,
+lossless PNG encoding/cropping pixel equality, frozen snapshot immutability, cancel/failure
+status, generation/CTS callback fencing across resume, rebind, leave-page, and shutdown,
+and controlled pending-`StartAsync` rebind fencing (suspending A's capture start, rebinding
+to B, releasing A, and asserting A frames never display/freeze/export while B's first frame
+displays, freezes, and exports cleanly), plus switch-drain unload cleanup (A mid-grab ->
+rebind B drain -> page unload -> release A -> asserting A stops cleanly once, B never starts,
+and zero stale frames publish), and queued-start unload invalidation (rebind B drain ->
+queued TogglePreview/StartPreview -> page unload -> release A -> asserting B starts zero
+times, A stops once, and re-entering the page can still explicitly start B).
+Interactive WinUI + `rug.exe` acceptance is driven by `DevToolsFreezeRoiUi.ps1` across
+Debug/Release x64; see [5B-01 evidence](../docs/phase5/5B-01.md).
+
+## 5B-02 DevTools frozen-frame template matching tests
+
+The default suite compiles `DevToolsTemplateMatchTests.cs` against the real `DevToolsViewModel`,
+`DevToolsFreezeRoi`, and `PngSnapshotValidator`, covering threshold parsing, empty/missing/directory/corrupt/oversized/too-large-for-ROI
+templates (`InvalidInput`), locked-file IO read failure (`Failed`), controlled `FileOpenPicker`
+`COMException 0x80004005` fault handling & freeze-generation fencing (`BrowseTemplateAsync`),
+`NoMatch`, `Matched` with single-offset ROI coordinates, 64-result capacity warning,
+native dependency failure (`DllNotFoundException`), immediate result clearing on condition edits,
+single-concurrency native serialization (`maxConcurrent == 1`) with stale discard and subsequent
+request success, and pending-match invalidation + cleanup across resume, rebind, leave page, and
+host shutdown (`match-drain`). Interactive WinUI + `rug.exe` acceptance is driven by
+`DevToolsTemplateMatchUi.ps1` across Debug/Release x64; see [5B-02 evidence](../docs/phase5/5B-02.md).
+
+## 5B-03 Trace viewer operation replay tests
+
+`TraceViewerPageRegression.cs` extends the linked production `TraceViewerPage.xaml.cs` and
+`TracePresentation.cs` regressions with interleaved dual-operation isolation, blocking initial-page
+load (old list cleared so stepping cannot enter another operation), blocking append-page load
+(intra-operation Prev/Next preserves the in-flight append query), cross-page step-through
+(`TracePageLimit=3`, 「继续翻页」 + 「上一条」/「下一条」 across page boundaries), delayed async
+`Filter_Changed` echo resilience, `Incomplete` / missing frame & coordinate presentation (`未采集`/`未知`),
+controlled barrier rapid operation switching + stale callback rejection, closed-viewer rejection,
+and read-only directory SHA-256 invariance. Interactive WinUI + `rug.exe` + live target acceptance
+is driven by `TraceOperationReplayUi.ps1` via `Rug.UI.Core.Script.Tests --trace-operation-replay-acceptance`
+across Debug/Release x64; see [5B-03 evidence](../docs/phase5/5B-03.md).

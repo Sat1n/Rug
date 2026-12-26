@@ -71,3 +71,32 @@ WindowsSdkPackageVersion=10.0.22621.57 is the same Windows framework reference t
 .NET 10 already resolved, needed by the older 1.6 build guard; no TFM, native
 prerequisite or other direct production package is upgraded. Actual runtime remains
 10.0.13. See [shutdown contract and final validation](../Rug.UI/Shutdown.md).
+
+## 5-AC-01 SDK policy & native dependency deployment update (2026-12-20)
+
+Historical `10.0.402` verification records above are preserved unchanged. Starting from
+unit `5-AC-01`, root `global.json` selects `.NET SDK 11.0.101` with
+`rollForward: latestFeature` and `allowPrerelease: false` (blocking SDK 12 and
+prereleases) while keeping all target frameworks (`net10.0` /
+`net10.0-windows10.0.22621.0`), Windows App SDK (`1.6.240829007`), OpenCV (`4.12.0`),
+and ONNX Runtime unchanged.
+
+Native `Rug.Core` builds now output to the unified `$(Platform)\$(Configuration)\`
+directory, deploy the exact configuration-matched vcpkg runtime DLLs (plus optional
+ONNX Runtime DLLs) and emit `Rug.Core.runtime-deps.txt`. Managed consumers
+(`Rug.Cli`, `Rug.UI`, `Rug.Core.CSharp.Tests`) import `Rug.Core/Rug.NativeDeps.targets`
+(sharing `Rug.Core/Rug.NativeDeps.props` with `ThirdParty.props`) to validate manifest
+completeness (`RUG5AC01`) and synchronize managed native DLLs by SHA-256 across `build`,
+`publish`, and `publish --no-build` with no manual `PATH` workaround. Run
+`.\tests\verify-5ac01-build.ps1 -Configuration Debug|Release` and
+`.\tests\verify-5ac01-msbuild-negatives.ps1 -Configuration Debug|Release` to verify. See
+[docs/phase5/5-AC-01.md](../docs/phase5/5-AC-01.md).
+
+## 5-AC-02A Portable win-x64 release workflow (2026-12-25)
+
+Formal self-contained portable Windows x64 releases are built with
+`.\scripts\publish-rug.ps1 -Runtime win-x64` (producing `artifacts/releases/<ver>-<commit>-win-x64/`
+with self-contained `Rug.UI`, `cli/rug.exe`, `mcp-relay/Rug.Mcp.Relay.exe`, Release VC++ CRT,
+samples, `release-manifest.json`, and `.zip`/`.zip.sha256`) and verified from an extracted ZIP
+with `.\tests\verify-5ac02a-portable.ps1 [-IncludeLiveUi]`. See
+[docs/phase5/5-AC-02A.md](../docs/phase5/5-AC-02A.md).

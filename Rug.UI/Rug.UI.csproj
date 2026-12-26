@@ -9,6 +9,15 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(HighlightLayoutProbe)' == 'true'">
+    <!-- Isolated acceptance only. Redirect bin and obj before Sdk.props so layout-probe
+         builds never mix with production outputs. Keep default bin/obj trees excluded from
+         SDK globs when the roots are redirected. -->
+    <BaseOutputPath>$(MSBuildProjectDirectory)\bin\layout-probe\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\obj\layout-probe\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
   <PropertyGroup>
@@ -36,6 +45,12 @@
     <!-- Isolated acceptance only. The production build does not define this constant, so it
          contains no code path that can read a test certificate pin at all. -->
     <DefineConstants>$(DefineConstants);WEBHOOK_FIXTURE_TRUST</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(HighlightLayoutProbe)' == 'true'">
+    <!-- Isolated acceptance only. Production Debug and Release builds do not define this
+         constant, so they contain no code path that reads RUG_HIGHLIGHT_LAYOUT_PROBE_OUT. -->
+    <DefineConstants>$(DefineConstants);HIGHLIGHT_LAYOUT_PROBE</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -81,18 +96,12 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Native Rug.Core.dll + its dependency DLLs (opencv_world, yaml-cpp, onnxruntime)
-       are produced by the Rug.Core project under ..\$(Platform)\$(Configuration)\.
-       Include them as Content so they land next to the app (Unpackaged run) AND
-       inside the MSIX package (Packaged run), letting P/Invoke resolve at runtime.
-       Build Rug.Core for the matching platform first. -->
-  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\$(Platform)\$(Configuration)\')">
-    <Content Include="$(MSBuildThisFileDirectory)..\$(Platform)\$(Configuration)\*.dll"
-             Link="%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest"
-             CopyToPublishDirectory="PreserveNewest"
-             Visible="false" />
-  </ItemGroup>
+  <!-- Native Rug.Core.dll + its verified configuration-matched runtime DLLs are
+       imported via the shared manifest target (Rug.Core\Rug.NativeDeps.targets). -->
+  <PropertyGroup>
+    <RugRequireNativeRuntime>true</RugRequireNativeRuntime>
+  </PropertyGroup>
+  <Import Project="..\Rug.Core\Rug.NativeDeps.targets" />
 
   <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <ProjectCapability Include="Msix" />
@@ -103,4 +112,30 @@
   </PropertyGroup>
 
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup Condition="'$(HighlightLayoutProbe)' == 'true'">
+    <!-- Prepend guard to SDK publish chains so direct `msbuild -t:Publish` and `msbuild -t:PublishOnly`
+         (without _IsPublishing) fail before Build, PrepareForPublish, or ClickOnce copy targets run. -->
+    <_CorePublishTargets>BlockHighlightLayoutProbePublish;$(_CorePublishTargets)</_CorePublishTargets>
+    <_PublishNoBuildAlternativeDependsOn>BlockHighlightLayoutProbePublish;$(_PublishNoBuildAlternativeDependsOn)</_PublishNoBuildAlternativeDependsOn>
+    <PublishOnlyDependsOn>BlockHighlightLayoutProbePublish;$(PublishOnlyDependsOn)</PublishOnlyDependsOn>
+  </PropertyGroup>
+
+  <Target Name="_PublishBuildAlternative"
+          Condition="'$(NoBuild)' != 'true'"
+          DependsOnTargets="BlockHighlightLayoutProbePublish;Build;$(_CorePublishTargets)" />
+
+  <Target Name="BlockHighlightLayoutProbePublishEarly"
+          BeforeTargets="PrepareForPublish;Build;Publish"
+          Condition="'$(HighlightLayoutProbe)' == 'true' and '$(_IsPublishing)' == 'true'">
+    <Error Code="RUG5C03"
+           Text="布局探针仅供本地验收，请用正式构建发布（HighlightLayoutProbe=true 禁止用于 dotnet publish）。" />
+  </Target>
+
+  <Target Name="BlockHighlightLayoutProbePublish"
+          BeforeTargets="_IncrementalCleanPublishDirectory;_CopyResolvedFilesToPublishPreserveNewest;_CopyResolvedFilesToPublishAlways;_CopyResolvedFilesToPublishIfDifferent;_CopyFilesToPublishFolder;CopyFilesToPublishDirectory;Publish;PublishOnly"
+          Condition="'$(HighlightLayoutProbe)' == 'true'">
+    <Error Code="RUG5C03"
+           Text="布局探针仅供本地验收，请用正式构建发布（HighlightLayoutProbe=true 禁止用于 dotnet publish）。" />
+  </Target>
 </Project>

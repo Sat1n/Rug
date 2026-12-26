@@ -80,7 +80,31 @@ progress and consumed once after Resume. InstanceState and startup PluginConfig
 snapshot survive pause. A Lua fragment that never yields cannot confirm ordinary
 pause; Stop still uses the watchdog. No timeout pretends Native work has ended.
 
+## Step from a verified checkpoint
+
+Trusted host controls use
+[StepToNextCheckpoint](Services/TaskScheduler.cs#function:StepToNextCheckpoint)
+and [ResumeCheckpoint](Services/TaskScheduler.cs#function:ResumeCheckpoint)
+with the displayed run identity and `BreakId`. Both compete for the same
+resume decision. The serial driver revalidates the normal resume conditions
+and arms a fresh waiting break under the run lock before reopening business
+admission. Lua consumes the previous checkpoint result on its original
+coroutine. Only a new committed submission attributed to the new break can
+pause it again, including a new submission for the same node.
+
+The step timeout uses elapsed monotonic time from the driver decision. Expiry
+and ordinary Pause mark the step as interrupted and use the existing pause
+drain. The UI can report pausing before actual work finishes. The missed
+step has no node or submission sequence. Stop, revoked authorization,
+takeover, recovery and host closure retain their existing priority.
+An active step rejects runtime update preparation with `UpdateUnavailable`
+at the run reservation boundary. The step keeps its BreakId and remaining
+timeout. After whole-plan admission, updates still supersede ordinary
+checkpoint-pause waits under the 5C-01 lease and notification rules.
+[5C-02 verification](../docs/phase5/5C-02.md)
+
 ## Stop and cleanup
+
 
 The transition to Stopping atomically closes business admission under the run's
 transition lock, before publishing lifecycle notifications. Cancellation and

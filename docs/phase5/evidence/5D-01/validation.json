@@ -1,0 +1,359 @@
+{
+  "schemaVersion": 1,
+  "task": "5D-01",
+  "title": "Windows Calculator minimal closed loop",
+  "baseCommit": "38783877b3efa2120130d46ad9205e897c39c2aa",
+  "baseShortSha": "3878387",
+  "candidateBaseline": "d2b048d12e4944b303a8e52bfbc71ed23939b224",
+  "branch": "codex/phase4-vlm-base",
+  "configuration": "Release",
+  "platform": "x64",
+  "environment": {
+    "hostVersion": "1.0.0.0",
+    "cliVersion": "1.0.0.0",
+    "calculatorVersion": "11.2607.0.0",
+    "calculatorMode": "Standard",
+    "exactBoundCapture": true,
+    "inputMode": "Win32SendInput",
+    "observedClickPolicy": "roi-consistency-sendinput-v1",
+    "dpi": 144,
+    "dpiScale": "150%",
+    "screen": "3840x2160"
+  },
+  "implementation": {
+    "taskDoc": "docs/phase5/5D-01.md",
+    "taskDocSha256": "1fa55b7299060449a8d3b4b7c1bef978c56cab96d9c83b5660d2b37258e01a23",
+    "files": [
+      {
+        "path": "Rug.Core/CaptureContract.h",
+        "sizeBytes": 2954,
+        "sha256": "1742bd57c589177f0396b4429e36415bd1f81f241cf8d768eeb67d344bbcf4d1"
+      },
+      {
+        "path": "Rug.Core/WgcCapturer.cpp",
+        "sizeBytes": 23678,
+        "sha256": "55707974867a08fe03e5631241084ff5b69feb68a53d062d0fb52ce692c0d347"
+      },
+      {
+        "path": "Rug.UI.Core/Models/ObservedClick.cs",
+        "sizeBytes": 4285,
+        "sha256": "f769e163e519ce26cfc5cea8e4f53da9bd8ce5da4ea70847a7e182ae2919c4aa"
+      },
+      {
+        "path": "Rug.UI.Core/Services/ObservedClickServices.cs",
+        "sizeBytes": 23062,
+        "sha256": "ea0727d6c012662ea3c2b08dd0fef32e10e73c75e7080341667cec4c73121cf0"
+      },
+      {
+        "path": "tests/test_capture_contract.cpp",
+        "sizeBytes": 4258,
+        "sha256": "e4eac9483d5ee5ba24398ee463780a99d23757632a15a41518a191224530bd47"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/CheckpointTests.cs",
+        "sizeBytes": 51270,
+        "sha256": "cc8a837d32111e63a68b16c289aeb2e0ae0b658a71d6f766185ac70ec231e384"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/ObservedClickTests.cs",
+        "sizeBytes": 47379,
+        "sha256": "e3df0019fd4016a2b0b246c8f0e9b803a86e15f86997f51d4403b01843e11423"
+      },
+      {
+        "path": "samples/calculator-minimal/README.md",
+        "sizeBytes": 3236,
+        "sha256": "788644b62ad19774ed27258f2e4120965a0018eb52dd732fb40ff4eccb2ea532"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/manifest.json",
+        "sizeBytes": 274,
+        "sha256": "0f5ff88c886054e90e58a079bf29535ebc48a44ec755e82ffdbddbb664eac2b2"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/main.lua",
+        "sizeBytes": 6926,
+        "sha256": "a58cc62a8b64ff87e830afa7cfb171cc6d1109e12536e38e568b951e2881aa69"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/ui.json",
+        "sizeBytes": 348,
+        "sha256": "17d1120c60c7d18407867ed75eadf45d80fb06a0e788070ffba9165b609f8b8a"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/display_0.png",
+        "sizeBytes": 1842,
+        "sha256": "0b9619b71a722224598dad7bf33131ab5327ecdead89f4d34e499326ad1d4b0b"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/key_7.png",
+        "sizeBytes": 346,
+        "sha256": "cdc4c7becc8f09b27ddc588306c91259bf7439f9372a72570a11cee040dd9f45"
+      },
+      {
+        "path": "samples/calculator-minimal/plugin/display_7.png",
+        "sizeBytes": 1535,
+        "sha256": "a0779410004dc1821f77f304b655a94b647237674eb722b6356a27ebb3ba154b"
+      }
+    ],
+    "documentation": [
+      {
+        "path": "Rug.Core/README.md",
+        "sizeBytes": 12415,
+        "sha256": "76d8b7283bd53aa8cf3d3c98687aa7d3aa461bdd6c25e1a7cabed386538da6f6"
+      },
+      {
+        "path": "docs/phase5/5D-01.md",
+        "sizeBytes": 21784,
+        "sha256": "1fa55b7299060449a8d3b4b7c1bef978c56cab96d9c83b5660d2b37258e01a23"
+      }
+    ]
+  },
+  "verification": {
+    "pluginValidate": {
+      "schemaVersion": 1,
+      "command": "plugin.validate",
+      "ok": true,
+      "exitCode": 0,
+      "targetDirectory": "F:\\Cardinal\\Rug\\Rug\\samples\\calculator-minimal\\plugin",
+      "plugin": {
+        "id": "calculator_minimal",
+        "name": "Windows Calculator minimal loop",
+        "version": "1.0.0",
+        "entry": "main.lua",
+        "targetProcess": "ApplicationFrameHost",
+        "permissions": [
+          "vision.capture",
+          "vision.match",
+          "input",
+          "timer"
+        ],
+        "contentVersion": "4d4fc6833bdf6d490c2cef4b9c64bdea1d1fc19b374084d481ade5604683d49b",
+        "runtimeVersion": "e53ca34312b8f4f0ccc36b74afec3461abc02a643f37cd2c39c275ca04210c00",
+        "files": {
+          "captured": 3,
+          "luaCompiled": 1,
+          "hasConfig": false,
+          "hasUi": true
+        }
+      },
+      "diagnostics": []
+    },
+    "offlineRegressions": {
+      "captureContractTestsDebug": "PASS (exit 0, includes WGC restart invalid-size and CreatePool-exception regressions)",
+      "captureContractTestsRelease": "PASS (exit 0, includes WGC restart invalid-size and CreatePool-exception regressions)",
+      "observedClickTestsDebug": "PASS (exit 0, includes single-frame display_0/key_7 + post-match 0->70 display-drift + integer guardRegion boundary regressions)",
+      "observedClickTestsRelease": "PASS (exit 0, includes single-frame display_0/key_7 + post-match 0->70 display-drift + integer guardRegion boundary regressions)",
+      "observationTestsDebug": "PASS (exit 0)",
+      "observationTestsRelease": "PASS (exit 0)"
+    },
+    "liveRun": {
+      "runName": "run-live-16",
+      "sessionId": "0fe90d89-fab3-4723-b81e-3a3d0caa411f",
+      "hostExitCode": 0,
+      "positive": {
+        "traceId": "d664d481-08db-4515-9b18-b981acac9870",
+        "readStatus": "Valid",
+        "eventsReturned": 97,
+        "clickDispatched": 1,
+        "observedClickValidationState": "Present",
+        "observedClickStatus": "Success",
+        "sourceFrame": "08329e4a-0ffd-428f-8f17-3af384d4793b",
+        "confirmFrame": "74b34f97-d7fd-492f-8734-b60230ec44da",
+        "locatedHit": "50,471",
+        "clickCenter": "66,490",
+        "confirmScore": 1.0,
+        "uiaBefore": "Display is 0",
+        "uiaAfter": "Display is 7"
+      },
+      "negativeNonZero7": {
+        "traceId": "dfbafd3f-8d0f-400c-8943-b97e4dbad2ad",
+        "readStatus": "Valid",
+        "eventsReturned": 34,
+        "clickDispatched": 0,
+        "frame": "8f3e5e37-fb4d-48ec-919b-5c585702878d",
+        "reason": "unexpected_initial_display",
+        "uiaBefore": "Display is 7",
+        "uiaAfter": "Display is 7"
+      },
+      "negativeContainsZero70": {
+        "traceId": "8bbb4a92-f004-451a-8fd6-9dcd5c554e67",
+        "readStatus": "Valid",
+        "eventsReturned": 34,
+        "clickDispatched": 0,
+        "frame": "8b76c424-ea81-442a-9204-280f9f3905cc",
+        "reason": "unexpected_initial_display",
+        "uiaBefore": "Display is 70",
+        "uiaAfter": "Display is 70"
+      }
+    },
+    "publishedArtifacts": [
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.exe",
+        "sizeBytes": 350208,
+        "sha256": "040a6556966eecbd54e94a93ac8ba6fe1311791c84b9b60ffe6906812b602ca7"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.UI.dll",
+        "sizeBytes": 1511424,
+        "sha256": "0074ac2e4f8587da55a55cd1f53b2e83acc1784262daa6f97b0e70d52bfeb932"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.UI/Rug.Core.dll",
+        "sizeBytes": 178176,
+        "sha256": "6a9eb8cd2e65f2f9b709fe45be4ecd146c60b690a513c61116f41b2bd09fcba7"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.exe",
+        "sizeBytes": 162816,
+        "sha256": "daa030c75a294602742f13682d20cfdf6ede4b68edee5e6ef1b4a4b93dfe2c3c"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/rug.dll",
+        "sizeBytes": 137728,
+        "sha256": "7d0f2228c4457c241d824912296bb07e9c75f63a227e13eade835465f48d5c7b"
+      },
+      {
+        "path": "artifacts/5d01-evidence/published/Rug.Cli/Rug.Core.dll",
+        "sizeBytes": 178176,
+        "sha256": "6a9eb8cd2e65f2f9b709fe45be4ecd146c60b690a513c61116f41b2bd09fcba7"
+      }
+    ],
+    "artifacts": [
+      {
+        "path": "artifacts/5d01-evidence/plugin-validate.json",
+        "sizeBytes": 809,
+        "sha256": "27853c3fc3d7f53cb07e9aa419a9b3a7a851852b3fd57e57ade0fb61debaf3ca"
+      },
+      {
+        "path": "artifacts/5d01-evidence/capture-contract-debug.log",
+        "sizeBytes": 263,
+        "sha256": "5698228ae925eef63bb92e9496fd08ab380fbb2f54fcf2407cac031fcd813cc7"
+      },
+      {
+        "path": "artifacts/5d01-evidence/capture-contract-release.log",
+        "sizeBytes": 263,
+        "sha256": "5698228ae925eef63bb92e9496fd08ab380fbb2f54fcf2407cac031fcd813cc7"
+      },
+      {
+        "path": "artifacts/5d01-evidence/observed-click-tests-debug.log",
+        "sizeBytes": 1631,
+        "sha256": "0bdc78d810950d5e03d339b17f5140a01ee9029dae7e78bf7bee86102dd23aa4"
+      },
+      {
+        "path": "artifacts/5d01-evidence/observed-click-tests-release.log",
+        "sizeBytes": 1631,
+        "sha256": "0bdc78d810950d5e03d339b17f5140a01ee9029dae7e78bf7bee86102dd23aa4"
+      },
+      {
+        "path": "artifacts/5d01-evidence/observation-tests-debug.log",
+        "sizeBytes": 340,
+        "sha256": "bc7bc31b1aaff137e1b893e652d27fc67594e04c0e2ba9768d566aafe56f18f4"
+      },
+      {
+        "path": "artifacts/5d01-evidence/observation-tests-release.log",
+        "sizeBytes": 340,
+        "sha256": "bc7bc31b1aaff137e1b893e652d27fc67594e04c0e2ba9768d566aafe56f18f4"
+      },
+      {
+        "path": "artifacts/review-5d01-a2a62f2/synthetic-70-exact-zero.json",
+        "sizeBytes": 1166,
+        "sha256": "bd5aa1db86b203176f6a266b8497b85e99080e4053acf549102f46eea3c5516c"
+      },
+      {
+        "path": "artifacts/review-5d01-75b927b/Debug-display-changes-before-locate.log",
+        "sizeBytes": 1591,
+        "sha256": "1fb28e05c9c417f84a17e3d026bfb424f838be03a65527e6e7896da5cd1f854b"
+      },
+      {
+        "path": "artifacts/review-5d01-75b927b/Release-display-changes-before-locate.log",
+        "sizeBytes": 1591,
+        "sha256": "1fb28e05c9c417f84a17e3d026bfb424f838be03a65527e6e7896da5cd1f854b"
+      },
+      {
+        "path": "artifacts/review-5d01-321f49f/Debug-display-changes-after-match.log",
+        "sizeBytes": 1588,
+        "sha256": "577f1db9d445fd26f0956fd5b10b80711c616890e3df2a6c491a22fe7df8463a"
+      },
+      {
+        "path": "artifacts/review-5d01-321f49f/Release-display-changes-after-match.log",
+        "sizeBytes": 1588,
+        "sha256": "577f1db9d445fd26f0956fd5b10b80711c616890e3df2a6c491a22fe7df8463a"
+      },
+      {
+        "path": "artifacts/review-5d01-d2b048d/Release-fractional-guard.log",
+        "sizeBytes": 1588,
+        "sha256": "577f1db9d445fd26f0956fd5b10b80711c616890e3df2a6c491a22fe7df8463a"
+      },
+      {
+        "path": "artifacts/review-5d01-d2b048d/Release-integer-guard-control.log",
+        "sizeBytes": 315,
+        "sha256": "3c4238a5facbc8e65031fca30a2d5caf35faea0d381692c9cda00bcb4923bcce"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-1-first-failure.log",
+        "sizeBytes": 468,
+        "sha256": "dd944b2fe325c84d1dfd67d889a2d574ba5491a46054ec60b3bf9154ae7e2f30"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-15/host.log",
+        "sizeBytes": 8403,
+        "sha256": "91380edc3e3961be451025fd82bc0224d28e370267f37cd86735b069a44fe92b"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/host.log",
+        "sizeBytes": 12229,
+        "sha256": "f09af2261d9321552bfee6156cccc0f4d5a60c2be9545e981720ceba9622674d"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/frames/01-positive-before.png",
+        "sizeBytes": 68346,
+        "sha256": "9c5084d7ddb638d72488015b75d562fb2ab172b3ce075b514df7f56845f79485"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/frames/02-positive-after.png",
+        "sizeBytes": 41272,
+        "sha256": "b66799411d50d7d6143005b3c72f9a3bd855b80b9e4c7e472bee0cda3da9e2c4"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/frames/03-negative-before.png",
+        "sizeBytes": 62916,
+        "sha256": "81c6b50b5a832cc6a605be88343051cd9a85a8031a7daa9a1b80386d006744f2"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/frames/04-negative-after.png",
+        "sizeBytes": 38489,
+        "sha256": "a7519a76b4970a1b75c563247a11347ee04c7b7a9eaf17bbd1bf7e33cc5174bb"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/frames/05-negative70-before.png",
+        "sizeBytes": 55802,
+        "sha256": "13d08fadab3d25070cbdba4cb5ac26374e6199593158c0b992f7ba0cf8733d75"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/frames/06-negative70-after.png",
+        "sizeBytes": 42368,
+        "sha256": "d6d58ae00b0cd2cf5cb6d6482aae3a47a2dcc942b4bebcaf88b60adf9b999427"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/trace-inspect-d664d481-08db-4515-9b18-b981acac9870.json",
+        "sizeBytes": 152612,
+        "sha256": "f5196ee68bacb1edd991dddd3db07b12e9486a43a4de973c41688d7fb45a96b3"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/trace-inspect-dfbafd3f-8d0f-400c-8943-b97e4dbad2ad.json",
+        "sizeBytes": 50032,
+        "sha256": "a1256416d9c2d0ce4b2d048fa76ad52b0e3c72db3d6256bb49b60244bd5ce54f"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/trace-inspect-8bbb4a92-f004-451a-8fd6-9dcd5c554e67.json",
+        "sizeBytes": 50028,
+        "sha256": "3b3ed7966f8d1259aa00d4bbac5db5e353ed0bd6feb26622dcbce42acb96edd0"
+      },
+      {
+        "path": "artifacts/5d01-evidence/live/run-live-16/trace-inspect-4497a9ce-c548-42cd-8ad5-1c4ff941da57.json",
+        "sizeBytes": 37266,
+        "sha256": "58b3cfcab8aeb75dab37426279af305e8dcf6194c5f71afd312ba48b62eb6258"
+      }
+    ]
+  }
+}

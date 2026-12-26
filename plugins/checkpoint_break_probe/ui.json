@@ -1,0 +1,1 @@
+{"type":"Page","id":"checkpoint-break-page","title":"Checkpoint break probe","children":[{"type":"InfoBanner","id":"instructions","title":"在下一个已验证检查点暂停","description":"绑定绿色隔离窗口并启动。实例进入运行中后点击在下一个检查点暂停；确认暂停后点击现有恢复，继续同一 Lua 协程。"}]}

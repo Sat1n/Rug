@@ -16,7 +16,11 @@ OCR (WinRT), coordinate normalization and humanized input synthesis. Everything 
 exposed to the managed host through a stable C-ABI. It contains **no** UI,
 scripting, scheduling or plugin logic — those live above it.
 
-> **Status:** Task 1.1 C-ABI surface; Task 1.2 capture (`WgcCapturer`);
+> **Status:** Task 1.1 C-ABI surface; Task 1.2 capture (`WgcCapturer`, updated in 5D-01 so
+> `ResolveRenderWindow` skips `DWMWA_CLOAKED` background UWP windows and preserves an already-eligible
+> titled top-level bound window for multi-app hosts such as `ApplicationFrameHost.exe`, and
+> `exactWindow` refreshes static-window WGC sessions after a 40ms poll so `SystemRelativeTime >= beforeQpc`
+> arrives within the `ObservedClick` age budget);
 > Task 1.3 OCR abstraction + WinRT back-end + template matching; Task 1.3.1 wires
 > the real PP-OCRv5 (ONNX) and OpenCV paths plus the vcpkg/prebuilt dependency
 > setup; Task 1.5 dual-mode input (`Win32InputController` live, KMBox guarded

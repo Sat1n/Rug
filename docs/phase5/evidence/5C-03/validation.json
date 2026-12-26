@@ -1,0 +1,1149 @@
+{
+  "schemaVersion": 1,
+  "task": "5C-03",
+  "title": "Checkpoint node highlight",
+  "baseCommit": "99ec190ef645581600a2d787a059c7fc2e085bc8",
+  "baseShortSha": "99ec190",
+  "candidateBaseline": "34c10ed27bbf7a8a67133057d594fe33c0e14cd5",
+  "branch": "codex/phase4-vlm-base",
+  "dotnetSdk": "10.0.402",
+  "platform": "x64",
+  "configurations": [
+    "Debug",
+    "Release"
+  ],
+  "contract": {
+    "scope": "Host UI presentation only; reuses existing LifecycleSnapshot, CheckpointBreakSnapshot, and LifecyclePresentation without modifying Rug.UI.Core, Lua APIs, checkpoint records, or adding flow editors.",
+    "highlightRule": "Highlights node name and submission sequence (已暂停 · <NodeId> · #<Seq>, ItemStatus=highlighted) only when Status == Paused, !ResumeRequested, CheckpointBreak.Stage == PausedAtNode, and both NodeId and positive SubmissionSequence are present.",
+    "clearingAndFallback": "Waiting, stepping, Pausing drain, step timeout, ordinary pause, resuming, recovery, terminal statuses, instance switches, and close clear the highlight (ItemStatus=inactive) with accurate partial-state fallbacks when NodeId or SubmissionSequence is absent.",
+    "fencing": "CheckpointHighlightState binds to complete RunIdentity (PluginId, InstanceId, RunGeneration, TargetBindingId, TargetHwnd) and monotonic Revision so stale or late notifications cannot restore a cleared highlight."
+  },
+  "implementation": {
+    "taskDoc": "docs/phase5/5C-03.md",
+    "taskDocSha256": "61ad0204e6c11653f202cb7f9c4403890b559ee26783c577a0d254a422c849c9",
+    "files": [
+      {
+        "path": "Rug.UI/Rug.UI.csproj",
+        "sizeBytes": 8527,
+        "sha256": "c4f4abd2aabf4c9e86898c30d4c523698dbcb96c1535f5826219247ffcb266e8"
+      },
+      {
+        "path": "Rug.UI/Helpers/LifecyclePresentation.cs",
+        "sizeBytes": 8170,
+        "sha256": "8209b1f251b5c5e50678264dadafb3385ce86490cddf907d5f05a6caf6c3ffe9"
+      },
+      {
+        "path": "Rug.UI/MainWindow.xaml",
+        "sizeBytes": 11560,
+        "sha256": "5964f65fb912c93c4b23c0292be4ffc288b9cef395efae3373db8673fbe609e6"
+      },
+      {
+        "path": "Rug.UI/MainWindow.xaml.cs",
+        "sizeBytes": 47068,
+        "sha256": "953b9adb922dba1d23084a4020b8fab1cbd0fb77a7fa22b77ecc32ea8147e882"
+      },
+      {
+        "path": "Rug.UI/App.xaml.cs",
+        "sizeBytes": 16310,
+        "sha256": "a8e2932d8218614103ae0f5f4f19d024c685a33772f250252029dd673ed05e9a"
+      },
+      {
+        "path": "Rug.UI.Tests/CheckpointNodeHighlightTests.cs",
+        "sizeBytes": 16762,
+        "sha256": "815050438a8395e947b0d5c8d4b6ba1ec44b7959edc714f0d6a6b73ecb6ee539"
+      },
+      {
+        "path": "Rug.UI.Tests/Program.cs",
+        "sizeBytes": 9282,
+        "sha256": "7006d4aa70984ad75606f3dcb0b05417c463ea388af86a89a9257d9df4e6d202"
+      },
+      {
+        "path": "Rug.UI.Tests/CheckpointBreakUi.ps1",
+        "sizeBytes": 12069,
+        "sha256": "681d769ace340bcea5091204edf61662db5e4f16405678dc716ff64e4e947468"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/CheckpointBreakUiAcceptance.cs",
+        "sizeBytes": 19191,
+        "sha256": "4570b0310083f9e69a7138357c7d90be86c305c1f6cc3d88d9f1f4ba5fdc346a"
+      }
+    ],
+    "documentation": [
+      {
+        "path": "AGENTS.md",
+        "sizeBytes": 8134,
+        "sha256": "14c056a8e2e99a0913113dfa129828dfe1b5d446d6800de386c6c4187380f9e1"
+      },
+      {
+        "path": "Rug.UI/README.md",
+        "sizeBytes": 27233,
+        "sha256": "bbe2db976a07f3e99f7a2362ee004bef877a34e32aed78cb5ac9a31d8a439d74"
+      },
+      {
+        "path": "Rug.UI.Tests/README.md",
+        "sizeBytes": 15851,
+        "sha256": "6a1b7e79d63e249926435a715f00c52503d3c2f6eee30ea3deebddff910cb80b"
+      },
+      {
+        "path": "tests/Rug.UI.Core.Script.Tests/README.md",
+        "sizeBytes": 60047,
+        "sha256": "8d13ae6c6a708b8dcf4d2bde30557d9039843dcfb06cb124f4982e9d224c8bef"
+      },
+      {
+        "path": "docs/phase5/5C-03.md",
+        "sizeBytes": 25313,
+        "sha256": "61ad0204e6c11653f202cb7f9c4403890b559ee26783c577a0d254a422c849c9"
+      }
+    ]
+  },
+  "verification": {
+    "offlineRegressions": {
+      "rugUiTestsDebug": "PASS (exit 0, includes CheckpointNodeHighlightTests)",
+      "rugUiTestsRelease": "PASS (exit 0, includes CheckpointNodeHighlightTests)",
+      "checkpointStepTestsDebug": "PASS (exit 0, includes step-waiting UpdateUnavailable test)",
+      "checkpointStepTestsRelease": "PASS (exit 0, includes step-waiting UpdateUnavailable test)",
+      "checkpointBreakTestsDebug": "PASS (exit 0)",
+      "checkpointBreakTestsRelease": "PASS (exit 0)",
+      "checkpointTestsDebug": "PASS (exit 0)",
+      "checkpointTestsRelease": "PASS (exit 0)",
+      "checkpointRestoreTestsDebug": "PASS (exit 0)",
+      "checkpointRestoreTestsRelease": "PASS (exit 0)",
+      "lifecycleTestsDebug": "PASS (exit 0)",
+      "lifecycleTestsRelease": "PASS (exit 0)",
+      "runtimeUpdateTestsDebug": "PASS (exit 0)",
+      "runtimeUpdateTestsRelease": "PASS (exit 0)",
+      "runtimeSwitchTestsDebug": "PASS (exit 0)",
+      "runtimeSwitchTestsRelease": "PASS (exit 0)",
+      "pluginUpdateTestsDebug": "PASS (exit 0)",
+      "pluginUpdateTestsRelease": "PASS (exit 0)"
+    },
+    "winUiStepAcceptance": {
+      "firstRunPassed": true,
+      "debug": {
+        "config": "Debug",
+        "node": "panel-ready",
+        "submissionSequence": 1,
+        "uiStatus": "已暂停于节点 panel-ready · 提交 #1",
+        "beforeWhilePaused": 1,
+        "afterWhilePaused": 0,
+        "initWhilePaused": 1,
+        "initFinal": 1,
+        "beforeFinal": 1,
+        "afterFinal": 1,
+        "stopFinal": 1,
+        "localsPreserved": true,
+        "uiExitCode": 0,
+        "hostExitCode": 0,
+        "highlights": [
+          {
+            "stage": "waiting",
+            "text": "未高亮 · 等待检查点",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#1",
+            "text": "已暂停 · panel-ready · #1",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "stepping#2",
+            "text": "未高亮 · 步进中",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#2",
+            "text": "已暂停 · panel-ready · #2",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "stepping#3",
+            "text": "未高亮 · 步进中",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#3",
+            "text": "已暂停 · panel-ready · #3",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "resumed",
+            "text": "未高亮 · 无已暂停检查点",
+            "itemStatus": "inactive"
+          }
+        ],
+        "checkpoints": [
+          {
+            "schemaVersion": 2,
+            "checkpointId": "ebe53c06-ccf2-4566-ba9f-f92cc12450a4",
+            "submissionSequence": 1,
+            "timestampUtc": "2026-12-06T03:09:53.0183291Z",
+            "installationId": "73b21f75d906676a144919fbf0ff6b59a24f0bb2012d37cc9a380f03b2bf1c34",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "ef14f22a-32e5-4cee-8ed4-6c2f79474ad1",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          },
+          {
+            "schemaVersion": 2,
+            "checkpointId": "30f1fa00-9cd8-437c-bf31-b8c4b809832a",
+            "submissionSequence": 2,
+            "timestampUtc": "2026-12-06T03:09:55.1965044Z",
+            "installationId": "73b21f75d906676a144919fbf0ff6b59a24f0bb2012d37cc9a380f03b2bf1c34",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "ef14f22a-32e5-4cee-8ed4-6c2f79474ad1",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          },
+          {
+            "schemaVersion": 2,
+            "checkpointId": "74c269bf-6ea1-445e-848e-46da848670d6",
+            "submissionSequence": 3,
+            "timestampUtc": "2026-12-06T03:09:56.1216943Z",
+            "installationId": "73b21f75d906676a144919fbf0ff6b59a24f0bb2012d37cc9a380f03b2bf1c34",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "ef14f22a-32e5-4cee-8ed4-6c2f79474ad1",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          }
+        ],
+        "probeLogs": [
+          "      Lua: [checkpoint-break-probe] INIT count=1",
+          "      Lua: [checkpoint-break-probe] BEFORE count=1 after=0 token=keep-local-5c01",
+          "      Lua: [checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1",
+          "      Lua: [checkpoint-break-probe] STEP_READY seq=2",
+          "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=2 count=2 token=keep-local-5c01 config=5c02",
+          "      Lua: [checkpoint-break-probe] STEP_READY seq=3",
+          "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=3 count=3 token=keep-local-5c01 config=5c02",
+          "      Lua: [checkpoint-break-probe] STOP before=1 after=3 init=1",
+          "shutdown:start:preview-drain",
+          "shutdown:complete:preview-drain",
+          "shutdown:start:exports-drain",
+          "shutdown:complete:exports-drain",
+          "shutdown:start:match-drain",
+          "shutdown:complete:match-drain",
+          "shutdown:start:commands-drain",
+          "shutdown:complete:commands-drain",
+          "shutdown:start:ui-admission",
+          "shutdown:complete:ui-admission",
+          "shutdown:start:cancel-preparations",
+          "shutdown:complete:cancel-preparations",
+          "shutdown:start:theme-callbacks",
+          "shutdown:complete:theme-callbacks",
+          "shutdown:start:notifications",
+          "shutdown:complete:notifications",
+          "shutdown:start:viewer",
+          "shutdown:complete:viewer",
+          "shutdown:start:mcp",
+          "shutdown:complete:mcp",
+          "shutdown:start:hot-reload",
+          "shutdown:complete:hot-reload",
+          "shutdown:start:input-sessions",
+          "shutdown:complete:input-sessions",
+          "shutdown:start:devtools",
+          "shutdown:complete:devtools",
+          "shutdown:start:scheduler",
+          "shutdown:complete:scheduler",
+          "shutdown:start:dynamic-ui",
+          "shutdown:complete:dynamic-ui",
+          "shutdown:start:host-stop",
+          "shutdown:complete:host-stop",
+          "shutdown:start:container",
+          "shutdown:complete:container",
+          "shutdown:window-closed"
+        ]
+      },
+      "release": {
+        "config": "Release",
+        "node": "panel-ready",
+        "submissionSequence": 1,
+        "uiStatus": "已暂停于节点 panel-ready · 提交 #1",
+        "beforeWhilePaused": 1,
+        "afterWhilePaused": 0,
+        "initWhilePaused": 1,
+        "initFinal": 1,
+        "beforeFinal": 1,
+        "afterFinal": 1,
+        "stopFinal": 1,
+        "localsPreserved": true,
+        "uiExitCode": 0,
+        "hostExitCode": 0,
+        "highlights": [
+          {
+            "stage": "waiting",
+            "text": "未高亮 · 等待检查点",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#1",
+            "text": "已暂停 · panel-ready · #1",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "stepping#2",
+            "text": "未高亮 · 步进中",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#2",
+            "text": "已暂停 · panel-ready · #2",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "stepping#3",
+            "text": "未高亮 · 步进中",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#3",
+            "text": "已暂停 · panel-ready · #3",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "resumed",
+            "text": "未高亮 · 无已暂停检查点",
+            "itemStatus": "inactive"
+          }
+        ],
+        "checkpoints": [
+          {
+            "schemaVersion": 2,
+            "checkpointId": "6f1fb1d2-8396-4cf8-ad54-b4e867f30f0f",
+            "submissionSequence": 1,
+            "timestampUtc": "2026-12-06T03:10:05.3475423Z",
+            "installationId": "4e686f50f40d1dc804acc5bfa5833c89ce78a3cff468cd8db4d8b5f2ff15234a",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "8a68353d-2bc9-424a-a6e0-0e6de13eca17",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          },
+          {
+            "schemaVersion": 2,
+            "checkpointId": "1f54f568-9e0d-4ce4-a221-0807464a70b4",
+            "submissionSequence": 2,
+            "timestampUtc": "2026-12-06T03:10:07.4950387Z",
+            "installationId": "4e686f50f40d1dc804acc5bfa5833c89ce78a3cff468cd8db4d8b5f2ff15234a",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "8a68353d-2bc9-424a-a6e0-0e6de13eca17",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          },
+          {
+            "schemaVersion": 2,
+            "checkpointId": "2aa32caa-d07d-476e-bb72-6973f3a7e7b0",
+            "submissionSequence": 3,
+            "timestampUtc": "2026-12-06T03:10:08.370706Z",
+            "installationId": "4e686f50f40d1dc804acc5bfa5833c89ce78a3cff468cd8db4d8b5f2ff15234a",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "8a68353d-2bc9-424a-a6e0-0e6de13eca17",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          }
+        ],
+        "probeLogs": [
+          "      Lua: [checkpoint-break-probe] INIT count=1",
+          "      Lua: [checkpoint-break-probe] BEFORE count=1 after=0 token=keep-local-5c01",
+          "      Lua: [checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1",
+          "      Lua: [checkpoint-break-probe] STEP_READY seq=2",
+          "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=2 count=2 token=keep-local-5c01 config=5c02",
+          "      Lua: [checkpoint-break-probe] STEP_READY seq=3",
+          "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=3 count=3 token=keep-local-5c01 config=5c02",
+          "      Lua: [checkpoint-break-probe] STOP before=1 after=3 init=1",
+          "shutdown:start:preview-drain",
+          "shutdown:complete:preview-drain",
+          "shutdown:start:exports-drain",
+          "shutdown:complete:exports-drain",
+          "shutdown:start:match-drain",
+          "shutdown:complete:match-drain",
+          "shutdown:start:commands-drain",
+          "shutdown:complete:commands-drain",
+          "shutdown:start:ui-admission",
+          "shutdown:complete:ui-admission",
+          "shutdown:start:cancel-preparations",
+          "shutdown:complete:cancel-preparations",
+          "shutdown:start:theme-callbacks",
+          "shutdown:complete:theme-callbacks",
+          "shutdown:start:notifications",
+          "shutdown:complete:notifications",
+          "shutdown:start:viewer",
+          "shutdown:complete:viewer",
+          "shutdown:start:mcp",
+          "shutdown:complete:mcp",
+          "shutdown:start:hot-reload",
+          "shutdown:complete:hot-reload",
+          "shutdown:start:input-sessions",
+          "shutdown:complete:input-sessions",
+          "shutdown:start:devtools",
+          "shutdown:complete:devtools",
+          "shutdown:start:scheduler",
+          "shutdown:complete:scheduler",
+          "shutdown:start:dynamic-ui",
+          "shutdown:complete:dynamic-ui",
+          "shutdown:start:host-stop",
+          "shutdown:complete:host-stop",
+          "shutdown:start:container",
+          "shutdown:complete:container",
+          "shutdown:window-closed"
+        ]
+      }
+    },
+    "winUiStepAcceptanceRun2": {
+      "passed": true,
+      "debug": {
+        "config": "Debug",
+        "node": "panel-ready",
+        "submissionSequence": 1,
+        "uiStatus": "已暂停于节点 panel-ready · 提交 #1",
+        "beforeWhilePaused": 1,
+        "afterWhilePaused": 0,
+        "initWhilePaused": 1,
+        "initFinal": 1,
+        "beforeFinal": 1,
+        "afterFinal": 1,
+        "stopFinal": 1,
+        "localsPreserved": true,
+        "uiExitCode": 0,
+        "hostExitCode": 0,
+        "highlights": [
+          {
+            "stage": "waiting",
+            "text": "未高亮 · 等待检查点",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#1",
+            "text": "已暂停 · panel-ready · #1",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "stepping#2",
+            "text": "未高亮 · 步进中",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#2",
+            "text": "已暂停 · panel-ready · #2",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "stepping#3",
+            "text": "未高亮 · 步进中",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#3",
+            "text": "已暂停 · panel-ready · #3",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "resumed",
+            "text": "未高亮 · 无已暂停检查点",
+            "itemStatus": "inactive"
+          }
+        ],
+        "checkpoints": [
+          {
+            "schemaVersion": 2,
+            "checkpointId": "9419bcac-418f-4172-9f52-60a0138a39b7",
+            "submissionSequence": 1,
+            "timestampUtc": "2026-12-06T03:34:53.0053015Z",
+            "installationId": "aa75c85508ea2f5b1f89e0d010655a8cb975d969a4fc3be73adcb6c2a046f6cb",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "0a6b337c-c1e9-44d8-a04c-3e74bd053533",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          },
+          {
+            "schemaVersion": 2,
+            "checkpointId": "e91411af-4171-4e4e-8687-30b4a838d117",
+            "submissionSequence": 2,
+            "timestampUtc": "2026-12-06T03:34:55.1624443Z",
+            "installationId": "aa75c85508ea2f5b1f89e0d010655a8cb975d969a4fc3be73adcb6c2a046f6cb",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "0a6b337c-c1e9-44d8-a04c-3e74bd053533",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          },
+          {
+            "schemaVersion": 2,
+            "checkpointId": "d4b713dc-73e6-4159-8ff2-5f1cf901572a",
+            "submissionSequence": 3,
+            "timestampUtc": "2026-12-06T03:34:56.0607335Z",
+            "installationId": "aa75c85508ea2f5b1f89e0d010655a8cb975d969a4fc3be73adcb6c2a046f6cb",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "0a6b337c-c1e9-44d8-a04c-3e74bd053533",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          }
+        ],
+        "probeLogs": [
+          "      Lua: [checkpoint-break-probe] INIT count=1",
+          "      Lua: [checkpoint-break-probe] BEFORE count=1 after=0 token=keep-local-5c01",
+          "      Lua: [checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1",
+          "      Lua: [checkpoint-break-probe] STEP_READY seq=2",
+          "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=2 count=2 token=keep-local-5c01 config=5c02",
+          "      Lua: [checkpoint-break-probe] STEP_READY seq=3",
+          "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=3 count=3 token=keep-local-5c01 config=5c02",
+          "      Lua: [checkpoint-break-probe] STOP before=1 after=3 init=1",
+          "shutdown:start:preview-drain",
+          "shutdown:complete:preview-drain",
+          "shutdown:start:exports-drain",
+          "shutdown:complete:exports-drain",
+          "shutdown:start:match-drain",
+          "shutdown:complete:match-drain",
+          "shutdown:start:commands-drain",
+          "shutdown:complete:commands-drain",
+          "shutdown:start:ui-admission",
+          "shutdown:complete:ui-admission",
+          "shutdown:start:cancel-preparations",
+          "shutdown:complete:cancel-preparations",
+          "shutdown:start:theme-callbacks",
+          "shutdown:complete:theme-callbacks",
+          "shutdown:start:notifications",
+          "shutdown:complete:notifications",
+          "shutdown:start:viewer",
+          "shutdown:complete:viewer",
+          "shutdown:start:mcp",
+          "shutdown:complete:mcp",
+          "shutdown:start:hot-reload",
+          "shutdown:complete:hot-reload",
+          "shutdown:start:input-sessions",
+          "shutdown:complete:input-sessions",
+          "shutdown:start:devtools",
+          "shutdown:complete:devtools",
+          "shutdown:start:scheduler",
+          "shutdown:complete:scheduler",
+          "shutdown:start:dynamic-ui",
+          "shutdown:complete:dynamic-ui",
+          "shutdown:start:host-stop",
+          "shutdown:complete:host-stop",
+          "shutdown:start:container",
+          "shutdown:complete:container",
+          "shutdown:window-closed"
+        ]
+      },
+      "release": {
+        "config": "Release",
+        "node": "panel-ready",
+        "submissionSequence": 1,
+        "uiStatus": "已暂停于节点 panel-ready · 提交 #1",
+        "beforeWhilePaused": 1,
+        "afterWhilePaused": 0,
+        "initWhilePaused": 1,
+        "initFinal": 1,
+        "beforeFinal": 1,
+        "afterFinal": 1,
+        "stopFinal": 1,
+        "localsPreserved": true,
+        "uiExitCode": 0,
+        "hostExitCode": 0,
+        "highlights": [
+          {
+            "stage": "waiting",
+            "text": "未高亮 · 等待检查点",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#1",
+            "text": "已暂停 · panel-ready · #1",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "stepping#2",
+            "text": "未高亮 · 步进中",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#2",
+            "text": "已暂停 · panel-ready · #2",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "stepping#3",
+            "text": "未高亮 · 步进中",
+            "itemStatus": "inactive"
+          },
+          {
+            "stage": "paused#3",
+            "text": "已暂停 · panel-ready · #3",
+            "itemStatus": "highlighted"
+          },
+          {
+            "stage": "resumed",
+            "text": "未高亮 · 无已暂停检查点",
+            "itemStatus": "inactive"
+          }
+        ],
+        "checkpoints": [
+          {
+            "schemaVersion": 2,
+            "checkpointId": "d05cf9a9-e034-4852-8318-58fba84e0ed4",
+            "submissionSequence": 1,
+            "timestampUtc": "2026-12-06T03:35:02.9988591Z",
+            "installationId": "cb003cf36e60388a762b4bf1404203a96ccc233812e17886c8a95613f15fb6e0",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "7c780c44-f1a7-4047-853f-c3e595ecddac",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          },
+          {
+            "schemaVersion": 2,
+            "checkpointId": "c71cc50c-c2ce-4cb5-b3f2-97dd015d209c",
+            "submissionSequence": 2,
+            "timestampUtc": "2026-12-06T03:35:05.1518238Z",
+            "installationId": "cb003cf36e60388a762b4bf1404203a96ccc233812e17886c8a95613f15fb6e0",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "7c780c44-f1a7-4047-853f-c3e595ecddac",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          },
+          {
+            "schemaVersion": 2,
+            "checkpointId": "d0eb9b2e-20ba-47a3-b7f3-8e8912f544e0",
+            "submissionSequence": 3,
+            "timestampUtc": "2026-12-06T03:35:05.9948655Z",
+            "installationId": "cb003cf36e60388a762b4bf1404203a96ccc233812e17886c8a95613f15fb6e0",
+            "pluginId": "checkpoint_break_probe",
+            "pluginVersion": "1.0.0",
+            "contentHash": "6d97a158b329b8672dc7019ebc35431097f6395c29c2b4108633308213ff9bd8",
+            "sourceInstanceId": "7c780c44-f1a7-4047-853f-c3e595ecddac",
+            "sourceRunGeneration": 1,
+            "nodeId": "panel-ready",
+            "nodeStateVersion": 1,
+            "configRevision": 0,
+            "configHash": "2a5f2d9cc18d3869030852898d3bb8b2500286f45a27aeeb1735693e2e2dc3a9",
+            "state": {
+              "position": "after-panel-ready",
+              "ready": true
+            },
+            "completedActionIds": [
+              "panel-ready"
+            ]
+          }
+        ],
+        "probeLogs": [
+          "      Lua: [checkpoint-break-probe] INIT count=1",
+          "      Lua: [checkpoint-break-probe] BEFORE count=1 after=0 token=keep-local-5c01",
+          "      Lua: [checkpoint-break-probe] AFTER count=1 seq=1 token=keep-local-5c01 status=committed init=1",
+          "      Lua: [checkpoint-break-probe] STEP_READY seq=2",
+          "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=2 count=2 token=keep-local-5c01 config=5c02",
+          "      Lua: [checkpoint-break-probe] STEP_READY seq=3",
+          "      Lua: [checkpoint-break-probe] STEP_DELIVERED seq=3 count=3 token=keep-local-5c01 config=5c02",
+          "      Lua: [checkpoint-break-probe] STOP before=1 after=3 init=1",
+          "shutdown:start:preview-drain",
+          "shutdown:complete:preview-drain",
+          "shutdown:start:exports-drain",
+          "shutdown:complete:exports-drain",
+          "shutdown:start:match-drain",
+          "shutdown:complete:match-drain",
+          "shutdown:start:commands-drain",
+          "shutdown:complete:commands-drain",
+          "shutdown:start:ui-admission",
+          "shutdown:complete:ui-admission",
+          "shutdown:start:cancel-preparations",
+          "shutdown:complete:cancel-preparations",
+          "shutdown:start:theme-callbacks",
+          "shutdown:complete:theme-callbacks",
+          "shutdown:start:notifications",
+          "shutdown:complete:notifications",
+          "shutdown:start:viewer",
+          "shutdown:complete:viewer",
+          "shutdown:start:mcp",
+          "shutdown:complete:mcp",
+          "shutdown:start:hot-reload",
+          "shutdown:complete:hot-reload",
+          "shutdown:start:input-sessions",
+          "shutdown:complete:input-sessions",
+          "shutdown:start:devtools",
+          "shutdown:complete:devtools",
+          "shutdown:start:scheduler",
+          "shutdown:complete:scheduler",
+          "shutdown:start:dynamic-ui",
+          "shutdown:complete:dynamic-ui",
+          "shutdown:start:host-stop",
+          "shutdown:complete:host-stop",
+          "shutdown:start:container",
+          "shutdown:complete:container",
+          "shutdown:window-closed"
+        ]
+      }
+    },
+    "narrowWindowLayoutProbe": {
+      "passed": true,
+      "isolatedBuildProperty": "HighlightLayoutProbe=true (bin/layout-probe, obj/layout-probe, HIGHLIGHT_LAYOUT_PROBE)",
+      "firstFailureDebug": [
+        "FAIL: System.InvalidOperationException: Unexpected test ID lengths: 61, 64",
+        "   at Rug.UI.MainWindow.RunHighlightLayoutProbe() in F:\\Cardinal\\Rug\\Rug\\Rug.UI\\MainWindow.xaml.cs:line 554",
+        "   at Rug.UI.App.OnLaunched(LaunchActivatedEventArgs args) in F:\\Cardinal\\Rug\\Rug\\Rug.UI\\App.xaml.cs:line 246"
+      ],
+      "debug": [
+        "PASS theme=Light nodeLen=11 rootW=500.00 row=468.00 badge=182.67 nodeW=76.11 trimmed=False seqW=23.28 statusW=220.11 seqRightRow=170.61 seqRightBadge=170.61 seqText='· #2' uiaNameLen=22 itemStatus=highlighted",
+        "PASS theme=Light nodeLen=60 rootW=500.00 row=468.00 badge=464.00 nodeW=357.84 trimmed=True seqW=23.28 statusW=461.27 seqRightRow=451.94 seqRightBadge=451.94 seqText='· #2' uiaNameLen=71 itemStatus=highlighted",
+        "PASS theme=Light nodeLen=64 rootW=500.00 row=468.00 badge=466.67 nodeW=360.26 trimmed=True seqW=23.28 statusW=461.77 seqRightRow=454.61 seqRightBadge=454.61 seqText='· #2' uiaNameLen=75 itemStatus=highlighted",
+        "CLEAR theme=Light badge=174.00 seqVis=Collapsed itemStatus=inactive",
+        "PASS theme=Dark nodeLen=11 rootW=500.00 row=468.00 badge=182.67 nodeW=76.11 trimmed=False seqW=23.28 statusW=220.11 seqRightRow=170.61 seqRightBadge=170.61 seqText='· #2' uiaNameLen=22 itemStatus=highlighted",
+        "PASS theme=Dark nodeLen=60 rootW=500.00 row=468.00 badge=464.00 nodeW=357.84 trimmed=True seqW=23.28 statusW=461.27 seqRightRow=451.94 seqRightBadge=451.94 seqText='· #2' uiaNameLen=71 itemStatus=highlighted",
+        "PASS theme=Dark nodeLen=64 rootW=500.00 row=468.00 badge=466.67 nodeW=360.26 trimmed=True seqW=23.28 statusW=461.77 seqRightRow=454.61 seqRightBadge=454.61 seqText='· #2' uiaNameLen=75 itemStatus=highlighted",
+        "CLEAR theme=Dark badge=174.00 seqVis=Collapsed itemStatus=inactive"
+      ],
+      "release": [
+        "PASS theme=Light nodeLen=11 rootW=500.00 row=468.00 badge=182.67 nodeW=76.11 trimmed=False seqW=23.28 statusW=220.11 seqRightRow=170.61 seqRightBadge=170.61 seqText='· #2' uiaNameLen=22 itemStatus=highlighted",
+        "PASS theme=Light nodeLen=60 rootW=500.00 row=468.00 badge=464.00 nodeW=357.84 trimmed=True seqW=23.28 statusW=461.27 seqRightRow=451.94 seqRightBadge=451.94 seqText='· #2' uiaNameLen=71 itemStatus=highlighted",
+        "PASS theme=Light nodeLen=64 rootW=500.00 row=468.00 badge=466.67 nodeW=360.26 trimmed=True seqW=23.28 statusW=461.77 seqRightRow=454.61 seqRightBadge=454.61 seqText='· #2' uiaNameLen=75 itemStatus=highlighted",
+        "CLEAR theme=Light badge=174.00 seqVis=Collapsed itemStatus=inactive",
+        "PASS theme=Dark nodeLen=11 rootW=500.00 row=468.00 badge=182.67 nodeW=76.11 trimmed=False seqW=23.28 statusW=220.11 seqRightRow=170.61 seqRightBadge=170.61 seqText='· #2' uiaNameLen=22 itemStatus=highlighted",
+        "PASS theme=Dark nodeLen=60 rootW=500.00 row=468.00 badge=464.00 nodeW=357.84 trimmed=True seqW=23.28 statusW=461.27 seqRightRow=451.94 seqRightBadge=451.94 seqText='· #2' uiaNameLen=71 itemStatus=highlighted",
+        "PASS theme=Dark nodeLen=64 rootW=500.00 row=468.00 badge=466.67 nodeW=360.26 trimmed=True seqW=23.28 statusW=461.77 seqRightRow=454.61 seqRightBadge=454.61 seqText='· #2' uiaNameLen=75 itemStatus=highlighted",
+        "CLEAR theme=Dark badge=174.00 seqVis=Collapsed itemStatus=inactive"
+      ]
+    },
+    "productionProbeIsolation": {
+      "passed": true,
+      "debug": [
+        "PROD_ISOLATION_PASS config=Debug",
+        "prodDllHasEnv=False prodDllHasMethod=False",
+        "isoDllHasEnv=True isoDllHasMethod=True",
+        "mainWindowHwnd=1511654 gotRect=True windowPx=1920x1025",
+        "stayedRunningAfter2500ms=True postedWmClose=True exitCode=0",
+        "sentinelPath=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\prod-ignore-probe-Debug.sentinel",
+        "sentinelUnchanged=True sha256=dab6cc01bb31179094a8beb945b5b715ae679507fcb27d1304849cb8504cd235 lastWriteUtc=2026-12-07T08:33:04.8334018Z"
+      ],
+      "release": [
+        "PROD_ISOLATION_PASS config=Release",
+        "prodDllHasEnv=False prodDllHasMethod=False",
+        "isoDllHasEnv=True isoDllHasMethod=True",
+        "mainWindowHwnd=2624820 gotRect=True windowPx=1920x1025",
+        "stayedRunningAfter2500ms=True postedWmClose=True exitCode=0",
+        "sentinelPath=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\prod-ignore-probe-Release.sentinel",
+        "sentinelUnchanged=True sha256=7a7e3dfe2c9fa63f9a39dabf4aae2f39cd2de15c1e3535828bfb5f7b8f259ba3 lastWriteUtc=2026-12-07T08:33:13.6560951Z"
+      ]
+    },
+    "publishGuard": {
+      "passed": true,
+      "errorCode": "RUG5C03",
+      "originalReproDebug": [
+        "Debug probe-fresh env=True method=True sha256=DD4F595B7487B2EF935F3DE8D94548B45F2FB6F8F96FB5881A7F0569A28CA90F dllMtime=2026-12-07T08:40:33.6508003Z",
+        "Debug prior-formal-release env=False method=False sha256=AAF229D83E56EA8E083C91DF79700426D2402C017083BF363E78595B0C897314 dllMtime=2026-12-07T08:40:48.8641242Z",
+        "Debug same-destination-after-newer-probe env=True method=True sha256=8FA5245E6537D89EB63B67CC7A9187AF5CC7E17B366845E47C4017F4BE822FBF dllMtime=2026-12-07T08:42:16.2376577Z",
+        "Debug formal-after-probe-fresh-destination env=False method=False sha256=AAF229D83E56EA8E083C91DF79700426D2402C017083BF363E78595B0C897314 dllMtime=2026-12-07T08:40:48.8641242Z"
+      ],
+      "originalReproRelease": [
+        "Release probe-fresh env=True method=True sha256=82D9495241F902CB26E87C085528E0F091C312550F608DA2493C23719AD30C33 dllMtime=2026-12-07T08:40:35.1171481Z",
+        "Release prior-formal-release env=False method=False sha256=20AE71882EF77E42D820111325AB02DE6D4758F229D52684103428AA92F54744 dllMtime=2026-12-07T08:40:51.6556448Z",
+        "Release same-destination-after-newer-probe env=True method=True sha256=364536A3B4DE8AB63076F5948BF5C42FC3CA5A41EAE1FCBB9F5285C75D147161 dllMtime=2026-12-07T08:42:17.8301948Z",
+        "Release formal-after-probe-fresh-destination env=False method=False sha256=20AE71882EF77E42D820111325AB02DE6D4758F229D52684103428AA92F54744 dllMtime=2026-12-07T08:40:51.6556448Z"
+      ],
+      "directMsbuildReproDebug": [
+        "Debug direct MSBuild rejected but wrote files=521 dllPresent=True probeEnv=True probeMethod=True"
+      ],
+      "directMsbuildReproRelease": [
+        "Release direct MSBuild rejected but wrote files=519 dllPresent=True probeEnv=True probeMethod=True"
+      ],
+      "publishOnlyReproDebug": [
+        "Debug ClickOnce files=296 probeEnv=True probeMethod=True sha256=1EEA8B8A57BEE0D1F94BA9A760FBF74E486B88B1B041A8148AE7AD432F19A03D file=F:\\Cardinal\\Rug\\Rug\\artifacts\\review-5c03-34c10ed\\Debug-ClickOnce-out\\Application Files\\Rug.UI_1_0_0_0\\Rug.UI.dll"
+      ],
+      "publishOnlyReproRelease": [
+        "Release ClickOnce files=294 probeEnv=True probeMethod=True sha256=BDAAF2869B3C623B37ECC053E1D129E890BC5E79E09947CE9EC29A71B54B7706 file=F:\\Cardinal\\Rug\\Rug\\artifacts\\review-5c03-34c10ed\\Release-ClickOnce-out\\Application Files\\Rug.UI_1_0_0_0\\Rug.UI.dll"
+      ],
+      "debug": [
+        "=== PUBLISH GUARD VERIFICATION config=Debug ===",
+        "STEP1_FORMAL_PUBLISH cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Debug\" exitCode=0",
+        "STEP1_BEFORE_STATE dllSha256=b78c91cf7421a9d6fa4805a74f8157ac8f7f8c61404db90df5d2ba4f961d8cfd dllMtime=2026-12-07T09:23:48.6101415Z env=False method=False fileCount=522 manifestSha256=37854904c0a90ce0eb69e4c6d30b33943f22b9c6a6d3fe880a949ac37935e9f9",
+        "STEP2_PROBE_BUILD cmd=\"dotnet build F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -p:HighlightLayoutProbe=true --no-incremental\" exitCode=0",
+        "STEP2_PROBE_DLL dllSha256=d948a9d039d53e5ce36a2eee39cee62ca9d383d90d6cbdd29ce70ece1ccf242b env=True method=True",
+        "STEP3_PROBE_PUBLISH_NOBUILD_SAME_DEST cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -p:HighlightLayoutProbe=true --no-build -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Debug\" exitCode=1 hasCode=True hasExpectedMsg=True",
+        "STEP3_AFTER_STATE dllSha256=b78c91cf7421a9d6fa4805a74f8157ac8f7f8c61404db90df5d2ba4f961d8cfd dllMtime=2026-12-07T09:23:48.6101415Z fileCount=522 manifestSha256=37854904c0a90ce0eb69e4c6d30b33943f22b9c6a6d3fe880a949ac37935e9f9 unchanged=True",
+        "STEP4A_PROBE_PUBLISH_WITH_O cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-fresh-Debug\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
+        "STEP4B_PROBE_PUBLISH_DEFAULT_PROFILE cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 -p:HighlightLayoutProbe=true\" exitCode=1 hasCode=True hasExpectedMsg=True",
+        "STEP4C1_DIRECT_MSBUILD_PUBLISH_NOBUILD_FRESH cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -p:NoBuild=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-direct-msbuild-Debug\\\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
+        "STEP4C2_DIRECT_MSBUILD_PUBLISH_NOBUILD_SAME_DEST cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -p:NoBuild=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Debug\\\" exitCode=1 hasCode=True hasExpectedMsg=True unchanged=True",
+        "STEP4C3_DIRECT_MSBUILD_PUBLISH_WITH_BUILD_FRESH cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-direct-msbuild-build-Debug\\\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
+        "STEP4D_DIRECT_MSBUILD_PUBLISHONLY cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:PublishOnly -p:Configuration=Debug -p:Platform=x64 -p:HighlightLayoutProbe=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-publishonly-dir-Debug\\ -p:PublishUrl=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-publishonly-url-Debug\\\" exitCode=1 hasCode=True hasExpectedMsg=True publishDirCreated=False publishUrlCreated=False",
+        "STEP5_FORMAL_PUBLISH_NOBUILD_AFTER_PROBE cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x64 --no-build -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\formal-after-probe-Debug\" exitCode=0",
+        "STEP5_FORMAL_AFTER_PROBE_STATE dllSha256=b78c91cf7421a9d6fa4805a74f8157ac8f7f8c61404db90df5d2ba4f961d8cfd env=False method=False fileCount=521 matchesStep1Sha=True",
+        "PUBLISH_GUARD_PASS config=Debug"
+      ],
+      "release": [
+        "=== PUBLISH GUARD VERIFICATION config=Release ===",
+        "STEP1_FORMAL_PUBLISH cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Release\" exitCode=0",
+        "STEP1_BEFORE_STATE dllSha256=a3194cbc31ee4a8b72cef926088662a120ee769e55f1d8e9c396f2e0d7b41ed3 dllMtime=2026-12-07T09:24:34.5850159Z env=False method=False fileCount=520 manifestSha256=0dc85672eee79610793933f812712b4d63a54bec3e62cbc7bbdc909cf36480cb",
+        "STEP2_PROBE_BUILD cmd=\"dotnet build F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -p:HighlightLayoutProbe=true --no-incremental\" exitCode=0",
+        "STEP2_PROBE_DLL dllSha256=b1b32a6102c78e199d8cde5c4bd6fdc91e3292537bcb22b3c6636ad404f45b67 env=True method=True",
+        "STEP3_PROBE_PUBLISH_NOBUILD_SAME_DEST cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -p:HighlightLayoutProbe=true --no-build -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Release\" exitCode=1 hasCode=True hasExpectedMsg=True",
+        "STEP3_AFTER_STATE dllSha256=a3194cbc31ee4a8b72cef926088662a120ee769e55f1d8e9c396f2e0d7b41ed3 dllMtime=2026-12-07T09:24:34.5850159Z fileCount=520 manifestSha256=0dc85672eee79610793933f812712b4d63a54bec3e62cbc7bbdc909cf36480cb unchanged=True",
+        "STEP4A_PROBE_PUBLISH_WITH_O cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -p:HighlightLayoutProbe=true -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-fresh-Release\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
+        "STEP4B_PROBE_PUBLISH_DEFAULT_PROFILE cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 -p:HighlightLayoutProbe=true\" exitCode=1 hasCode=True hasExpectedMsg=True",
+        "STEP4C1_DIRECT_MSBUILD_PUBLISH_NOBUILD_FRESH cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Release -p:Platform=x64 -p:HighlightLayoutProbe=true -p:NoBuild=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-direct-msbuild-Release\\\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
+        "STEP4C2_DIRECT_MSBUILD_PUBLISH_NOBUILD_SAME_DEST cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Release -p:Platform=x64 -p:HighlightLayoutProbe=true -p:NoBuild=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\same-dest-Release\\\" exitCode=1 hasCode=True hasExpectedMsg=True unchanged=True",
+        "STEP4C3_DIRECT_MSBUILD_PUBLISH_WITH_BUILD_FRESH cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:Publish -p:Configuration=Release -p:Platform=x64 -p:HighlightLayoutProbe=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-direct-msbuild-build-Release\\\" exitCode=1 hasCode=True hasExpectedMsg=True outputDirCreated=False",
+        "STEP4D_DIRECT_MSBUILD_PUBLISHONLY cmd=\"dotnet msbuild F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -t:PublishOnly -p:Configuration=Release -p:Platform=x64 -p:HighlightLayoutProbe=true -p:PublishDir=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-publishonly-dir-Release\\ -p:PublishUrl=F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\blocked-publishonly-url-Release\\\" exitCode=1 hasCode=True hasExpectedMsg=True publishDirCreated=False publishUrlCreated=False",
+        "STEP5_FORMAL_PUBLISH_NOBUILD_AFTER_PROBE cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Release -p:Platform=x64 --no-build -o F:\\Cardinal\\Rug\\Rug\\artifacts\\5c03-evidence\\publish-guard\\formal-after-probe-Release\" exitCode=0",
+        "STEP5_FORMAL_AFTER_PROBE_STATE dllSha256=a3194cbc31ee4a8b72cef926088662a120ee769e55f1d8e9c396f2e0d7b41ed3 env=False method=False fileCount=519 matchesStep1Sha=True",
+        "PUBLISH_GUARD_PASS config=Release"
+      ],
+      "platforms": [
+        "=== PUBLISH GUARD PROFILE CHECK (x86 / arm64) ===",
+        "PROFILE_CHECK platform=x86 cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=x86 -p:HighlightLayoutProbe=true --no-build\" exitCode=1 hasCode=True hasExpectedMsg=True",
+        "PROFILE_CHECK platform=arm64 cmd=\"dotnet publish F:\\Cardinal\\Rug\\Rug\\Rug.UI\\Rug.UI.csproj -c Debug -p:Platform=arm64 -p:HighlightLayoutProbe=true --no-build\" exitCode=1 hasCode=True hasExpectedMsg=True",
+        "PUBLISH_GUARD_PROFILES_PASS platforms=x86,arm64"
+      ]
+    },
+    "notRun": [
+      "Manual human takeover acceptance (desktop live check used automated UIA over isolated green RecoveryDiagnosticWindow on a single-monitor 150% DPI host 3840x2160).",
+      "External application / VLM / target business input / multi-monitor DPI switch during an active checkpoint pause."
+    ],
+    "artifacts": [
+      {
+        "path": "artifacts/review-5c03-28a527d/Debug-publish-repro.log",
+        "sizeBytes": 661,
+        "sha256": "7b158b7fe0ad96b1e3aed9dd28907941cc651c84ebadc30d008a4089f1117132"
+      },
+      {
+        "path": "artifacts/review-5c03-28a527d/Release-publish-repro.log",
+        "sizeBytes": 669,
+        "sha256": "31bf13cdd5db6c076dbb1b0c20419ab48d058a0c38b4da2411cd29413854b146"
+      },
+      {
+        "path": "artifacts/review-5c03-4e0769d/Debug-direct-msbuild-files.log",
+        "sizeBytes": 98,
+        "sha256": "f6aa9d01959b185fbe62cf8f1293f888bab7b62b6118c3f091e5136dc1076a1c"
+      },
+      {
+        "path": "artifacts/review-5c03-4e0769d/Release-direct-msbuild-files.log",
+        "sizeBytes": 100,
+        "sha256": "dba3de8703bca39b2f9cf7b87ab0cd4fad240e03089f8be2f923128d7ee345db"
+      },
+      {
+        "path": "artifacts/review-5c03-34c10ed/Debug-PublishOnly-assembly.log",
+        "sizeBytes": 249,
+        "sha256": "cba751120d6a60f2c42accde9af4bf1fdf285a020f60f7a83e0d13da3abacd17"
+      },
+      {
+        "path": "artifacts/review-5c03-34c10ed/Release-PublishOnly-assembly.log",
+        "sizeBytes": 253,
+        "sha256": "4a4e2c99d6622602fa85a9ac2377b2fabc44ea1e1f2f0ddfa4190d5ca8ee7a2c"
+      },
+      {
+        "path": "artifacts/5c03-evidence/publish-guard-Debug.log",
+        "sizeBytes": 3778,
+        "sha256": "182b8e6ec814ef01e28451a01d74cac6623d7eaae16c347f557f87e0e38709c8"
+      },
+      {
+        "path": "artifacts/5c03-evidence/publish-guard-Release.log",
+        "sizeBytes": 3820,
+        "sha256": "c49116ed9d437f0bebccac1e3f2bb28d58816b528506d8e3b7c26dda277ae185"
+      },
+      {
+        "path": "artifacts/5c03-evidence/publish-guard-platforms.log",
+        "sizeBytes": 498,
+        "sha256": "8520853973a42982b0e14d47c6fa5db9533d73e76a78cf90b5c1efdb3f58f3fb"
+      },
+      {
+        "path": "artifacts/5c03-evidence/prod-env-isolation-Debug.log",
+        "sizeBytes": 457,
+        "sha256": "985a0b2e092ff3655ddfa9dda591f60002f200503632419bbefb29e2262737b1"
+      },
+      {
+        "path": "artifacts/5c03-evidence/prod-env-isolation-Release.log",
+        "sizeBytes": 461,
+        "sha256": "75f85537adbc0156a421947cfda0efb2e12d12f6182e421c78648ff9d7c467d2"
+      },
+      {
+        "path": "artifacts/5c03-evidence/layout-probe-Debug-first-failure.log",
+        "sizeBytes": 297,
+        "sha256": "90e284cd190b50c53e95ed6c9966bb179e0f686486e45c6a632d1b7d78da245a"
+      },
+      {
+        "path": "artifacts/5c03-evidence/layout-probe-Debug.log",
+        "sizeBytes": 1401,
+        "sha256": "533de6cb42bd68d177bf748298d5d36fc606eccd8048daa8b1c3be8345364af3"
+      },
+      {
+        "path": "artifacts/5c03-evidence/layout-probe-Release.log",
+        "sizeBytes": 1401,
+        "sha256": "533de6cb42bd68d177bf748298d5d36fc606eccd8048daa8b1c3be8345364af3"
+      },
+      {
+        "path": "artifacts/5c03-evidence/ui-tests-debug.log",
+        "sizeBytes": 3957,
+        "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
+      },
+      {
+        "path": "artifacts/5c03-evidence/ui-tests-release.log",
+        "sizeBytes": 3957,
+        "sha256": "7ac7e09550a2810f4e872e37f5fced6618c3873df19f967195d2b8a2e8c6e188"
+      },
+      {
+        "path": "artifacts/5c03-evidence/checkpoint-step-tests-debug.log",
+        "sizeBytes": 267,
+        "sha256": "ddadf101f620a575d8222f9f8937be13c06247a79be687eb787e25fb54313fc0"
+      },
+      {
+        "path": "artifacts/5c03-evidence/checkpoint-step-tests-release.log",
+        "sizeBytes": 267,
+        "sha256": "ddadf101f620a575d8222f9f8937be13c06247a79be687eb787e25fb54313fc0"
+      },
+      {
+        "path": "artifacts/5c03-evidence/checkpoint-break-tests-debug.log",
+        "sizeBytes": 1778,
+        "sha256": "5e241d2b4519921366128b4f1762c436fd14b5369b0bd3e74132863852308d5e"
+      },
+      {
+        "path": "artifacts/5c03-evidence/checkpoint-break-tests-release.log",
+        "sizeBytes": 1778,
+        "sha256": "5e241d2b4519921366128b4f1762c436fd14b5369b0bd3e74132863852308d5e"
+      },
+      {
+        "path": "artifacts/5c03-evidence/checkpoint-tests-debug.log",
+        "sizeBytes": 6116,
+        "sha256": "59c6cde2e4a36fe8536937949d3e7b9c6423f3e38798e80851d5b59671f266de"
+      },
+      {
+        "path": "artifacts/5c03-evidence/checkpoint-tests-release.log",
+        "sizeBytes": 6116,
+        "sha256": "59c6cde2e4a36fe8536937949d3e7b9c6423f3e38798e80851d5b59671f266de"
+      },
+      {
+        "path": "artifacts/5c03-evidence/checkpoint-restore-tests-debug.log",
+        "sizeBytes": 1937,
+        "sha256": "141f63fb7c0e40b33c977676a6574765b3d1f096d354b62dfc0581b4fc726dcf"
+      },
+      {
+        "path": "artifacts/5c03-evidence/checkpoint-restore-tests-release.log",
+        "sizeBytes": 1937,
+        "sha256": "141f63fb7c0e40b33c977676a6574765b3d1f096d354b62dfc0581b4fc726dcf"
+      },
+      {
+        "path": "artifacts/5c03-evidence/lifecycle-tests-debug.log",
+        "sizeBytes": 1126,
+        "sha256": "2dac80f1b7303ff18782b4f4d16c892c9da5f4ebc92112a88f36456a1b07c049"
+      },
+      {
+        "path": "artifacts/5c03-evidence/lifecycle-tests-release.log",
+        "sizeBytes": 1126,
+        "sha256": "2dac80f1b7303ff18782b4f4d16c892c9da5f4ebc92112a88f36456a1b07c049"
+      },
+      {
+        "path": "artifacts/5c03-evidence/runtime-update-tests-debug.log",
+        "sizeBytes": 657,
+        "sha256": "ef7f030cfe11889b0418c5e3f7eca12ce98ea1d554efb302d251821e037e5bb5"
+      },
+      {
+        "path": "artifacts/5c03-evidence/runtime-update-tests-release.log",
+        "sizeBytes": 657,
+        "sha256": "ef7f030cfe11889b0418c5e3f7eca12ce98ea1d554efb302d251821e037e5bb5"
+      },
+      {
+        "path": "artifacts/5c03-evidence/runtime-switch-tests-debug.log",
+        "sizeBytes": 1950,
+        "sha256": "4c50c5c1f7d07a8f886a761974115fd11695cdbd78c0a8478cff811ee9ec20d3"
+      },
+      {
+        "path": "artifacts/5c03-evidence/runtime-switch-tests-release.log",
+        "sizeBytes": 1950,
+        "sha256": "4c50c5c1f7d07a8f886a761974115fd11695cdbd78c0a8478cff811ee9ec20d3"
+      },
+      {
+        "path": "artifacts/5c03-evidence/plugin-update-tests-debug.log",
+        "sizeBytes": 178,
+        "sha256": "13cc0a586f890e2f7beb525f5e4933617ea45c4f8e23b4bde6db024da7a961f5"
+      },
+      {
+        "path": "artifacts/5c03-evidence/plugin-update-tests-release.log",
+        "sizeBytes": 178,
+        "sha256": "13cc0a586f890e2f7beb525f5e4933617ea45c4f8e23b4bde6db024da7a961f5"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-1/Debug/acceptance.log",
+        "sizeBytes": 2002,
+        "sha256": "de424c992f57694d9c8653a9a1bb61084b2055d9c8ee7bc94b8a45cb89edb0e3"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-1/Debug/result.json",
+        "sizeBytes": 6096,
+        "sha256": "fd2b4a4eafc565c04fe892bd03d6c8c48188161dfa070b194a0efc8bb49bee3c"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-1/Debug/host.log",
+        "sizeBytes": 5605,
+        "sha256": "96829269b5382ce1830f93f692d384fd6ce4bd956c9e514919bb0bb18920278a"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-1/Release/acceptance.log",
+        "sizeBytes": 2010,
+        "sha256": "c55dd1d9c1f9839c39f91ee3c49977b164138ea2b26a486b20f6c99505d3a393"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-1/Release/result.json",
+        "sizeBytes": 6097,
+        "sha256": "be37059ee3b01f37d8a731f1ad67ce3cf4c218df700837c597a50228abca8a30"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-1/Release/host.log",
+        "sizeBytes": 5605,
+        "sha256": "67a9bcf53d7600228d897b69432451bd4c27572850d50ca350687bedcacfc9c8"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-2/Debug/acceptance.log",
+        "sizeBytes": 2003,
+        "sha256": "ccf5f24fae818232e0b2e1a1f1d088498458e9431fd865d1498d1f3c327e3b81"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-2/Debug/result.json",
+        "sizeBytes": 6096,
+        "sha256": "2a12280090c1623ed60236406682d3c8b60e8585c503b48879c29a53ec70f92c"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-2/Debug/host.log",
+        "sizeBytes": 5605,
+        "sha256": "198bb8a14e96bf243bc8a67ea87f07bd8975138e2467293f745a5456d6117ee9"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-2/Release/acceptance.log",
+        "sizeBytes": 2011,
+        "sha256": "606c795f50befa6832b29836f40184461ed20935c4932f7b994fbc7690474e32"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-2/Release/result.json",
+        "sizeBytes": 6098,
+        "sha256": "8824c0c585a7cae66326c43e8402b0ce45ab7119d780aad54226c389219fa9ac"
+      },
+      {
+        "path": "artifacts/5c03-evidence/live/run-2/Release/host.log",
+        "sizeBytes": 5605,
+        "sha256": "60ae32e5ae0a185200b50f398bc24d420b3c2089653f5e31fb86a02c74e4ddc9"
+      }
+    ]
+  }
+}

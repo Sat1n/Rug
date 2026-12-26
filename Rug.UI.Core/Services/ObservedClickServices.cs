@@ -18,7 +18,10 @@ public sealed class ObservedClickServices
     private readonly IReadOnlyDictionary<string,ObservedClickPolicy> _policies;
     public ObservedClickServices(IEnumerable<ObservedClickPolicy>? policies = null, IObservedInputEnvironment? environment = null)
     {
-        var items=(policies??[new ObservedClickPolicy()]).ToArray();
+        var items=(policies??[
+            new ObservedClickPolicy(),
+            new ObservedClickPolicy("roi-consistency-sendinput-v1", MaxAgeMs: 1000, Radius: 8, MaxChannelDifference: 16, MaxMeanDifference: 8, VerificationTimeoutMs: 750)
+        ]).ToArray();
         if(items.Length is <1 or >16 || items.Select(p=>p.Id).Distinct().Count()!=items.Length || items.Any(p=>
             p.Id is not {Length: >0 and <=64} || p.MaxAgeMs is <1 or >2000 || p.Radius is <1 or >32 ||
             p.MaxChannelDifference is <0 or >32 || !double.IsFinite(p.MaxMeanDifference) || p.MaxMeanDifference is <0 or >8 ||
@@ -49,6 +52,7 @@ internal sealed class ObservedClickTransaction : IDisposable
     private readonly Action _demandCapture;
     private readonly Action<Action>? _commitSideEffect;
     private readonly List<ObservedValidationFrame> _validations=[];
+    private readonly (int MinX, int MinY, int MaxX, int MaxY)? _guardClientRegion;
     private string? _verificationStage;
     private int _candidateNumber;
     internal PointInt Point { get; }
@@ -83,6 +87,38 @@ internal sealed class ObservedClickTransaction : IDisposable
         if(request.Mode==InputDeliveryMode.Win32PostMessage && (cx>short.MaxValue || cy>short.MaxValue))
             throw new ObservedClickException(ObservedClickReason.CoordinateInvalid); // LPARAM mouse coordinates are signed 16-bit.
         Point=new(cx,cy);
+        if(request.GuardRegion is { } gr)
+        {
+            static bool IsWhole(double v) => double.IsFinite(v) && Math.Truncate(v)==v && v>=int.MinValue && v<=int.MaxValue;
+            if(!IsWhole(gr.X)||!IsWhole(gr.Y)||!IsWhole(gr.Width)||!IsWhole(gr.Height)||
+                gr.X<0||gr.Y<0||gr.Width<1||gr.Height<1)
+                throw new ObservedClickException(ObservedClickReason.CoordinateInvalid);
+            double gx1=gr.X,gy1=gr.Y,gx2=gr.X+gr.Width-1,gy2=gr.Y+gr.Height-1;
+            if(!double.IsFinite(gx2)||!double.IsFinite(gy2))
+                throw new ObservedClickException(ObservedClickReason.CoordinateInvalid);
+            if(request.CoordinateSpace=="roi-local-pixels")
+            {
+                if(source.Observation.Processing is not { } p ||
+                    !new PixelRegion(0,0,p.InputWidth,p.InputHeight).Contains(gx1,gy1) ||
+                    !new PixelRegion(0,0,p.InputWidth,p.InputHeight).Contains(gx2,gy2))
+                    throw new ObservedClickException(ObservedClickReason.CoordinateInvalid);
+                gx1=gx1*p.ScaleX+p.OffsetX;gy1=gy1*p.ScaleY+p.OffsetY;
+                gx2=gx2*p.ScaleX+p.OffsetX;gy2=gy2*p.ScaleY+p.OffsetY;
+            }
+            if(request.CoordinateSpace=="client-physical-pixels")
+            {
+                var inv=transform.Inverse();
+                if(!inv.TryMap(gx1,gy1,out gx1,out gy1)||!inv.TryMap(gx2,gy2,out gx2,out gy2))
+                    throw new ObservedClickException(ObservedClickReason.CoordinateInvalid);
+            }
+            if(!transform.TryMapPixel(gx1,gy1,out int cgx1,out int cgy1)||
+                !transform.TryMapPixel(gx2,gy2,out int cgx2,out int cgy2))
+                throw new ObservedClickException(ObservedClickReason.CoordinateInvalid);
+            int minX=Math.Min(cgx1,cgx2),maxX=Math.Max(cgx1,cgx2),minY=Math.Min(cgy1,cgy2),maxY=Math.Max(cgy1,cgy2);
+            if(minX<0||minY<0||maxX>=geometry.ClientWidth||maxY>=geometry.ClientHeight)
+                throw new ObservedClickException(ObservedClickReason.CoordinateInvalid);
+            _guardClientRegion=(minX,minY,maxX,maxY);
+        }
     }
     internal ObservedClickResult Result(string status, string reason) => new(status,reason,_source.Observation.ObservationId,
         _source.Observation.FrameId,Point,_policy.Id,Array.AsReadOnly(_validations.ToArray()));
@@ -293,9 +329,16 @@ internal sealed class ObservedClickTransaction : IDisposable
     {
         var first=source.CaptureFacts!.Geometry.ImageToClient!.Inverse();
         var second=fresh.CaptureFacts!.Geometry.ImageToClient!.Inverse();
+        CompareRegion(source,fresh,first,second,Point.X-_policy.Radius,Point.Y-_policy.Radius,Point.X+_policy.Radius,Point.Y+_policy.Radius);
+        if(_guardClientRegion is { } gr)
+            CompareRegion(source,fresh,first,second,gr.MinX,gr.MinY,gr.MaxX,gr.MaxY);
+    }
+    private void CompareRegion(CapturedFrame source, CapturedFrame fresh, PixelTransform first, PixelTransform second,
+        int minX, int minY, int maxX, int maxY)
+    {
         long difference=0,count=0;
-        for(int y=Point.Y-_policy.Radius;y<=Point.Y+_policy.Radius;y++)
-        for(int x=Point.X-_policy.Radius;x<=Point.X+_policy.Radius;x++)
+        for(int y=minY;y<=maxY;y++)
+        for(int x=minX;x<=maxX;x++)
         {
             if(!first.TryMapPixel(x,y,out int sx,out int sy) || !second.TryMapPixel(x,y,out int fx,out int fy) ||
                 sx<0 || sy<0 || sx>=source.Width || sy>=source.Height || fx<0 || fy<0 || fx>=fresh.Width || fy>=fresh.Height)
@@ -308,7 +351,7 @@ internal sealed class ObservedClickTransaction : IDisposable
                 difference+=d;count++;
             }
         }
-        if((double)difference/count>_policy.MaxMeanDifference) throw new ObservedClickException(ObservedClickReason.SceneChanged);
+        if(count==0 || (double)difference/count>_policy.MaxMeanDifference) throw new ObservedClickException(ObservedClickReason.SceneChanged);
     }
     public void Dispose() => _source.Dispose();
 }

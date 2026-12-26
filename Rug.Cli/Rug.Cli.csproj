@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>rug</AssemblyName>
+    <RootNamespace>Rug.Cli</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rug.Cli.Tests" />
+    <ProjectReference Include="../Rug.UI.Core/Rug.UI.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <RugRequireNativeRuntime>true</RugRequireNativeRuntime>
+  </PropertyGroup>
+  <Import Project="..\Rug.Core\Rug.NativeDeps.targets" />
+</Project>

@@ -53,6 +53,7 @@ public sealed partial class MainWindow
                 }) + $" · {snapshot.Instances.Count(p => p.Frozen)}/{snapshot.Instances.Count} 实例已冻结" +
                 (snapshot.Instances.Count == 0 ? "" : " · " + string.Join(" / ", snapshot.Instances.Select(p =>
                     p.Identity.InstanceId.ToString("N")[..8] + ":" + (p.Replacement is { } replacement ? "→"+replacement.InstanceId.ToString("N")[..8]+" g"+replacement.RunGeneration : p.Frozen ? p.Checkpoint?.NodeId + "#" + p.Checkpoint?.SubmissionSequence : !active ? "冻结已释放" : p.Checkpoint is null ? "等待节点" : "节点已保存，等待排空"))));
+            RefreshLifecycle();
         }
         catch (Exception error) { if (_activePlugin == plugin) RuntimeUpdateStatus.Text = "更新准备查询失败 · " + error.Message; }
     }
