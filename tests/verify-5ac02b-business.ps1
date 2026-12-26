@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$ZipPath = '',
+    [string]$ExpectedZipSha = '',
     [string]$RunName = ''
 )
 
@@ -109,11 +110,14 @@ public static class Rug5Ac02bNative {
 "@
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace($ZipPath)) {
+if ([string]::IsNullOrWhiteSpace($ZipPath) -and [string]::IsNullOrWhiteSpace($ExpectedZipSha)) {
     $ZipPath = Join-Path $repoRoot 'artifacts\releases\1.0.0-c31d24b-win-x64\Rug-1.0.0-win-x64.zip'
+    $ExpectedZipSha = '8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396'
+} elseif ([string]::IsNullOrWhiteSpace($ZipPath) -or [string]::IsNullOrWhiteSpace($ExpectedZipSha)) {
+    throw 'When specifying a custom candidate release, BOTH -ZipPath and -ExpectedZipSha must be provided (no silent fallback to historical ZIP).'
 }
 $ZipPath = [System.IO.Path]::GetFullPath($ZipPath)
-$expectedZipSha = '8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396'
+$expectedZipSha = $ExpectedZipSha.Trim().ToLowerInvariant()
 if (-not [System.IO.File]::Exists($ZipPath)) { throw "Release ZIP not found: $ZipPath" }
 
 function Get-Sha256Lower([string]$Path) {
@@ -838,9 +842,9 @@ try {
     }
     [System.IO.File]::WriteAllText((Join-Path $runRoot 'run-meta.json'), ($metaObj | ConvertTo-Json -Depth 4) + "`n", $utf8NoBom)
 
-    # Immediately run standalone offline verifier using the extracted bundled cli\rug.exe!
+    # Immediately run standalone offline verifier using the exact same candidate package identity & extracted bundled cli\rug.exe!
     $offlineScript = Join-Path $PSScriptRoot 'verify-5ac02b-offline.ps1'
-    & 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -NonInteractive -File $offlineScript -RunDir $runRoot -CliExe $cliExe
+    & 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -NonInteractive -File $offlineScript -RunDir $runRoot -CliExe $cliExe -ZipPath $ZipPath -ExpectedZipSha $expectedZipSha
     if ($LASTEXITCODE -ne 0) { throw "Offline evidence verification failed (exit=$LASTEXITCODE)" }
     Write-Output '5-AC-02B LIVE BUSINESS ACCEPTANCE PASS'
 } finally {

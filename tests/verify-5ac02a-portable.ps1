@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$ReleaseDir = '',
+    [string]$ExpectedZipSha = '',
     [switch]$IncludeLiveUi,
     [string]$RunName = ''
 )
@@ -261,9 +262,12 @@ $reportJsonPath = Join-Path $ReleaseDir 'publish-report.json'
 $pubReport = [System.IO.File]::ReadAllText($reportJsonPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 $zipPath = Join-Path $ReleaseDir $pubReport.zipFileName
 $zipShaPath = "$zipPath.sha256"
-$expectedZipSha = ([System.IO.File]::ReadAllText($zipShaPath, [System.Text.Encoding]::UTF8).Trim().Split(' ')[0]).ToLowerInvariant()
+$sidecarZipSha = ([System.IO.File]::ReadAllText($zipShaPath, [System.Text.Encoding]::UTF8).Trim().Split(' ')[0]).ToLowerInvariant()
+$expectedZipSha = if (-not [string]::IsNullOrWhiteSpace($ExpectedZipSha)) { $ExpectedZipSha.Trim().ToLowerInvariant() } else { $sidecarZipSha }
 $actualZipSha = Get-Sha256Lower $zipPath
-Record-Check 'zip_sha256_integrity' ($actualZipSha -eq $expectedZipSha) $(if($actualZipSha -eq $expectedZipSha){0}else{1}) (Save-Log 'zip-sha256.log' "expected=$expectedZipSha`nactual=$actualZipSha`n")
+$shaOk = ($actualZipSha -eq $expectedZipSha) -and ($sidecarZipSha -eq $expectedZipSha)
+Record-Check 'zip_sha256_integrity' $shaOk $(if($shaOk){0}else{1}) (Save-Log 'zip-sha256.log' "expected=$expectedZipSha`nsidecar=$sidecarZipSha`nactual=$actualZipSha`n")
+if (-not $shaOk) { throw "Candidate ZIP SHA-256 mismatch: expected=$expectedZipSha sidecar=$sidecarZipSha actual=$actualZipSha" }
 
 $extractBase = Join-Path ([System.IO.Path]::GetTempPath()) ("Rug 便携验收 " + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 [System.IO.Directory]::CreateDirectory($extractBase) | Out-Null

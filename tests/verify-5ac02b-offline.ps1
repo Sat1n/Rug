@@ -2,6 +2,8 @@
 param(
     [string]$RunDir = '',
     [string]$CliExe = '',
+    [string]$ZipPath = '',
+    [string]$ExpectedZipSha = '',
     [switch]$RunSelfTest,
     [switch]$AllowLegacyNoTraceViewer
 )
@@ -12,11 +14,47 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Drawing
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$expectedZipPath = Join-Path $repoRoot 'artifacts\releases\1.0.0-c31d24b-win-x64\Rug-1.0.0-win-x64.zip'
-$expectedZipSha = '8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396'
+if ([string]::IsNullOrWhiteSpace($ZipPath) -and [string]::IsNullOrWhiteSpace($ExpectedZipSha)) {
+    $expectedZipPath = Join-Path $repoRoot 'artifacts\releases\1.0.0-c31d24b-win-x64\Rug-1.0.0-win-x64.zip'
+    $expectedZipSha = '8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396'
+} elseif ([string]::IsNullOrWhiteSpace($ZipPath) -or [string]::IsNullOrWhiteSpace($ExpectedZipSha)) {
+    throw 'When specifying a custom candidate release, BOTH -ZipPath and -ExpectedZipSha must be provided (no silent fallback to historical ZIP).'
+} else {
+    $expectedZipPath = [System.IO.Path]::GetFullPath($ZipPath)
+    $expectedZipSha = $ExpectedZipSha.Trim().ToLowerInvariant()
+}
 
 function Get-Sha256Lower([string]$Path) {
     return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant()
+}
+
+# Pure, deterministic evaluator for candidate release package identity vs run-meta.json.
+function Test-CandidatePackageIdentity {
+    param(
+        [Parameter(Mandatory)][string]$ExpectedZipPath,
+        [Parameter(Mandatory)][string]$ExpectedZipSha,
+        [Parameter(Mandatory)][string]$ActualZipSha,
+        [Parameter(Mandatory)]$MetaObj
+    )
+    $errors = [System.Collections.Generic.List[string]]::new()
+    $expSha = $ExpectedZipSha.Trim().ToLowerInvariant()
+    $actSha = $ActualZipSha.Trim().ToLowerInvariant()
+    if ($actSha -ne $expSha) {
+        $errors.Add("Candidate ZIP SHA-256 mismatch on disk: expected=$expSha actual=$actSha")
+    }
+    if ($null -eq $MetaObj) {
+        $errors.Add('run-meta.json object is null')
+        return [ordered]@{ ok = $false; errors = @($errors) }
+    }
+    if (([string]$MetaObj.zipShaBefore).ToLowerInvariant() -ne $expSha -or ([string]$MetaObj.zipShaAfter).ToLowerInvariant() -ne $expSha) {
+        $errors.Add("run-meta ZIP SHA-256 mismatch: expected=$expSha before=$($MetaObj.zipShaBefore) after=$($MetaObj.zipShaAfter)")
+    }
+    $expFull = [System.IO.Path]::GetFullPath($ExpectedZipPath)
+    $metaPath = if ([string]::IsNullOrWhiteSpace([string]$MetaObj.zipPath)) { '' } else { [System.IO.Path]::GetFullPath([string]$MetaObj.zipPath) }
+    if (-not [string]::Equals($metaPath, $expFull, [StringComparison]::OrdinalIgnoreCase)) {
+        $errors.Add("run-meta zipPath mismatch (mixed historical/candidate evidence): expected='$expFull' actual='$metaPath'")
+    }
+    return [ordered]@{ ok = ($errors.Count -eq 0); errors = @($errors) }
 }
 
 # Pure, deterministic evaluator for a single trace inspect JSON object + expected run contract.
@@ -670,6 +708,18 @@ if ($RunSelfTest) {
     Assert-Neg 'rf03_tv_neg_clickDispatchSeq_mismatch_rejected' (-not (Test-TraceViewerParity (New-SynTv -GjClickDispatchSeq 244) $tvExp).ok)
     Assert-Neg 'rf03_tv_neg_truncated_capture_and_pages_rejected' (-not (Test-TraceViewerParity (New-SynTv -GjCapturedCount 100 -GjPagesLoaded 1) $tvExp).ok)
 
+    # 5-AC-04 Candidate Package Parameterization Counterexamples
+    $rcPathA = Join-Path $repoRoot 'artifacts\releases\1.0.0-rc-test-win-x64\Rug-1.0.0-win-x64.zip'
+    $rcPathB = Join-Path $repoRoot 'artifacts\releases\1.0.0-c31d24b-win-x64\Rug-1.0.0-win-x64.zip'
+    $shaA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    $shaB = '8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396'
+    $metaA = [pscustomobject]@{ zipPath = $rcPathA; zipShaBefore = $shaA; zipShaAfter = $shaA }
+    $metaB = [pscustomobject]@{ zipPath = $rcPathB; zipShaBefore = $shaB; zipShaAfter = $shaB }
+    Assert-Neg 'rc_pkg_baseline_valid' ((Test-CandidatePackageIdentity $rcPathA $shaA $shaA $metaA).ok)
+    Assert-Neg 'rc_pkg_neg1_wrong_zip_sha_rejected' (-not (Test-CandidatePackageIdentity $rcPathA $shaA $shaB $metaA).ok)
+    Assert-Neg 'rc_pkg_neg2_wrong_zip_path_rejected' (-not (Test-CandidatePackageIdentity $rcPathA $shaA $shaA ([pscustomobject]@{ zipPath = $rcPathB; zipShaBefore = $shaA; zipShaAfter = $shaA })).ok)
+    Assert-Neg 'rc_pkg_neg3_historical_meta_mixed_with_new_rc_rejected' (-not (Test-CandidatePackageIdentity $rcPathA $shaA $shaA $metaB).ok)
+
     Write-Output "5-AC-02B OFFLINE SELFTEST PASS ($($cases.Count)/$($cases.Count))"
     if ([string]::IsNullOrWhiteSpace($RunDir)) { return }
 }
@@ -681,14 +731,12 @@ if ([string]::IsNullOrWhiteSpace($RunDir)) { throw 'Specify -RunDir <liveRunDir>
 $fullRunDir = [System.IO.Path]::GetFullPath($RunDir)
 if (-not [System.IO.Directory]::Exists($fullRunDir)) { throw "RunDir not found: $fullRunDir" }
 
+if (-not [System.IO.File]::Exists($expectedZipPath)) { throw "Candidate release ZIP not found: $expectedZipPath" }
 $actualZipSha = Get-Sha256Lower $expectedZipPath
-if ($actualZipSha -ne $expectedZipSha) {
-    throw "Frozen release ZIP SHA-256 changed! expected=$expectedZipSha actual=$actualZipSha"
-}
-
 $meta = [System.IO.File]::ReadAllText((Join-Path $fullRunDir 'run-meta.json'), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-if ($meta.zipShaBefore -ne $expectedZipSha -or $meta.zipShaAfter -ne $expectedZipSha) {
-    throw "run-meta ZIP SHA-256 mismatch: before=$($meta.zipShaBefore) after=$($meta.zipShaAfter)"
+$pkgEval = Test-CandidatePackageIdentity -ExpectedZipPath $expectedZipPath -ExpectedZipSha $expectedZipSha -ActualZipSha $actualZipSha -MetaObj $meta
+if (-not $pkgEval.ok) {
+    throw "Candidate package identity check failed: $($pkgEval.errors -join '; ')"
 }
 if ($meta.host1ExitCode -ne 0 -or $meta.host2ExitCode -ne 0) {
     throw "Non-zero host exit codes: host1=$($meta.host1ExitCode) host2=$($meta.host2ExitCode)"

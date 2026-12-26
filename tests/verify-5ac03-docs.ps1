@@ -1,6 +1,9 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$LogPath = ''
+    [string]$LogPath = '',
+    [string]$ZipPath = '',
+    [string]$ExpectedZipSha = '',
+    [switch]$RequireBundledDocs
 )
 
 $ErrorActionPreference = 'Stop'
@@ -8,8 +11,16 @@ $ErrorActionPreference = 'Stop'
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$frozenZip = Join-Path $repoRoot 'artifacts\releases\1.0.0-c31d24b-win-x64\Rug-1.0.0-win-x64.zip'
-$expectedZipSha = '8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396'
+if ([string]::IsNullOrWhiteSpace($ZipPath) -and [string]::IsNullOrWhiteSpace($ExpectedZipSha)) {
+    $frozenZip = Join-Path $repoRoot 'artifacts\releases\1.0.0-c31d24b-win-x64\Rug-1.0.0-win-x64.zip'
+    $expectedZipSha = '8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396'
+} elseif ([string]::IsNullOrWhiteSpace($ZipPath) -or [string]::IsNullOrWhiteSpace($ExpectedZipSha)) {
+    throw 'When specifying a custom candidate release, BOTH -ZipPath and -ExpectedZipSha must be provided (no silent fallback to historical ZIP).'
+} else {
+    $frozenZip = [System.IO.Path]::GetFullPath($ZipPath)
+    $expectedZipSha = $ExpectedZipSha.Trim().ToLowerInvariant()
+}
+if (-not [System.IO.File]::Exists($frozenZip)) { throw "Candidate release ZIP not found: $frozenZip" }
 $rf02RunDir = Join-Path $repoRoot 'artifacts\5ac02b-evidence\runs\run-live-20261225-161312-b46876'
 
 $logLines = [System.Collections.Generic.List[string]]::new()
@@ -346,7 +357,21 @@ try {
     if ($inputMd -notmatch 'after-move' -or $inputMd -notmatch 'MaxChannelDifference') {
         throw 'Input.md missing pixel-difference tolerance or after-move boundary explanation'
     }
-    Log-Line 'CHECK [PASS] input_guardregion_parity_with_calculator_minimal'
+    # Static plugin validation of Input.md Lua snippet using bundled calculator-minimal manifest + PNG resources
+    $inputPlugDir = Join-Path $tempBase 'input-md-example-plugin'
+    [System.IO.Directory]::CreateDirectory($inputPlugDir) | Out-Null
+    foreach ($rf in @('manifest.json', 'display_0.png', 'display_7.png', 'key_7.png')) {
+        [System.IO.File]::Copy((Join-Path $repoRoot "samples\calculator-minimal\plugin\$rf"), (Join-Path $inputPlugDir $rf), $true)
+    }
+    $wrappedInputLua = "function on_init()`n" + $inputLuaMatch.Groups[1].Value + "`nend`nfunction on_tick() rug.sleep(60000) end`nfunction on_stop() end`n"
+    [System.IO.File]::WriteAllText((Join-Path $inputPlugDir 'main.lua'), $wrappedInputLua, $utf8NoBom)
+    $valInOut = & $cliExe plugin validate $inputPlugDir --json
+    $valInEc = $LASTEXITCODE
+    $valInObj = ($valInOut -join "`n") | ConvertFrom-Json
+    if ($valInEc -ne 0 -or -not $valInObj.ok -or -not $valInObj.plugin.files.luaCompiled) {
+        throw "Input.md Lua snippet static plugin validation failed (exit=$valInEc): $($valInOut -join "`n")"
+    }
+    Log-Line "CHECK [PASS] input_guardregion_parity_with_calculator_minimal staticValidateExit=$valInEc luaCompiled=$($valInObj.plugin.files.luaCompiled)"
 
     # 4d. Startup documentation consistency with verified Calculator run conditions
     $startupTargets = @(
@@ -445,6 +470,72 @@ try {
     $prevRes = Test-ReleaseDocPreview -DocsSourceRoot (Join-Path $repoRoot 'docs') -Allowlist $sharedAllowlist -PreviewRoot $previewRoot -SamplesSourceRoot (Join-Path $repoRoot 'samples') -PortableReadmeContent $portableReadmeText
     if (-not $prevRes.ok) { throw "Release doc preview failed:`n$($prevRes.errors -join "`n")" }
     Log-Line "CHECK [PASS] release_doc_preview_hygiene allowlist=$($sharedAllowlist.Count) files=$($prevRes.files) links=$($prevRes.links) devRefs=0"
+
+    # 6b. When verifying a new RC package that bundles docs/ inside the extracted ZIP, verify the ACTUAL extracted ZIP content!
+    $extractedPortable = Join-Path $cliExtract 'Rug-1.0.0-win-x64'
+    $extractedDocsDir = Join-Path $extractedPortable 'docs'
+    if ($RequireBundledDocs -or [System.IO.Directory]::Exists($extractedDocsDir)) {
+        if (-not [System.IO.Directory]::Exists($extractedDocsDir)) {
+            throw "Bundled docs/ directory missing inside extracted candidate ZIP: $extractedDocsDir"
+        }
+        $extMdFiles = [System.Collections.Generic.List[string]]::new()
+        $extMdFiles.Add((Join-Path $extractedPortable 'README.md'))
+        foreach ($relDoc in $sharedAllowlist) {
+            $pDoc = Join-Path $extractedDocsDir ($relDoc.Replace('/', '\'))
+            if (-not [System.IO.File]::Exists($pDoc)) { throw "Allowlisted doc missing inside extracted ZIP: docs/$relDoc" }
+            $extMdFiles.Add($pDoc)
+        }
+        $allExtDocs = @(Get-ChildItem -LiteralPath $extractedDocsDir -Recurse -File -Filter '*.md')
+        if ($allExtDocs.Count -ne $sharedAllowlist.Count) {
+            throw "Extracted ZIP docs count mismatch: expected=$($sharedAllowlist.Count) actual=$($allExtDocs.Count)"
+        }
+        foreach ($sname in @('calculator-minimal', 'calculator-recovery')) {
+            $extSampleReadme = Join-Path $extractedPortable "samples\$sname\README.md"
+            if (-not [System.IO.File]::Exists($extSampleReadme)) { throw "Sample README missing in extracted ZIP: $extSampleReadme" }
+            $extMdFiles.Add($extSampleReadme)
+            $extSamplePlug = Join-Path $extractedPortable "samples\$sname\plugin"
+            $esOut = & $cliExe plugin validate $extSamplePlug --json
+            $esEc = $LASTEXITCODE
+            $esObj = ($esOut -join "`n") | ConvertFrom-Json
+            if ($esEc -ne 0 -or -not $esObj.ok) { throw "Extracted ZIP sample '$sname' failed CLI validate (exit=$esEc)" }
+        }
+        $extLinkRes = Test-MarkdownLinks -RootDir $extractedPortable -MarkdownFiles $extMdFiles.ToArray()
+        if (-not $extLinkRes.ok) { throw "Extracted ZIP Markdown link check failed:`n$($extLinkRes.errors -join "`n")" }
+        foreach ($em in $extMdFiles) {
+            $txt = [System.IO.File]::ReadAllText($em, [System.Text.Encoding]::UTF8)
+            if ($txt -match 'docs/phase5|dotnet publish|artifacts/5d01-evidence') {
+                throw "Extracted ZIP doc contains forbidden repo-dev reference: $em"
+            }
+        }
+        # Extract 2-file hello-observer directly from extracted ZIP's GettingStarted.md and validate with extracted CLI!
+        $extGsTxt = [System.IO.File]::ReadAllText((Join-Path $extractedDocsDir 'plugin-development\GettingStarted.md'), [System.Text.Encoding]::UTF8)
+        $extJb = [regex]::Matches($extGsTxt, '```json\r?\n([\s\S]*?)\r?\n```')
+        $extLb = [regex]::Matches($extGsTxt, '```lua\r?\n([\s\S]*?)\r?\n```')
+        $extHelloDir = Join-Path $tempBase 'extracted-hello-2file'
+        [System.IO.Directory]::CreateDirectory($extHelloDir) | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $extHelloDir 'manifest.json'), $extJb[0].Groups[1].Value, $utf8NoBom)
+        [System.IO.File]::WriteAllText((Join-Path $extHelloDir 'main.lua'), $extLb[0].Groups[1].Value, $utf8NoBom)
+        $ehOut = & $cliExe plugin validate $extHelloDir --json
+        $ehEc = $LASTEXITCODE
+        $ehObj = ($ehOut -join "`n") | ConvertFrom-Json
+        if ($ehEc -ne 0 -or -not $ehObj.ok) { throw "Extracted ZIP hello-observer 2-file validate failed (exit=$ehEc)" }
+
+        # Extract Input.md Lua snippet directly from extracted ZIP and validate with extracted sample resources!
+        $extInTxt = [System.IO.File]::ReadAllText((Join-Path $extractedDocsDir 'plugin-development\Input.md'), [System.Text.Encoding]::UTF8)
+        $extInM = [regex]::Match($extInTxt, '```lua\r?\n([\s\S]*?)\r?\n```')
+        $extInDir = Join-Path $tempBase 'extracted-input-plugin'
+        [System.IO.Directory]::CreateDirectory($extInDir) | Out-Null
+        foreach ($rf in @('manifest.json', 'display_0.png', 'display_7.png', 'key_7.png')) {
+            [System.IO.File]::Copy((Join-Path $extractedPortable "samples\calculator-minimal\plugin\$rf"), (Join-Path $extInDir $rf), $true)
+        }
+        [System.IO.File]::WriteAllText((Join-Path $extInDir 'main.lua'), ("function on_init()`n" + $extInM.Groups[1].Value + "`nend`nfunction on_tick() rug.sleep(60000) end`nfunction on_stop() end`n"), $utf8NoBom)
+        $eiOut = & $cliExe plugin validate $extInDir --json
+        $eiEc = $LASTEXITCODE
+        $eiObj = ($eiOut -join "`n") | ConvertFrom-Json
+        if ($eiEc -ne 0 -or -not $eiObj.ok) { throw "Extracted ZIP Input.md Lua snippet validate failed (exit=$eiEc)" }
+
+        Log-Line "CHECK [PASS] extracted_rc_zip_docs_verified docs=$($allExtDocs.Count) mdFiles=$($extMdFiles.Count) links=$($extLinkRes.checkedLinks) helloExit=$ehEc inputExit=$eiEc"
+    }
 
     # 7. Negative counterexample checks (9 mandatory rejections: 5 original + 4 RF01)
     $negDir = Join-Path $tempBase 'neg-checks'
