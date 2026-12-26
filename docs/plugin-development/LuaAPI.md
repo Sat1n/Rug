@@ -203,7 +203,7 @@
   - 成功：`status == "completed"`，`reason == "RoiConsistent"`。
   - 观察校验拒绝时**不抛 Lua 异常**，直接返回 `status == "rejected"` 与具体 `reason`（`InvalidReference`、`Stale`、`TimeUnavailable`、`GeometryChanged`、`WindowInvalid`、`SceneChanged`、`ValidationUnavailable`、`CoordinateInvalid`、`PolicyUnavailable`）。
 - **所需权限**：`"input"` **且** `"vision.capture"`。
-- **生命周期**：要求 `observation.geometry.clientGeometryVerified == true`（UWP 窗口需 `RUG_EXACT_BOUND_CAPTURE=1`）。
+- **生命周期**：要求 `observation.geometry.clientGeometryVerified == true`（UWP 窗口需以进程级环境变量 `RUG_EXACT_BOUND_CAPTURE=1` 启动宿主）。`guardRegion` 应由同帧前提匹配命中框与模板实际像素宽高构造并裁剪到客户区整数边界；在 `Win32SendInput` 的 `after-move` 阶段触发 `SceneChanged` 时保证 0 次鼠标按下/释放（光标移动发生在 `after-move` 之前）。
 - **示例**：参见 [安全输入与观察绑定点击](Input.md) 与 `samples/calculator-minimal/plugin/main.lua`。
 - **限制**：`Win32PostMessage` 模式下坐标须 `<= 32767`；`guardRegion` 仅接受整数像素矩形。
 

@@ -274,28 +274,18 @@ try {
     }
     Write-Output "STAGE samples_packaged count=$($stagedSampleFiles.Count)"
 
-    # 7b. Package unified end-user and plugin-development documentation using strict allowlist
+    # 7b. Package unified end-user and plugin-development documentation using shared strict allowlist
     #     (reuses docs/user and docs/plugin-development directly; no dev/phase5 internal docs).
     $docsStageDir = Join-Path $portableDir 'docs'
-    $docAllowlist = @(
-        'user/QuickStart.md',
-        'user/PluginManagement.md',
-        'user/Permissions.md',
-        'user/Recovery.md',
-        'user/Troubleshooting.md',
-        'plugin-development/GettingStarted.md',
-        'plugin-development/PluginStructure.md',
-        'plugin-development/Manifest.md',
-        'plugin-development/LuaAPI.md',
-        'plugin-development/UI.md',
-        'plugin-development/Vision.md',
-        'plugin-development/Input.md',
-        'plugin-development/Debugging.md',
-        'plugin-development/Recovery.md',
-        'plugin-development/CLI.md',
-        'plugin-development/Examples.md',
-        'plugin-development/AI_AGENT_GUIDE.md'
-    )
+    $docAllowlistPath = Join-Path $PSScriptRoot 'release-docs-allowlist.json'
+    if (-not [System.IO.File]::Exists($docAllowlistPath)) {
+        throw "Required release docs allowlist missing: '$docAllowlistPath'"
+    }
+    $docAllowlistObj = [System.IO.File]::ReadAllText($docAllowlistPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    if ([int]$docAllowlistObj.schemaVersion -ne 1 -or @($docAllowlistObj.docs).Count -eq 0) {
+        throw "Invalid release docs allowlist schema in '$docAllowlistPath'"
+    }
+    $docAllowlist = @($docAllowlistObj.docs)
     $docsSourceRoot = Join-Path $repoRoot 'docs'
     Assert-NoReparsePointInPath $repoRoot $docsSourceRoot
     $expectedDocRelSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)

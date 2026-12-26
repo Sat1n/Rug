@@ -137,6 +137,118 @@ function Test-LuaApiCrossCheck {
     }
 }
 
+function Test-InputGuardRegionExample {
+    param(
+        [Parameter(Mandatory)][string]$LuaSnippet,
+        [Parameter(Mandatory)][string]$ReferenceMainLua
+    )
+    $errors = [System.Collections.Generic.List[string]]::new()
+    # Extract actual template width/height from authoritative calculator-minimal/plugin/main.lua
+    $refW = if ($ReferenceMainLua -match 'DISPLAY_TPL_W\s*=\s*(\d+)') { [int]$Matches[1] } else { -1 }
+    $refH = if ($ReferenceMainLua -match 'DISPLAY_TPL_H\s*=\s*(\d+)') { [int]$Matches[1] } else { -1 }
+    if ($refW -le 0 -or $refH -le 0) {
+        $errors.Add('Failed to extract DISPLAY_TPL_W/H from reference main.lua')
+        return [ordered]@{ ok = $false; errors = @($errors) }
+    }
+    if ($LuaSnippet -notmatch "DISPLAY_TPL_W\s*=\s*$refW\b" -or $LuaSnippet -notmatch "DISPLAY_TPL_H\s*=\s*$refH\b") {
+        $errors.Add("Lua snippet must declare DISPLAY_TPL_W=$refW and DISPLAY_TPL_H=$refH matching reference main.lua")
+    }
+    if ($LuaSnippet -match 'display_roi\.x\b|display_roi\.y\b|display_roi\.width\b|display_roi\.height\b') {
+        $errors.Add('Lua snippet erroneously uses search display_roi fields directly for guardRegion instead of matched initial_zero hit box')
+    }
+    if ($LuaSnippet -notmatch 'initial_zero\.x' -or $LuaSnippet -notmatch 'initial_zero\.y') {
+        $errors.Add('Lua snippet must build guardRegion from matched initial_zero.x / initial_zero.y')
+    }
+    if ($LuaSnippet -notmatch 'frameId\s*==\s*initial_zero\.observation\.frameId') {
+        $errors.Add('Lua snippet missing same-frame identity assertion')
+    }
+    if ($LuaSnippet -notmatch 'result\.status\s*~=\s*[''"]completed[''"]') {
+        $errors.Add('Lua snippet missing click_observed result.status check')
+    }
+    if ($LuaSnippet -notmatch 'frameId\s*~=\s*source\.frameId') {
+        $errors.Add('Lua snippet missing post-click fresh-frame verification')
+    }
+    return [ordered]@{ ok = ($errors.Count -eq 0); errors = @($errors) }
+}
+
+function Test-ReleaseDocPreview {
+    param(
+        [Parameter(Mandatory)][string]$DocsSourceRoot,
+        [Parameter(Mandatory)][string[]]$Allowlist,
+        [Parameter(Mandatory)][string]$PreviewRoot,
+        [Parameter(Mandatory)][string]$SamplesSourceRoot,
+        [Parameter(Mandatory)][string]$PortableReadmeContent
+    )
+    $errors = [System.Collections.Generic.List[string]]::new()
+    [System.IO.Directory]::CreateDirectory($PreviewRoot) | Out-Null
+
+    $allowSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($a in $Allowlist) { $null = $allowSet.Add($a.Replace('\', '/')) }
+
+    # Bidirectional check: every file on disk under user/ and plugin-development/ must be declared in allowlist
+    foreach ($sub in @('user', 'plugin-development')) {
+        $subDir = Join-Path $DocsSourceRoot $sub
+        if ([System.IO.Directory]::Exists($subDir)) {
+            foreach ($f in (Get-ChildItem -LiteralPath $subDir -File -Filter '*.md')) {
+                $rel = "$sub/$($f.Name)"
+                if (-not $allowSet.Contains($rel)) {
+                    $errors.Add("Undeclared documentation file not in release-docs-allowlist.json: docs/$rel")
+                }
+            }
+        }
+    }
+
+    $previewMdFiles = [System.Collections.Generic.List[string]]::new()
+    foreach ($relDoc in $Allowlist) {
+        $srcDoc = Join-Path $DocsSourceRoot ($relDoc.Replace('/', '\'))
+        if (-not [System.IO.File]::Exists($srcDoc)) {
+            $errors.Add("Required allowlisted documentation file missing: $srcDoc")
+            continue
+        }
+        $dstDoc = Join-Path (Join-Path $PreviewRoot 'docs') ($relDoc.Replace('/', '\'))
+        [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($dstDoc)) | Out-Null
+        [System.IO.File]::Copy($srcDoc, $dstDoc, $true)
+        $previewMdFiles.Add($dstDoc)
+    }
+
+    foreach ($sname in @('calculator-minimal', 'calculator-recovery')) {
+        $dstSample = Join-Path $PreviewRoot "samples\$sname"
+        $dstPlug = Join-Path $dstSample 'plugin'
+        [System.IO.Directory]::CreateDirectory($dstPlug) | Out-Null
+        $dstReadme = Join-Path $dstSample 'README.md'
+        [System.IO.File]::Copy((Join-Path $SamplesSourceRoot "$sname\README.md"), $dstReadme, $true)
+        $previewMdFiles.Add($dstReadme)
+        foreach ($pf in (Get-ChildItem -LiteralPath (Join-Path $SamplesSourceRoot "$sname\plugin") -File)) {
+            [System.IO.File]::Copy($pf.FullName, (Join-Path $dstPlug $pf.Name), $true)
+        }
+    }
+
+    $portableReadme = Join-Path $PreviewRoot 'README.md'
+    [System.IO.File]::WriteAllText($portableReadme, $PortableReadmeContent, $utf8NoBom)
+    $previewMdFiles.Add($portableReadme)
+
+    if ($errors.Count -gt 0) {
+        return [ordered]@{ ok = $false; files = $previewMdFiles.Count; links = 0; errors = @($errors) }
+    }
+
+    $linkCheck = Test-MarkdownLinks -RootDir $PreviewRoot -MarkdownFiles $previewMdFiles.ToArray()
+    if (-not $linkCheck.ok) {
+        foreach ($e in $linkCheck.errors) { $errors.Add($e) }
+    }
+    foreach ($pf in $previewMdFiles) {
+        $txt = [System.IO.File]::ReadAllText($pf, [System.Text.Encoding]::UTF8)
+        if ($txt -match 'docs/phase5|dotnet publish|artifacts/5d01-evidence') {
+            $errors.Add("Release doc preview file contains forbidden repo-dev reference: $pf")
+        }
+    }
+    return [ordered]@{
+        ok     = ($errors.Count -eq 0)
+        files  = $previewMdFiles.Count
+        links  = $linkCheck.checkedLinks
+        errors = @($errors)
+    }
+}
+
 $tempBase = Join-Path ([System.IO.Path]::GetTempPath()) ('rug-5ac03-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 [System.IO.Directory]::CreateDirectory($tempBase) | Out-Null
 
@@ -177,17 +289,30 @@ try {
     }
     Log-Line "CHECK [PASS] lua_api_crosscheck actual=$($apiRes.actualCount) documented=$($apiRes.docCount)"
 
-    # 4. Extract & validate JSON/Lua examples from docs using real frozen rug.exe
+    # 4a. Standalone 2-file hello-observer static validation (ONLY manifest.json + main.lua from GettingStarted.md)
     $gsText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'docs\plugin-development\GettingStarted.md'), [System.Text.Encoding]::UTF8)
     $jsonBlocks = [regex]::Matches($gsText, '```json\r?\n([\s\S]*?)\r?\n```')
     $luaBlocks  = [regex]::Matches($gsText, '```lua\r?\n([\s\S]*?)\r?\n```')
     if ($jsonBlocks.Count -lt 1 -or $luaBlocks.Count -lt 1) { throw 'GettingStarted.md missing json/lua code blocks' }
-    $helloDir = Join-Path $tempBase 'hello-observer'
+    $hello2Dir = Join-Path $tempBase 'hello-observer-2file'
+    [System.IO.Directory]::CreateDirectory($hello2Dir) | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $hello2Dir 'manifest.json'), $jsonBlocks[0].Groups[1].Value, $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $hello2Dir 'main.lua'), $luaBlocks[0].Groups[1].Value, $utf8NoBom)
+
+    $val2Out = & $cliExe plugin validate $hello2Dir --json
+    $val2Ec = $LASTEXITCODE
+    $val2Obj = ($val2Out -join "`n") | ConvertFrom-Json
+    if ($val2Ec -ne 0 -or -not $val2Obj.ok -or -not $val2Obj.plugin.files.luaCompiled -or $val2Obj.plugin.files.hasConfig -or $val2Obj.plugin.files.hasUi) {
+        throw "Standalone 2-file hello-observer validation failed (exit=$val2Ec): $($val2Out -join "`n")"
+    }
+    Log-Line "CHECK [PASS] doc_hello_observer_2file_validate exit=$val2Ec id=$($val2Obj.plugin.id) luaCompiled=$($val2Obj.plugin.files.luaCompiled) hasConfig=$($val2Obj.plugin.files.hasConfig) hasUi=$($val2Obj.plugin.files.hasUi)"
+
+    # 4b. Combined doc examples (hello-observer + Manifest.md config.json + UI.md ui.json + Recovery.md JSON parse)
+    $helloDir = Join-Path $tempBase 'hello-observer-full'
     [System.IO.Directory]::CreateDirectory($helloDir) | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $helloDir 'manifest.json'), $jsonBlocks[0].Groups[1].Value, $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $helloDir 'main.lua'), $luaBlocks[0].Groups[1].Value, $utf8NoBom)
 
-    # Also validate config.json from Manifest.md and ui.json from UI.md
     $mfText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'docs\plugin-development\Manifest.md'), [System.Text.Encoding]::UTF8)
     $cfgMatch = [regex]::Match($mfText, '```json\r?\n([\s\S]*?)\r?\n```')
     if (-not $cfgMatch.Success) { throw 'Manifest.md missing config.json block' }
@@ -198,7 +323,6 @@ try {
     if (-not $uiMatch.Success) { throw 'UI.md missing ui.json block' }
     [System.IO.File]::WriteAllText((Join-Path $helloDir 'ui.json'), $uiMatch.Groups[1].Value, $utf8NoBom)
 
-    # Parse recovery.json from Recovery.md
     $recText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'docs\plugin-development\Recovery.md'), [System.Text.Encoding]::UTF8)
     $recMatch = [regex]::Match($recText, '```json\r?\n([\s\S]*?)\r?\n```')
     if (-not $recMatch.Success) { throw 'Recovery.md missing recovery.json block' }
@@ -211,6 +335,38 @@ try {
         throw "GettingStarted hello-observer validation failed (exit=$valHelloEc): $($valHelloOut -join "`n")"
     }
     Log-Line "CHECK [PASS] doc_examples_validate exit=$valHelloEc id=$($valHelloObj.plugin.id) luaCompiled=$($valHelloObj.plugin.files.luaCompiled) hasConfig=$($valHelloObj.plugin.files.hasConfig) hasUi=$($valHelloObj.plugin.files.hasUi) note=static_only_not_live_desktop"
+
+    # 4c. Input.md guardRegion consistency against authoritative calculator-minimal/plugin/main.lua
+    $inputMd = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'docs\plugin-development\Input.md'), [System.Text.Encoding]::UTF8)
+    $inputLuaMatch = [regex]::Match($inputMd, '```lua\r?\n([\s\S]*?)\r?\n```')
+    if (-not $inputLuaMatch.Success) { throw 'Input.md missing Lua example block' }
+    $refMainLua = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'samples\calculator-minimal\plugin\main.lua'), [System.Text.Encoding]::UTF8)
+    $guardRes = Test-InputGuardRegionExample -LuaSnippet $inputLuaMatch.Groups[1].Value -ReferenceMainLua $refMainLua
+    if (-not $guardRes.ok) { throw "Input.md guardRegion consistency failed: $($guardRes.errors -join '; ')" }
+    if ($inputMd -notmatch 'after-move' -or $inputMd -notmatch 'MaxChannelDifference') {
+        throw 'Input.md missing pixel-difference tolerance or after-move boundary explanation'
+    }
+    Log-Line 'CHECK [PASS] input_guardregion_parity_with_calculator_minimal'
+
+    # 4d. Startup documentation consistency with verified Calculator run conditions
+    $startupTargets = @(
+        'docs\user\QuickStart.md',
+        'samples\calculator-minimal\README.md',
+        'samples\calculator-recovery\README.md',
+        'docs\plugin-development\Vision.md',
+        'docs\plugin-development\AI_AGENT_GUIDE.md'
+    )
+    foreach ($stRel in $startupTargets) {
+        $stTxt = [System.IO.File]::ReadAllText((Join-Path $repoRoot $stRel), [System.Text.Encoding]::UTF8)
+        if ($stTxt -notmatch 'RUG_EXACT_BOUND_CAPTURE\s*=\s*1|\$env:RUG_EXACT_BOUND_CAPTURE\s*=\s*[''"]1[''"]' -or $stTxt -notmatch '浅色' -or $stTxt -notmatch '150%|144 DPI') {
+            throw "Startup doc '$stRel' missing verified Calculator launch conditions (RUG_EXACT_BOUND_CAPTURE=1, Light theme, 150%/144 DPI)"
+        }
+    }
+    $qsTxt = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'docs\user\QuickStart.md'), [System.Text.Encoding]::UTF8)
+    if ($qsTxt -notmatch '\$env:RUG_EXACT_BOUND_CAPTURE\s*=\s*[''"]1[''"]' -or $qsTxt -notmatch '\.\\Rug\.UI\.exe' -or $qsTxt -notmatch '占用鼠标') {
+        throw 'QuickStart.md missing copyable PowerShell startup command or SendInput mouse-usage notice'
+    }
+    Log-Line "CHECK [PASS] startup_docs_verified_config_parity files=$($startupTargets.Count)"
 
     # 5. Execute real CLI examples using frozen rug.exe
     $helpOut = & $cliExe --help
@@ -273,53 +429,24 @@ try {
     }
     Log-Line "CHECK [PASS] cli_trace_inspect_pagination exit1=$p1Ec exit2=$p2Ec page1=$($p1Obj.page.returned) page2=$($p2Obj.page.returned) total=$totalPaged"
 
-    # 6. Release documentation preview check (isolated temp dir; NEVER overwrites frozen ZIP)
-    $previewRoot = Join-Path $tempBase 'release-doc-preview'
-    [System.IO.Directory]::CreateDirectory($previewRoot) | Out-Null
-    $previewFiles = [System.Collections.Generic.List[string]]::new()
-
-    # Copy allowlisted docs
-    foreach ($sub in @('user', 'plugin-development')) {
-        $srcDir = Join-Path $repoRoot "docs\$sub"
-        $dstDir = Join-Path $previewRoot "docs\$sub"
-        [System.IO.Directory]::CreateDirectory($dstDir) | Out-Null
-        foreach ($f in (Get-ChildItem -LiteralPath $srcDir -File -Filter '*.md')) {
-            $dst = Join-Path $dstDir $f.Name
-            Copy-Item -LiteralPath $f.FullName -Destination $dst -Force
-            $previewFiles.Add($dst)
-        }
-    }
-    # Copy sample READMEs & plugins
-    foreach ($sname in @('calculator-minimal', 'calculator-recovery')) {
-        $dstSample = Join-Path $previewRoot "samples\$sname"
-        $dstPlug = Join-Path $dstSample 'plugin'
-        [System.IO.Directory]::CreateDirectory($dstPlug) | Out-Null
-        $dstReadme = Join-Path $dstSample 'README.md'
-        Copy-Item -LiteralPath (Join-Path $repoRoot "samples\$sname\README.md") -Destination $dstReadme -Force
-        $previewFiles.Add($dstReadme)
-        foreach ($pf in (Get-ChildItem -LiteralPath (Join-Path $repoRoot "samples\$sname\plugin") -File)) {
-            Copy-Item -LiteralPath $pf.FullName -Destination (Join-Path $dstPlug $pf.Name) -Force
-        }
-    }
-    # Write portable README preview
-    $portableReadme = Join-Path $previewRoot 'README.md'
+    # 6. Release documentation preview check using the SINGLE shared scripts/release-docs-allowlist.json
+    $allowlistPath = Join-Path $repoRoot 'scripts\release-docs-allowlist.json'
     $pubScriptText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'scripts\publish-rug.ps1'), [System.Text.Encoding]::UTF8)
+    if ($pubScriptText -notmatch 'release-docs-allowlist\.json') {
+        throw 'scripts/publish-rug.ps1 does not reference shared scripts/release-docs-allowlist.json'
+    }
+    $allowlistObj = [System.IO.File]::ReadAllText($allowlistPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    $sharedAllowlist = @($allowlistObj.docs)
     $rmMatch = [regex]::Match($pubScriptText, '\$readmeText = @"\r?\n([\s\S]*?)\r?\n"@')
     if (-not $rmMatch.Success) { throw 'Could not locate portable $readmeText template in publish-rug.ps1' }
-    [System.IO.File]::WriteAllText($portableReadme, $rmMatch.Groups[1].Value.Replace('``', '`'), $utf8NoBom)
-    $previewFiles.Add($portableReadme)
+    $portableReadmeText = $rmMatch.Groups[1].Value.Replace('``', '`')
 
-    $prevLinkRes = Test-MarkdownLinks -RootDir $previewRoot -MarkdownFiles $previewFiles.ToArray()
-    if (-not $prevLinkRes.ok) { throw "Release doc preview link check failed:`n$($prevLinkRes.errors -join "`n")" }
-    foreach ($pf in $previewFiles) {
-        $txt = [System.IO.File]::ReadAllText($pf, [System.Text.Encoding]::UTF8)
-        if ($txt -match 'docs/phase5|dotnet publish|artifacts/5d01-evidence') {
-            throw "Release doc preview file contains forbidden repo-dev reference: $pf"
-        }
-    }
-    Log-Line "CHECK [PASS] release_doc_preview_hygiene files=$($previewFiles.Count) links=$($prevLinkRes.checkedLinks) devRefs=0"
+    $previewRoot = Join-Path $tempBase 'release-doc-preview'
+    $prevRes = Test-ReleaseDocPreview -DocsSourceRoot (Join-Path $repoRoot 'docs') -Allowlist $sharedAllowlist -PreviewRoot $previewRoot -SamplesSourceRoot (Join-Path $repoRoot 'samples') -PortableReadmeContent $portableReadmeText
+    if (-not $prevRes.ok) { throw "Release doc preview failed:`n$($prevRes.errors -join "`n")" }
+    Log-Line "CHECK [PASS] release_doc_preview_hygiene allowlist=$($sharedAllowlist.Count) files=$($prevRes.files) links=$($prevRes.links) devRefs=0"
 
-    # 7. Negative counterexample checks (5 mandatory rejections)
+    # 7. Negative counterexample checks (9 mandatory rejections: 5 original + 4 RF01)
     $negDir = Join-Path $tempBase 'neg-checks'
     [System.IO.Directory]::CreateDirectory($negDir) | Out-Null
 
@@ -362,6 +489,49 @@ try {
         throw "Neg5 failed: expected exit=1 LUA_SYNTAX_ERROR, got exit=$n5Ec"
     }
     Log-Line "CHECK [PASS] neg5_invalid_lua_plugin_rejected exit=$n5Ec code=$($n5Obj.diagnostics[0].code)"
+
+    # Neg 6 (RF01): old buggy Input.md guardRegion using display_roi.x/y/width/height MUST be rejected
+    $oldBuggyInputLua = @'
+local req = string.format('{"guardRegion":{"x":%d,"y":%d,"width":%d,"height":%d}}', display_roi.x, display_roi.y, display_roi.width, display_roi.height)
+local res = rug.click_observed(req)
+'@
+    $n6 = Test-InputGuardRegionExample -LuaSnippet $oldBuggyInputLua -ReferenceMainLua $refMainLua
+    if ($n6.ok) { throw 'Neg6 failed: old display_roi guardRegion example was not rejected' }
+    Log-Line 'CHECK [PASS] neg6_old_display_roi_guardregion_rejected'
+
+    # Neg 7 (RF01): undeclared doc in docs/user/ MUST be rejected by bidirectional allowlist check
+    $negDocsCopy = Join-Path $negDir 'docs-undeclared'
+    foreach ($sub in @('user', 'plugin-development')) {
+        $sd = Join-Path $negDocsCopy $sub
+        [System.IO.Directory]::CreateDirectory($sd) | Out-Null
+        foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $repoRoot "docs\$sub") -File -Filter '*.md')) {
+            [System.IO.File]::Copy($f.FullName, (Join-Path $sd $f.Name), $true)
+        }
+    }
+    [System.IO.File]::WriteAllText((Join-Path $negDocsCopy 'user\UndeclaredExtra.md'), "# Extra`n", $utf8NoBom)
+    $n7 = Test-ReleaseDocPreview -DocsSourceRoot $negDocsCopy -Allowlist $sharedAllowlist -PreviewRoot (Join-Path $negDir 'prev-undeclared') -SamplesSourceRoot (Join-Path $repoRoot 'samples') -PortableReadmeContent $portableReadmeText
+    if ($n7.ok) { throw 'Neg7 failed: undeclared doc was not rejected' }
+    Log-Line 'CHECK [PASS] neg7_undeclared_doc_rejected'
+
+    # Neg 8 (RF01): missing required allowlisted doc MUST be rejected
+    $n8 = Test-ReleaseDocPreview -DocsSourceRoot (Join-Path $repoRoot 'docs') -Allowlist ($sharedAllowlist + @('user/DoesNotExist.md')) -PreviewRoot (Join-Path $negDir 'prev-missing') -SamplesSourceRoot (Join-Path $repoRoot 'samples') -PortableReadmeContent $portableReadmeText
+    if ($n8.ok) { throw 'Neg8 failed: missing allowlisted doc was not rejected' }
+    Log-Line 'CHECK [PASS] neg8_missing_allowlisted_doc_rejected'
+
+    # Neg 9 (RF01): allowlist omitting a referenced target (user/Troubleshooting.md) MUST be rejected by preview link check
+    $negDocsOmit = Join-Path $negDir 'docs-omit-ref'
+    foreach ($sub in @('user', 'plugin-development')) {
+        $sd = Join-Path $negDocsOmit $sub
+        [System.IO.Directory]::CreateDirectory($sd) | Out-Null
+        foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $repoRoot "docs\$sub") -File -Filter '*.md')) {
+            if ($sub -eq 'user' -and $f.Name -eq 'Troubleshooting.md') { continue }
+            [System.IO.File]::Copy($f.FullName, (Join-Path $sd $f.Name), $true)
+        }
+    }
+    $omitAllowlist = @($sharedAllowlist | Where-Object { $_ -ne 'user/Troubleshooting.md' })
+    $n9 = Test-ReleaseDocPreview -DocsSourceRoot $negDocsOmit -Allowlist $omitAllowlist -PreviewRoot (Join-Path $negDir 'prev-omit-ref') -SamplesSourceRoot (Join-Path $repoRoot 'samples') -PortableReadmeContent $portableReadmeText
+    if ($n9.ok) { throw 'Neg9 failed: allowlist omitting referenced target was not rejected' }
+    Log-Line 'CHECK [PASS] neg9_allowlist_missing_referenced_target_rejected'
 
     # 8. Verify frozen ZIP SHA-256 unchanged after all checks
     $zipAfter = Get-Sha256Lower $frozenZip

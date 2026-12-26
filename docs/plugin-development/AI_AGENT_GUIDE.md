@@ -21,9 +21,10 @@
    - 只读监控插件禁止声明 `input`；常规插件禁止声明 `filesystem` 或 `network`。
    - **禁止**未经用户显式授权直接执行真实桌面输入。
 4. **视觉前置条件与安全输入闭环**
-   - 优先遵循：**`rug.capture()` → 同帧验证完整业务前置条件 → 同帧 `rug.find_image()` 定位目标 → `rug.click_observed()`（携带整数 `guardRegion`）→ 点击后捕获新帧确认业务结果**。
+   - 优先遵循：**`rug.capture()` → 同帧验证完整业务前置条件 → 同帧 `rug.find_image()` 定位目标 → `rug.click_observed()`（以同帧前提命中框 + 模板实际尺寸构造并裁剪的整数 `guardRegion`，不要直接传入宽泛搜索 ROI）→ 点击后捕获新帧确认业务结果**。
+   - 针对 Windows 计算器等 UWP 窗口的观察绑定点击，运行条件须明确注明：以进程级环境变量 `RUG_EXACT_BOUND_CAPTURE=1` 启动宿主（若已启动需重启）、浅色主题、150%（144 DPI）以及前台 `Win32SendInput` 会真实占用鼠标。
    - 禁止以硬编码固定坐标、盲目重试或纯 `sleep` 替代视觉验证。
-   - 前置条件不确定或 `click_observed` 返回 `status="rejected"` 时，必须拒绝输入并保留真实原因。
+   - 前置条件不确定或 `click_observed` 返回 `status="rejected"` 时，必须拒绝鼠标按下/释放并保留真实原因。
 5. **生命周期、停止与恢复**
    - `on_stop()` 必须**同步**完成且不可调用任何异步 `rug.*` 函数（`1 秒` 超时上限）。
    - 使用 `recovery.json` 时，模板必须非退化（非纯黑/纯白/纯色），阈值须满足 `float` 有限且在 `(0, 1]` 内。

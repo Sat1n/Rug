@@ -21,8 +21,14 @@
    .\cli\rug.exe plugin validate .\samples\calculator-minimal\plugin --json
    ```
 2. 将 `samples\calculator-minimal\plugin` 复制到插件目录 `%LOCALAPPDATA%\Rug\plugins\calculator-minimal\`（确保 `manifest.json` 位于该文件夹第一层）。
-3. 启动 `Rug.UI.exe`（建议设置环境变量 `RUG_EXACT_BOUND_CAPTURE=1` 以开启精确绑定窗口几何校验）。
+3. 以**进程级环境变量** `RUG_EXACT_BOUND_CAPTURE=1` 在便携包根目录启动 `Rug.UI.exe`（若此前已双击打开过 `Rug.UI.exe`，请先关闭后按此命令重启；同时确保 Windows 计算器为**浅色主题（Light）**、**150% DPI（144 DPI）**、标准模式）：
+   ```powershell
+   Set-Location '<你的便携包解压目录>'
+   $env:RUG_EXACT_BOUND_CAPTURE = '1'
+   .\Rug.UI.exe
+   ```
 4. 打开标准模式 Windows 计算器并清零为 `0`；在「开发工具」拖放准星绑定计算器窗口，切换到 **Windows Calculator minimal loop**，点击「启动绑定任务」并显式点击「允许权限」。
+   > 本样例使用前台 `Win32SendInput`，点击瞬间会占用鼠标并前置计算器窗口；随时可点击「停止实例」停止，或移动鼠标/按键触发人工接管立即停止。
 5. 反例测试：将计算器置为 `70` 后再次启动，确认拒绝执行且 0 次点击。
 6. 关闭宿主后，使用随包 CLI 离线核验执行轨迹：
    ```powershell

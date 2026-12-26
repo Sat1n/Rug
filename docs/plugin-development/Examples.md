@@ -11,7 +11,7 @@
 - **核心设计要点**：
   1. **完整显示模板**：使用 `440×66` 的 `display_0.png` 与 `display_7.png`，防止 `70` 被单个 `0` 误匹配。
   2. **同帧前提与定位**：单次 `rug.capture()` 后在同一帧上先验证 `display_0.png`，不满足则输出 `REJECT reason=unexpected_initial_display` 并保证 0 次输入；满足后再在同一帧定位 `key_7.png`。
-  3. **带 `guardRegion` 的观察绑定点击**：将显示区整数矩形传入 `guardRegion`，若匹配后点击前显示变为 `70`，宿主直接返回 `SceneChanged`（0 次鼠标按下/释放）。
+  3. **带命中框 `guardRegion` 的观察绑定点击**：以同帧 `initial_zero` 命中坐标和模板实际像素尺寸（`440×66`）构造整数 `guardRegion` 并裁剪在客户区边界内；若匹配后点击前显示变为 `70` 且超出策略容差，宿主返回 `SceneChanged` 并保证 0 次鼠标按下/释放（需以 `RUG_EXACT_BOUND_CAPTURE=1` 启动宿主，且匹配浅色主题、150% DPI）。
   4. **新帧业务确认**：点击成功后轮询获取新帧，确认 `display_7.png` 命中且 `display_0.png` 不再命中。
 
 ---

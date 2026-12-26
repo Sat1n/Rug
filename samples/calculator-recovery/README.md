@@ -21,9 +21,15 @@
    .\cli\rug.exe plugin validate .\samples\calculator-recovery\plugin --json
    ```
 2. 将 `samples\calculator-recovery\plugin` 复制到 `%LOCALAPPDATA%\Rug\plugins\calculator-recovery\`。
-3. 设置 `RUG_EXACT_BOUND_CAPTURE=1` 启动 `Rug.UI.exe`，在「开发工具」绑定浅色主题标准模式 Windows 计算器。
+3. 在便携包根目录通过 PowerShell 设置**进程级环境变量** `RUG_EXACT_BOUND_CAPTURE=1` 启动 `Rug.UI.exe`（若此前已双击打开，请先关闭后重启；计算器需为**浅色主题（Light）**、**150% DPI（144 DPI）**、标准模式）：
+   ```powershell
+   Set-Location '<你的便携包解压目录>'
+   $env:RUG_EXACT_BOUND_CAPTURE = '1'
+   .\Rug.UI.exe
+   ```
+   随后在「开发工具」绑定 Windows 计算器窗口。
 4. 将计算器置为 `70`，切换到 **Windows Calculator recovery loop**，点击「启动绑定任务」并显式点击「允许权限」：
-   - 观察任务进入等待人工恢复状态，并在事故目录（默认 `<当前工作目录>\logs\anomalies`，可用 `RUG_ANOMALY_ROOT` 覆盖）生成成对 `.json` 与 `.png`。
-   - 先将计算器清零为 `0`，点击 **交还控制（Return control）** 确认出现「自动化可用」（此时仍保持等待，0 次点击），再点击 **验证恢复（Verify recovery）**，确认原协程继续执行并完成 `0 → 7`。
+   - 观察任务进入等待人工恢复状态，并在事故目录（默认 `<当前工作目录>\logs\anomalies`，可通过 `$env:RUG_ANOMALY_ROOT` 覆盖）生成成对 `.json` 与 `.png`。
+   - 先将计算器清零为 `0`，点击 **交还控制（Return control）** 确认出现「自动化可用」（此时仍保持等待，0 次点击），再点击 **验证恢复（Verify recovery）**，确认原协程继续执行并完成 `0 → 7`（点击瞬间前台 `Win32SendInput` 会短暂占用鼠标；随时可点击「停止实例」退出）。
 
 详细恢复机制见 [人工介入与异常恢复](../../docs/user/Recovery.md) 与 [声明式异常恢复](../../docs/plugin-development/Recovery.md)。

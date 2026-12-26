@@ -7,7 +7,7 @@
 ## 1. WGC 捕获与冻结帧
 
 - Rug 通过 Windows Graphics Capture（WGC）捕获目标绑定窗口的 BGRA8 画面。
-- 对于 Windows 计算器等 UWP（`ApplicationFrameHost`）窗口，启用 `RUG_EXACT_BOUND_CAPTURE=1` 可获得精确的客户区几何元数据（`clientGeometryVerified = true`），这是 `rug.click_observed` 的前置条件。
+- 对于 Windows 计算器等 UWP（`ApplicationFrameHost`）窗口，必须在启动 `Rug.UI.exe` 前设置进程级环境变量 `RUG_EXACT_BOUND_CAPTURE=1`（若宿主已打开需重启），以获得精确的客户区几何元数据（`clientGeometryVerified = true`），这是 `rug.click_observed` 的前置条件。
 - 在宿主「开发工具」中绑定窗口后，点击**冻结帧**即可定格当前画面，导出整帧 PNG 或拖拽框选导出 ROI 区域 PNG 作为模板。
 
 ---
