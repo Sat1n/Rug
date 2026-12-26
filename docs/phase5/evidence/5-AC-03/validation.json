@@ -1,0 +1,141 @@
+{
+  "unit": "5-AC-03",
+  "baselineCommit": "83b0a9d",
+  "releaseZip": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
+  "releaseZipSha": "8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396",
+  "verifyLog": "artifacts/5ac03-evidence/docs-verify.log",
+  "generatedUtc": "2026-12-26T01:16:29.1535603+00:00",
+  "fileCount": 26,
+  "files": [
+    {
+      "path": "README.md",
+      "sizeBytes": 7787,
+      "sha256": "9a7f37eb164e167f16b61a3b6ffaba6979461a74535f456f9b5befd24f1e321e"
+    },
+    {
+      "path": "README_zh.md",
+      "sizeBytes": 7711,
+      "sha256": "94dfc53d8c1c1f06522cbd530b0bb3b093b710b3e7f41cab9a13655ed847d269"
+    },
+    {
+      "path": "samples/calculator-minimal/README.md",
+      "sizeBytes": 2841,
+      "sha256": "56d81a8c686f33cdbf5442afe6f8b0deaaccc78af30f47b7cd401342ec358403"
+    },
+    {
+      "path": "samples/calculator-recovery/README.md",
+      "sizeBytes": 2970,
+      "sha256": "802b4bd59efabf7dff4e05ae52d0976dd01eed7d29c0b6c909894352448a32e7"
+    },
+    {
+      "path": "scripts/publish-rug.ps1",
+      "sizeBytes": 32951,
+      "sha256": "0792fbf2bd6a289fa00f449639bbec04aa3ae78dab1f3ebc568aa3c7362d80ba"
+    },
+    {
+      "path": "tests/verify-5ac03-docs.ps1",
+      "sizeBytes": 21587,
+      "sha256": "0e085e4956462e5ce6b908e2256c8dff0c2f4ec850b571c918290a7b742338fb"
+    },
+    {
+      "path": "docs/phase5/5-AC-03.md",
+      "sizeBytes": 7366,
+      "sha256": "0b847ca92b215437c7f547a22d2e98de467dc3cf8183ca0abcf900d9386e7eab"
+    },
+    {
+      "path": "artifacts/5ac03-evidence/docs-verify.log",
+      "sizeBytes": 1261,
+      "sha256": "2fd297cd7b6c9fb175f3b268135985a29405f62a853656e1a282f2bc040c5050"
+    },
+    {
+      "path": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
+      "sizeBytes": 174094475,
+      "sha256": "8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396"
+    },
+    {
+      "path": "docs/user/Permissions.md",
+      "sizeBytes": 3683,
+      "sha256": "7fecff4c36197446474f1a936de932f5de2ef59d5b03baa2ec206791626d7721"
+    },
+    {
+      "path": "docs/user/PluginManagement.md",
+      "sizeBytes": 3837,
+      "sha256": "9cabecca259c35a62e4167237a033d6c1ed7fdb3cc67c177dff9a3760e5fcf51"
+    },
+    {
+      "path": "docs/user/QuickStart.md",
+      "sizeBytes": 6793,
+      "sha256": "0e820eceb1de1156bc340e0017aeab1e2195e50e626d45d1f96ee4510f46eeb9"
+    },
+    {
+      "path": "docs/user/Recovery.md",
+      "sizeBytes": 4205,
+      "sha256": "1b29174221859d7cc151a57eb5ea334b8af1412cd98235df82b1639f45e635be"
+    },
+    {
+      "path": "docs/user/Troubleshooting.md",
+      "sizeBytes": 8271,
+      "sha256": "1824e6b2e38f7b158b995ddfdca6e6fa5f5c6e3df674a5f1c4093bcf11c5a087"
+    },
+    {
+      "path": "docs/plugin-development/AI_AGENT_GUIDE.md",
+      "sizeBytes": 8185,
+      "sha256": "a4a80e7c8d9967d3cf7c4a50e66d4fb81672d114312d5b79559fe6d5beaad5e3"
+    },
+    {
+      "path": "docs/plugin-development/CLI.md",
+      "sizeBytes": 3685,
+      "sha256": "03e35f3c2c9b7986f0aaf31ea06088df93213a40cfed6c0877635e1109c84fa7"
+    },
+    {
+      "path": "docs/plugin-development/Debugging.md",
+      "sizeBytes": 2756,
+      "sha256": "eec269c1b8c49450521537452f63cc6ae54f9c9b47b9b2946235474bc2617080"
+    },
+    {
+      "path": "docs/plugin-development/Examples.md",
+      "sizeBytes": 2536,
+      "sha256": "024c0c5f3db45adb1b940e30724c1e27d6bcfc4b16ad17491ccebb10b8054e51"
+    },
+    {
+      "path": "docs/plugin-development/GettingStarted.md",
+      "sizeBytes": 3018,
+      "sha256": "95a218695e08980f648aa179f7de7b6e84a926a1baa47abae0c57c2aee45100f"
+    },
+    {
+      "path": "docs/plugin-development/Input.md",
+      "sizeBytes": 4464,
+      "sha256": "c87ae51a556d7ce880b6bff3d980b86bf35d72f15df6e1b627af1ce8f25323a5"
+    },
+    {
+      "path": "docs/plugin-development/LuaAPI.md",
+      "sizeBytes": 14471,
+      "sha256": "984583bcb5e7564f64b9885c8db3adac2c82f901d32638eddae519f5c1877ba6"
+    },
+    {
+      "path": "docs/plugin-development/Manifest.md",
+      "sizeBytes": 2428,
+      "sha256": "06288bc8af4a4fa08ef7894817f4a91b5306c587b980f93509571c40d0d35f40"
+    },
+    {
+      "path": "docs/plugin-development/PluginStructure.md",
+      "sizeBytes": 3696,
+      "sha256": "1bf31957f9129488e153f6715d686e81b8e7cbd11fec454a461e4469875c6609"
+    },
+    {
+      "path": "docs/plugin-development/Recovery.md",
+      "sizeBytes": 3136,
+      "sha256": "701cd1edd02d354f3b12f8966a1de5be1bd354521db2d467b11e03bd91d48d5f"
+    },
+    {
+      "path": "docs/plugin-development/UI.md",
+      "sizeBytes": 2516,
+      "sha256": "3ad0c6788b25a9ce24ecfe5a7517fa04fb5f305c11728c54e9a5cd84c52a4c49"
+    },
+    {
+      "path": "docs/plugin-development/Vision.md",
+      "sizeBytes": 3259,
+      "sha256": "c91fb02288f1c4b2086c451fac6bf5a6fb188c86154b97b602cec6d179fc3143"
+    }
+  ]
+}

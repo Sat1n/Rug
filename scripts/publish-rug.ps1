@@ -274,6 +274,48 @@ try {
     }
     Write-Output "STAGE samples_packaged count=$($stagedSampleFiles.Count)"
 
+    # 7b. Package unified end-user and plugin-development documentation using strict allowlist
+    #     (reuses docs/user and docs/plugin-development directly; no dev/phase5 internal docs).
+    $docsStageDir = Join-Path $portableDir 'docs'
+    $docAllowlist = @(
+        'user/QuickStart.md',
+        'user/PluginManagement.md',
+        'user/Permissions.md',
+        'user/Recovery.md',
+        'user/Troubleshooting.md',
+        'plugin-development/GettingStarted.md',
+        'plugin-development/PluginStructure.md',
+        'plugin-development/Manifest.md',
+        'plugin-development/LuaAPI.md',
+        'plugin-development/UI.md',
+        'plugin-development/Vision.md',
+        'plugin-development/Input.md',
+        'plugin-development/Debugging.md',
+        'plugin-development/Recovery.md',
+        'plugin-development/CLI.md',
+        'plugin-development/Examples.md',
+        'plugin-development/AI_AGENT_GUIDE.md'
+    )
+    $docsSourceRoot = Join-Path $repoRoot 'docs'
+    Assert-NoReparsePointInPath $repoRoot $docsSourceRoot
+    $expectedDocRelSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($relDoc in $docAllowlist) {
+        $srcDoc = Join-Path $docsSourceRoot ($relDoc.Replace('/', '\'))
+        if (-not [System.IO.File]::Exists($srcDoc)) {
+            throw "Required allowlisted documentation file missing: '$srcDoc'"
+        }
+        Assert-NoReparsePointInPath $docsSourceRoot $srcDoc
+        $dstDoc = Join-Path $docsStageDir ($relDoc.Replace('/', '\'))
+        [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($dstDoc)) | Out-Null
+        [System.IO.File]::Copy($srcDoc, $dstDoc, $true)
+        $null = $expectedDocRelSet.Add("docs/$relDoc")
+    }
+    $stagedDocFiles = @([System.IO.Directory]::EnumerateFiles($docsStageDir, '*', [System.IO.SearchOption]::AllDirectories))
+    if ($stagedDocFiles.Count -ne $expectedDocRelSet.Count) {
+        throw "Staged docs file count mismatch: expected=$($expectedDocRelSet.Count) actual=$($stagedDocFiles.Count)"
+    }
+    Write-Output "STAGE docs_packaged count=$($stagedDocFiles.Count)"
+
     # 8. Strict formal integrity & hygiene verification before writing manifest/ZIP
     $nativeReleaseDir = Join-Path $repoRoot 'x64\Release'
     $requiredNative = @('Rug.Core.dll', 'opencv_world4.dll', 'yaml-cpp.dll', 'libpng16.dll', 'z.dll', 'jpeg62.dll')
@@ -312,8 +354,10 @@ try {
     $readmeText = @"
 # Rug Portable Release ($productVersion, $Runtime)
 
-## Quick Start
+## Quick Start & Bundled Documentation
 - Double-click ``Rug.UI.exe`` to launch the Rug desktop host. No Visual Studio, .NET SDK, vcpkg, OpenCV, or system ``PATH`` modification is required.
+- End-user guides (Chinese): [QuickStart](docs/user/QuickStart.md) · [PluginManagement](docs/user/PluginManagement.md) · [Permissions](docs/user/Permissions.md) · [Recovery](docs/user/Recovery.md) · [Troubleshooting](docs/user/Troubleshooting.md).
+- Plugin developer & AI Agent guides: [GettingStarted](docs/plugin-development/GettingStarted.md) · [LuaAPI](docs/plugin-development/LuaAPI.md) · [CLI](docs/plugin-development/CLI.md) · [AI_AGENT_GUIDE](docs/plugin-development/AI_AGENT_GUIDE.md).
 - Run ``cli\rug.exe --help`` from any working directory to validate plugins, inspect execution traces, or run OpenCV template matching.
 - In Rug's Settings page, creating an MCP connection generates a command pointing directly to ``mcp-relay\Rug.Mcp.Relay.exe`` inside this portable directory.
 
