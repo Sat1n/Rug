@@ -20,10 +20,11 @@
 | --- | --- | --- |
 | 工具链信息 | `artifacts/5ac04-evidence/env-toolchain.log` | `.NET SDK 11.0.101`、`MSBuild 18.13.2.60702`、MSVC `14.52.37025` |
 | Debug/Release 构建 | `artifacts/5ac04-evidence/build-summary.json`、`artifacts/5ac04-evidence/builds/*.log` | `34/34` 项零失败通过（含双配置原生依赖卫生与 `RUG5C03` 守卫） |
-| 离线回归汇总 | `artifacts/5ac04-evidence/regression-summary.json`、`artifacts/5ac04-evidence/regressions/*.log` | 全部适用离线回归通过（含 `Rug.Mcp.Tests_real_*` 与 `Rug.Mcp.Bridge.Tests_real_*` 双配置通过） |
+| 离线回归汇总（原始 30 项） | `artifacts/5ac04-evidence/regression-summary.json`、`artifacts/5ac04-evidence/regressions/*.log` | 保留原始 22 通过 / 8 非零退出记录（含沙盒内 `Rug.Tests_match_{Debug,Release}.log` 原始失败日志） |
+| 定向补验（MCP + Native match） | `artifacts/5ac04-evidence/regressions/{Rug.Mcp.Tests_real_*, Rug.Mcp.Bridge.Tests_real_*, Rug.Tests_match_unsandboxed_*}.log` | 全部双配置 PASS：`Rug.Mcp.Tests`、`Rug.Mcp.Bridge.Tests`（沙盒外）、`Rug.Tests match`（沙盒外 `(1464,570,235,307)`、`score=0.9842`） |
 | 新候选发行包 | `artifacts/releases/1.0.0-c80f515-win-x64/{Rug-1.0.0-win-x64.zip, publish-report.json, Rug-1.0.0-win-x64/release-manifest.json}` | `955` 文件、ZIP `174,145,376 B`、SHA-256 `4dba46386033652a436ce7a9d3cb4de5f2e736b937ec80ec3eaf36059a9546ba` |
-| 新包独立部署实机 | `artifacts/5ac02a-evidence/runs/run-live-20261226-101753-332d94/summary.json` | `23/23 PASS`（含新版结构化 MCP 场景 K） |
-| 新包业务闭环实机 | `artifacts/5ac02b-evidence/runs/run-live-20261226-102047-0fd548/{run-meta.json, scenarioL-trace-viewer.json}` | `A–M + RF03 PASS`（`phases=v1:198,h1:200,a1:202,v2:210,r2:212`, `gjVerGen=2`, `cliParity=True`） |
+| 新包独立部署实机与 MCP 场景 K | `artifacts/5ac02a-evidence/runs/run-live-20261226-101753-332d94/{summary.json, scenarioK-mcp-revoked.json}` | `23/23 PASS`（新版结构化 MCP 场景 K 已实际生成） |
+| 新包业务闭环实机与 CLI 清单负向对照 | `artifacts/5ac02b-evidence/runs/run-live-20261226-102047-0fd548/{run-meta.json, scenarioL-trace-viewer.json}`、`artifacts/5ac04-evidence/rf01-rc-business-and-cli-neg.log` | `A–M + RF03 PASS`；30/30 自检、`209/209 cli/` 清单校验通过；混用旧 `c31d24b` CLI 明确拒绝（`exit=1`） |
 | 新包文档可执行验收 | `artifacts/5ac04-evidence/rc-docs-verify.log` | `25/25 PASS`（含 `extracted_rc_zip_docs_verified`） |
 | 历史冻结发行包 | `artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip` | 完整保留，SHA-256 保持 `8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396` |
 
@@ -54,6 +55,7 @@
 ## 5. 环境限制与未覆盖说明
 
 - `Rug.UI.Core.Tests` 为 Phase 2 Minecraft 实机窗口 E2E，本机无运行中的 Minecraft 窗口，标记为环境阻塞（NOT RUN）。
-- `Rug.Core.CSharp.Tests` 与 `Rug.Tests models` 中的 PaddleOCR 测试项因标准构建未配置可选 `ONNXRUNTIME_ROOT` 按预期返回 `-8 (ErrUnsupported)`；`Rug.Tests match` 缺少未入库本地夹具 `tests/test_images/tmpl_target.jpg`。
+- `Rug.Core.CSharp.Tests` 与 `Rug.Tests models` 中的 PaddleOCR 测试项因标准构建未配置可选 `ONNXRUNTIME_ROOT` 按预期返回 `-8 (ErrUnsupported)`。
+- `Rug.Tests match` 使用的 `tests/test_images/tmpl_target.jpg` **在本机实际存在**（仅未纳入 Git 跟踪，非本机缺失）：沙盒内运行返回解码失败（原始日志已保留），沙盒外双配置独立复跑均返回 `exit=0`，命中 `(1464,570,235,307)`、`score=0.9842`（详见 `Rug.Tests_match_unsandboxed_{Debug,Release}.log`）。
 - `GettingStarted.md` 的 2 文件 `hello-observer` 示例已完成新包 `cli\rug.exe` 静态校验，尚未在桌面宿主执行实机运行。
 - 本轮证据 SHA-256 自检索引见 [docs/phase5/evidence/5-AC-04/validation.json](evidence/5-AC-04/validation.json)。

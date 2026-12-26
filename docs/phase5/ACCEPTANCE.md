@@ -48,21 +48,24 @@
   - 托管 C#（均启用 `-p:TreatWarningsAsErrors=true`）：`Rug.UI.Core`、`Rug.UI`、`Rug.Agent`、`Rug.Mcp`、`Rug.Mcp.Relay`、`Rug.Cli` 及全部 8 个测试项目（Debug / Release x64）。
   - 双配置原生依赖卫生：`deps=6`、`badMix=0`、`shaMismatches=0`、`forbidden=False`、布局探针发布守卫 `RUG5C03` 均生效。
 
-### 2.2 阶段五与前置阶段离线回归（去重统计）
+### 2.2 阶段五与前置阶段离线回归（去重统计，保留原始 30 项记录并区分补验结论）
 
-| 回归套件 | 配置 | 结果 | 实测摘要 |
+原始统一离线批跑 `artifacts/5ac04-evidence/regression-summary.json` 记录 `30` 项（`22` 通过、`8` 非零退出）；经定向复核与沙盒外补验，最终分类如下：
+
+| 回归套件 | 配置 | 结论分类 | 实测摘要 |
 | --- | --- | --- | --- |
 | `Rug.Cli.Tests` | Debug / Release | PASS | 418 / 416 项断言通过 |
 | `VerifyCli` / `VerifyTraceCli` / `VerifyVisionCli` | Debug / Release | PASS | 6/6 组真实 `rug.exe` PS1 验收通过 |
 | `Rug.UI.Tests` | Debug / Release | PASS | Schema、状态、热重载、DevTools/TraceViewer、检查点高亮、Webhook 设置通过 |
 | `Rug.UI.Core.Script.Tests` | Debug / Release | PASS | Lua Runtime、Gateway、调度器、检查点、观察绑定点击、恢复通过 |
 | `Rug.Agent.Tests` | Debug / Release | PASS | 49 项 VLM 图片策略与 Fake HTTP 断言通过 |
-| `Rug.Mcp.Tests --test` | Debug / Release | PASS | 4B-01 官方 SDK 客户端与独立 stdio 子进程通过 |
-| `Rug.Mcp.Bridge.Tests --test` | Debug / Release | PASS | 4B-02A 跨进程命名管道与撤销矩阵通过 |
+| `Rug.Mcp.Tests --test` | Debug / Release | **已补验通过（PASS）** | 4B-01 官方 SDK 客户端与独立 stdio 子进程通过（原始无参调用仅打印用法） |
+| `Rug.Mcp.Bridge.Tests --test` | Debug / Release | **已补验通过（PASS，沙盒外）** | 4B-02A 跨进程命名管道与撤销矩阵通过（沙盒内命名管道跨进程受限） |
+| `Rug.Tests match` | Debug / Release | **已补验通过（PASS，沙盒外）** | 本机存在未纳入 Git 的夹具 `tests/test_images/tmpl_target.jpg`；沙盒内返回解码失败（保留原失败日志），沙盒外双配置均返回 `exit=0`，命中 `(1464,570,235,307)`、`score=0.9842` |
 | `verify-5ac02a-rf02-mcp-logic.ps1` / `McpExternalClient.Logic.Tests.ps1` / `McpWinUi.Polling.Tests.ps1` | N/A | PASS | 35+ 项 MCP 离线判定与轮询回归通过 |
-| `verify-5ac02b-offline.ps1 -RunSelfTest` | N/A | PASS | 28/28 项（含 3 项候选包错包/错哈希/混用历史证据反例）通过 |
-| `Rug.UI.Core.Tests` | Debug / Release | 环境阻塞（NOT RUN） | Phase 2 实时 Minecraft 中文主菜单窗口 E2E，无目标游戏进程 |
-| `Rug.Core.CSharp.Tests` / `Rug.Tests`（`models`/`match`） | Debug / Release | 部分环境限制 | WinRT OCR（14 块 + 10x GC 压测）、OpenCV 匹配（`0.9842`）、输入控制器（100x GC）均通过；仅可选 PaddleOCR 因标准构建未启用 `ONNXRUNTIME_ROOT` 返回预期 `-8 (ErrUnsupported)`；`Rug.Tests match` 缺少未入库本地夹具 `tests/test_images/tmpl_target.jpg` |
+| `verify-5ac02b-offline.ps1 -RunSelfTest` | N/A | PASS | **30/30** 项（含完整 `209/209` `cli/` 清单 SHA-256 校验、错包/错哈希/混用旧 `c31d24b` CLI 负向对照均通过） |
+| `Rug.UI.Core.Tests` | Debug / Release | **环境阻塞（NOT RUN）** | Phase 2 实时 Minecraft 中文主菜单窗口 E2E，本机无目标游戏进程 |
+| `Rug.Core.CSharp.Tests` / `Rug.Tests models` | Debug / Release | **可选依赖未启用** | WinRT OCR（14 块 + 10x GC 压测）、OpenCV 匹配（`0.9842`）、输入控制器（100x GC）均通过；仅可选 PaddleOCR 因标准构建未配置 `ONNXRUNTIME_ROOT` 按预期返回 `-8 (ErrUnsupported)` |
 
 ### 2.3 新候选发行包 `1.0.0-c80f515-win-x64` 实机与文档验收
 1. **独立部署实机验收（5-AC-02A，中文+空格路径解压）**：`run-live-20261226-101753-332d94` — **23/23 PASS**（`files=954`、`loaded_native_from_portable modules=11`、新版结构化 MCP 场景 K `disconnect=clean_disconnect_on_revoke reconn=expected_connection_rejected recreated=True`、`scenarioM_clean_close exit=0`、`scenarioN_restart_no_resurrection noInst=True reinit=0`）。
@@ -99,7 +102,7 @@ feat(phase5): complete CLI, DevTools, checkpoint debugging, declarative recovery
 
 ## Release Candidate Verification (`c80f515`)
 - [x] Debug & Release x64 full build with `TreatWarningsAsErrors=true` (34/34 PASS, native manifest & `RUG5C03` guards verified)
-- [x] Phase 5 & prior-phase offline regressions (`Rug.Cli.Tests`, `Verify*Cli.ps1`, `Rug.UI.Tests`, `Rug.UI.Core.Script.Tests`, `Rug.Agent.Tests`, `Rug.Mcp.Tests`, `Rug.Mcp.Bridge.Tests`, MCP & 5-AC-02B logic self-tests)
+- [x] Phase 5 & prior-phase offline regressions (`Rug.Cli.Tests`, `Verify*Cli.ps1`, `Rug.UI.Tests`, `Rug.UI.Core.Script.Tests`, `Rug.Agent.Tests`, `Rug.Mcp.Tests --test`, `Rug.Mcp.Bridge.Tests --test`, `Rug.Tests match` unsandboxed Debug/Release `score=0.9842`, MCP & 5-AC-02B 30/30 self-tests including full 209-file `cli/` manifest SHA-256 parity)
 - [x] Official RC portable package generated: `1.0.0-c80f515-win-x64/Rug-1.0.0-win-x64.zip` (`SHA-256: 4dba46386033652a436ce7a9d3cb4de5f2e736b937ec80ec3eaf36059a9546ba`, 955 files)
 - [x] Live RC independent deployment acceptance (`verify-5ac02a-portable.ps1 -IncludeLiveUi`, 23/23 PASS, fresh structured MCP Scenario K)
 - [x] Live RC real Calculator business loop (`verify-5ac02b-business.ps1`, A–M + RF03 exact TraceViewer/CLI parity PASS)

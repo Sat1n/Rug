@@ -3,29 +3,30 @@
   "phase4Baseline": "70f3b4e",
   "remoteMainMerge": "21a1abf",
   "rcSourceCommit": "c80f515",
+  "reviewFix01Baseline": "215bed6",
   "historicalZip": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
   "historicalZipSha": "8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396",
   "rcZip": "artifacts/releases/1.0.0-c80f515-win-x64/Rug-1.0.0-win-x64.zip",
   "rcZipSha": "4dba46386033652a436ce7a9d3cb4de5f2e736b937ec80ec3eaf36059a9546ba",
   "rcPortableLiveRun": "artifacts/5ac02a-evidence/runs/run-live-20261226-101753-332d94",
   "rcBusinessLiveRun": "artifacts/5ac02b-evidence/runs/run-live-20261226-102047-0fd548",
-  "generatedUtc": "2026-12-26T02:23:23.5522339+00:00",
-  "fileCount": 21,
+  "generatedUtc": "2026-12-26T02:50:00.0167590+00:00",
+  "fileCount": 31,
   "files": [
     {
       "path": "docs/phase5/ACCEPTANCE.md",
-      "sizeBytes": 10375,
-      "sha256": "5ac4c1c1f2333f429215eb6815c0c7b22430b5b587d0a611244f9491b7ae25f6"
+      "sizeBytes": 11165,
+      "sha256": "0ced10e714dfcb5d0e83bd56bd6adb4b4851fb0187b6b16f99b48d2e8307d8ab"
     },
     {
       "path": "docs/phase5/EVIDENCE.md",
-      "sizeBytes": 5411,
-      "sha256": "a1d5771ba3b3f951fb1650465a24a884033bb1ff785bcbc629d3e7ab7331ea45"
+      "sizeBytes": 6212,
+      "sha256": "f1267b970e7626215f6c76a3a86feb20fb37e61c0b212958d298045fa7adabb2"
     },
     {
       "path": "docs/phase5/KNOWN-LIMITATIONS.md",
-      "sizeBytes": 5642,
-      "sha256": "51b8559304b953c652e11f08700559876fb922722e47f0dcfc16d5f865b8b7fa"
+      "sizeBytes": 5860,
+      "sha256": "a936240e87dea5ed5cc5b0499ed186c82261d63ebbaa521f5cfd4490e6e33425"
     },
     {
       "path": "tests/verify-5ac02a-portable.ps1",
@@ -39,8 +40,8 @@
     },
     {
       "path": "tests/verify-5ac02b-offline.ps1",
-      "sizeBytes": 62465,
-      "sha256": "0fa972253b087debbece11a86375e8c7a4e791bfa321770a1588d2930b8092f7"
+      "sizeBytes": 69277,
+      "sha256": "3e617942600459f81c251b62aa786a3773de8ec0e7318d25668a27699f6fcfb9"
     },
     {
       "path": "tests/verify-5ac03-docs.ps1",
@@ -103,9 +104,59 @@
       "sha256": "706ad2177199fb7b5336868d08430bbb309c7fde5865ac6d81c36d3ad00ce1b7"
     },
     {
+      "path": "artifacts/5ac04-evidence/rf01-rc-business-and-cli-neg.log",
+      "sizeBytes": 7876,
+      "sha256": "0861ab4de11633c02b9672c1128ceea4720ac780f0cc17640e789d79657e82d2"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regressions/Rug.Tests_match_Debug.log",
+      "sizeBytes": 229,
+      "sha256": "a30ece74ee79e8640fdeaebf51fcb659ef46e412450a7992a59425e65eb0159a"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regressions/Rug.Tests_match_Release.log",
+      "sizeBytes": 229,
+      "sha256": "a30ece74ee79e8640fdeaebf51fcb659ef46e412450a7992a59425e65eb0159a"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regressions/Rug.Tests_match_unsandboxed_Debug.log",
+      "sizeBytes": 499,
+      "sha256": "3b9a4b426684395a75b85cd42982efa00eb16293ab53d674e527a21486a7c094"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regressions/Rug.Tests_match_unsandboxed_Release.log",
+      "sizeBytes": 321,
+      "sha256": "9c9adb8cda44ec11c8a066b0cece1ac2a38be7438e0f35cc17a75a372385313b"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regressions/Rug.Mcp.Tests_real_Debug.log",
+      "sizeBytes": 325,
+      "sha256": "cff8926c7d50f3bf6a2fab62c9991a867f45e8e774a23ce52cfcbf55f45e5890"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regressions/Rug.Mcp.Tests_real_Release.log",
+      "sizeBytes": 325,
+      "sha256": "cff8926c7d50f3bf6a2fab62c9991a867f45e8e774a23ce52cfcbf55f45e5890"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regressions/Rug.Mcp.Bridge.Tests_real_Debug.log",
+      "sizeBytes": 708,
+      "sha256": "9a079619e69fd3c3ba603160f9706ae4403f1d401fa30f91ef704107ba02741d"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regressions/Rug.Mcp.Bridge.Tests_real_Release.log",
+      "sizeBytes": 708,
+      "sha256": "9a079619e69fd3c3ba603160f9706ae4403f1d401fa30f91ef704107ba02741d"
+    },
+    {
       "path": "artifacts/5ac02a-evidence/runs/run-live-20261226-101753-332d94/summary.json",
       "sizeBytes": 6550,
       "sha256": "d9279634744ee0c804182edc1cd892d1d3f6543cad03546b114f1bb91a0a5f2e"
+    },
+    {
+      "path": "artifacts/5ac02a-evidence/runs/run-live-20261226-101753-332d94/scenarioK-mcp-revoked.json",
+      "sizeBytes": 1042,
+      "sha256": "c1ea1d193e6c9379762baeaf37eea0d169004158653f5067b621e30270e84482"
     },
     {
       "path": "artifacts/5ac02b-evidence/runs/run-live-20261226-102047-0fd548/run-meta.json",

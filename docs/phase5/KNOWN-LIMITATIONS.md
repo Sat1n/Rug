@@ -28,4 +28,4 @@
 | L-12 | **Webhook 持久化与外部端点验证** | P2（可延后） | Webhook 配置按设计仅当前会话内存保存（不落盘），实机验证使用本地受控 HTTPS 接收夹具；未对公网第三方 Webhook 服务做实测 | 启动后在设置页按需启用 HTTPS 端点 | 后续如引入持久化需配套凭据加密与外网域名策略 |
 | L-13 | **VLM 提供商范围与真实模型边界** | P2（可延后） | `Rug.Agent` 仅实现并验证了本地 `llama.cpp` 路由非流式文本/图片请求，且**未默认接入 `Rug.UI` 桌面宿主**；流式、工具调用与云端 VLM 均未实现 | 文档与首页已明确标注实验性/未默认接入边界 | 阶段六专门开展真实模型与桌面宿主联调 |
 | L-14 | **历史 Trace 收尾时序** | P3（已说明） | `Rug.UI.exe` 运行期间磁盘 session 尚未封存，`TraceViewerPage` 正常显示 `Incomplete`（同时 `已知丢失 0`），关闭宿主后 CLI 核验为 `Valid` | 已在 `Debugging.md`、`Troubleshooting.md` 与 `verify-5ac02b-offline.ps1` 明确区分运行中未封存态与关闭后封存态 | 保持现有诚实状态展示，不伪造未封存的 `Valid` |
-| L-15 | **验收脚本 P3 加固项** | P3（可延后） | `GettingStarted.md` 中的 2 文件 `hello-observer` 已完成新包 CLI 静态校验，尚未补充桌面实机自动运行用例 | 已在 `5-AC-03.md` 与 `EVIDENCE.md` 明确标注静态边界 | 后续可纳入自动化桌面冒烟矩阵 |
+| L-15 | **验收脚本 P3 加固与未入库测试夹具** | P3（可延后） | `GettingStarted.md` 中的 2 文件 `hello-observer` 已完成新包 CLI 静态校验，尚未补充桌面实机自动运行用例；`Rug.Tests match` 依赖的 `tests/test_images/tmpl_target.jpg` 本机存在且沙盒外双配置通过（`score=0.9842`），但该测试图片未纳入 Git 跟踪 | 已在 `5-AC-03.md`、`ACCEPTANCE.md` 与 `EVIDENCE.md` 明确标注边界 | 后续可补充合成夹具与 `hello-observer` 桌面冒烟 |

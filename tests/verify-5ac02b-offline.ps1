@@ -57,6 +57,92 @@ function Test-CandidatePackageIdentity {
     return [ordered]@{ ok = ($errors.Count -eq 0); errors = @($errors) }
 }
 
+# Pure, deterministic evaluator verifying an explicit -CliExe directory's COMPLETE runtime
+# file set matches every cli/* entry (size + SHA-256, no missing/extra files) in the candidate ZIP's release-manifest.json.
+function Test-CliDirMatchesZipManifest {
+    param(
+        [Parameter(Mandatory)][string]$CliExePath,
+        [Parameter(Mandatory)][string]$ZipPath
+    )
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $errors = [System.Collections.Generic.List[string]]::new()
+    if (-not [System.IO.File]::Exists($CliExePath)) {
+        $errors.Add("Explicit CliExe not found: $CliExePath")
+        return [ordered]@{ ok = $false; checkedFiles = 0; errors = @($errors) }
+    }
+    if (-not [string]::Equals([System.IO.Path]::GetFileName($CliExePath), 'rug.exe', [StringComparison]::OrdinalIgnoreCase)) {
+        $errors.Add("Explicit CliExe must be rug.exe, got '$CliExePath'")
+        return [ordered]@{ ok = $false; checkedFiles = 0; errors = @($errors) }
+    }
+    if (-not [System.IO.File]::Exists($ZipPath)) {
+        $errors.Add("Candidate ZIP not found for CLI manifest check: $ZipPath")
+        return [ordered]@{ ok = $false; checkedFiles = 0; errors = @($errors) }
+    }
+
+    $manifestObj = $null
+    $za = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        $mEntry = $za.Entries | Where-Object { $_.FullName -match '(^|/)release-manifest\.json$' } | Select-Object -First 1
+        if ($null -eq $mEntry) {
+            $errors.Add("release-manifest.json not found inside candidate ZIP: $ZipPath")
+            return [ordered]@{ ok = $false; checkedFiles = 0; errors = @($errors) }
+        }
+        $sr = [System.IO.StreamReader]::new($mEntry.Open(), [System.Text.Encoding]::UTF8)
+        try {
+            $manifestObj = $sr.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop
+        } finally { $sr.Dispose() }
+    } finally { $za.Dispose() }
+
+    $cliEntries = @($manifestObj.files | Where-Object { ([string]$_.relativePath).StartsWith('cli/', [StringComparison]::OrdinalIgnoreCase) })
+    if ($cliEntries.Count -eq 0) {
+        $errors.Add("Candidate ZIP release-manifest.json contains 0 cli/ entries")
+        return [ordered]@{ ok = $false; checkedFiles = 0; errors = @($errors) }
+    }
+
+    $cliDir = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($CliExePath))
+    $actualFiles = @([System.IO.Directory]::EnumerateFiles($cliDir, '*', [System.IO.SearchOption]::AllDirectories))
+    if ($actualFiles.Count -ne $cliEntries.Count) {
+        $errors.Add("Explicit CliExe directory file count mismatch vs candidate ZIP cli/ manifest: expected=$($cliEntries.Count) actual=$($actualFiles.Count)")
+    }
+
+    $expectedSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $checked = 0
+    foreach ($ce in $cliEntries) {
+        $subRel = ([string]$ce.relativePath).Substring(4) # strip 'cli/'
+        $null = $expectedSet.Add($subRel.Replace('\', '/'))
+        $diskPath = Join-Path $cliDir ($subRel.Replace('/', '\'))
+        if (-not [System.IO.File]::Exists($diskPath)) {
+            $errors.Add("Missing candidate CLI component in explicit -CliExe dir: cli/$subRel")
+            continue
+        }
+        $fi = [System.IO.FileInfo]::new($diskPath)
+        if ($fi.Length -ne [long]$ce.sizeBytes) {
+            $errors.Add("Size mismatch for cli/$subRel in explicit -CliExe dir: expected=$($ce.sizeBytes) actual=$($fi.Length)")
+            continue
+        }
+        $actHash = Get-Sha256Lower $diskPath
+        $expHash = ([string]$ce.sha256).ToLowerInvariant()
+        if ($actHash -ne $expHash) {
+            $errors.Add("SHA-256 mismatch for cli/$subRel in explicit -CliExe dir (mixed/stale release package): expected=$expHash actual=$actHash")
+            continue
+        }
+        $checked++
+    }
+    foreach ($af in $actualFiles) {
+        $rel = [System.IO.Path]::GetRelativePath($cliDir, $af).Replace('\', '/')
+        if (-not $expectedSet.Contains($rel)) {
+            $errors.Add("Unexpected extra file in explicit -CliExe dir not in candidate ZIP cli/ manifest: cli/$rel")
+        }
+    }
+
+    return [ordered]@{
+        ok           = ($errors.Count -eq 0)
+        checkedFiles = $checked
+        totalCli     = $cliEntries.Count
+        errors       = @($errors)
+    }
+}
+
 # Pure, deterministic evaluator for a single trace inspect JSON object + expected run contract.
 function Test-TraceInspectContract {
     param(
@@ -720,6 +806,31 @@ if ($RunSelfTest) {
     Assert-Neg 'rc_pkg_neg2_wrong_zip_path_rejected' (-not (Test-CandidatePackageIdentity $rcPathA $shaA $shaA ([pscustomobject]@{ zipPath = $rcPathB; zipShaBefore = $shaA; zipShaAfter = $shaA })).ok)
     Assert-Neg 'rc_pkg_neg3_historical_meta_mixed_with_new_rc_rejected' (-not (Test-CandidatePackageIdentity $rcPathA $shaA $shaA $metaB).ok)
 
+    # 5-AC-04 RF01: Explicit -CliExe complete cli/ manifest SHA-256 parity counterexample
+    $tmpCliSt = Join-Path ([System.IO.Path]::GetTempPath()) ("rug-5ac04-clist-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    [System.IO.Directory]::CreateDirectory($tmpCliSt) | Out-Null
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $srcPack = Join-Path $tmpCliSt 'pack\Rug-1.0.0-win-x64'
+        $srcCli  = Join-Path $srcPack 'cli'
+        [System.IO.Directory]::CreateDirectory($srcCli) | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $srcCli 'rug.exe'), 'FAKE-RUG-EXE-V1', $utf8NoBom)
+        [System.IO.File]::WriteAllText((Join-Path $srcCli 'Rug.Cli.dll'), 'FAKE-CLI-DLL-V1', $utf8NoBom)
+        $mFiles = @(
+            [ordered]@{ relativePath = 'cli/rug.exe';     sizeBytes = (Get-Item (Join-Path $srcCli 'rug.exe')).Length;     sha256 = (Get-Sha256Lower (Join-Path $srcCli 'rug.exe')) },
+            [ordered]@{ relativePath = 'cli/Rug.Cli.dll'; sizeBytes = (Get-Item (Join-Path $srcCli 'Rug.Cli.dll')).Length; sha256 = (Get-Sha256Lower (Join-Path $srcCli 'Rug.Cli.dll')) }
+        )
+        [System.IO.File]::WriteAllText((Join-Path $srcPack 'release-manifest.json'), (@{ schemaVersion = 1; files = $mFiles } | ConvertTo-Json -Depth 4), $utf8NoBom)
+        $synZip = Join-Path $tmpCliSt 'syn-rc.zip'
+        [System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $tmpCliSt 'pack'), $synZip)
+        Assert-Neg 'rf01_cli_manifest_baseline_valid' ((Test-CliDirMatchesZipManifest (Join-Path $srcCli 'rug.exe') $synZip).ok)
+        # Keep rug.exe identical, tamper ONLY companion Rug.Cli.dll -> MUST reject!
+        [System.IO.File]::WriteAllText((Join-Path $srcCli 'Rug.Cli.dll'), 'STALE-CLI-DLL-0', $utf8NoBom)
+        Assert-Neg 'rf01_cli_manifest_neg_stale_component_rejected' (-not (Test-CliDirMatchesZipManifest (Join-Path $srcCli 'rug.exe') $synZip).ok)
+    } finally {
+        if ([System.IO.Directory]::Exists($tmpCliSt)) { Remove-Item -LiteralPath $tmpCliSt -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     Write-Output "5-AC-02B OFFLINE SELFTEST PASS ($($cases.Count)/$($cases.Count))"
     if ([string]::IsNullOrWhiteSpace($RunDir)) { return }
 }
@@ -749,6 +860,12 @@ if ([string]::IsNullOrWhiteSpace($CliExe)) {
     [System.IO.Directory]::CreateDirectory($tempCliExtract) | Out-Null
     [System.IO.Compression.ZipFile]::ExtractToDirectory($expectedZipPath, $tempCliExtract)
     $CliExe = Join-Path $tempCliExtract 'Rug-1.0.0-win-x64\cli\rug.exe'
+} else {
+    $cliParity = Test-CliDirMatchesZipManifest -CliExePath $CliExe -ZipPath $expectedZipPath
+    if (-not $cliParity.ok) {
+        throw "Explicit -CliExe does not match candidate ZIP cli/ manifest ($($cliParity.errors.Count) error(s)): $(($cliParity.errors | Select-Object -First 5) -join '; ')"
+    }
+    Write-Output "OFFLINE_CLI_MANIFEST_VERIFIED cliFiles=$($cliParity.checkedFiles)/$($cliParity.totalCli)"
 }
 if (-not [System.IO.File]::Exists($CliExe)) { throw "Bundled CLI not found: $CliExe" }
 
