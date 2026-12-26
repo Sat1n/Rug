@@ -1,0 +1,121 @@
+{
+  "unit": "5-AC-04",
+  "phase4Baseline": "70f3b4e",
+  "remoteMainMerge": "21a1abf",
+  "rcSourceCommit": "c80f515",
+  "historicalZip": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
+  "historicalZipSha": "8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396",
+  "rcZip": "artifacts/releases/1.0.0-c80f515-win-x64/Rug-1.0.0-win-x64.zip",
+  "rcZipSha": "4dba46386033652a436ce7a9d3cb4de5f2e736b937ec80ec3eaf36059a9546ba",
+  "rcPortableLiveRun": "artifacts/5ac02a-evidence/runs/run-live-20261226-101753-332d94",
+  "rcBusinessLiveRun": "artifacts/5ac02b-evidence/runs/run-live-20261226-102047-0fd548",
+  "generatedUtc": "2026-12-26T02:23:23.5522339+00:00",
+  "fileCount": 21,
+  "files": [
+    {
+      "path": "docs/phase5/ACCEPTANCE.md",
+      "sizeBytes": 10375,
+      "sha256": "5ac4c1c1f2333f429215eb6815c0c7b22430b5b587d0a611244f9491b7ae25f6"
+    },
+    {
+      "path": "docs/phase5/EVIDENCE.md",
+      "sizeBytes": 5411,
+      "sha256": "a1d5771ba3b3f951fb1650465a24a884033bb1ff785bcbc629d3e7ab7331ea45"
+    },
+    {
+      "path": "docs/phase5/KNOWN-LIMITATIONS.md",
+      "sizeBytes": 5642,
+      "sha256": "51b8559304b953c652e11f08700559876fb922722e47f0dcfc16d5f865b8b7fa"
+    },
+    {
+      "path": "tests/verify-5ac02a-portable.ps1",
+      "sizeBytes": 60326,
+      "sha256": "3ae659c7ed978eaab1c704393d5b860e1b01b8d4333b32fa0e7b717ba6986329"
+    },
+    {
+      "path": "tests/verify-5ac02b-business.ps1",
+      "sizeBytes": 47961,
+      "sha256": "ab3fc22e625fc31e94fb90ef02225f91832ee44e700e833d404f95969a6aba7c"
+    },
+    {
+      "path": "tests/verify-5ac02b-offline.ps1",
+      "sizeBytes": 62465,
+      "sha256": "0fa972253b087debbece11a86375e8c7a4e791bfa321770a1588d2930b8092f7"
+    },
+    {
+      "path": "tests/verify-5ac03-docs.ps1",
+      "sizeBytes": 39311,
+      "sha256": "a7182c83d2f7dd959d551df02f09c13013407757241bb0b86705a8a662dc5d22"
+    },
+    {
+      "path": "scripts/publish-rug.ps1",
+      "sizeBytes": 32828,
+      "sha256": "6bc0d24c6018e8897763173f077713415353041436af152b505020a2aff62238"
+    },
+    {
+      "path": "scripts/release-docs-allowlist.json",
+      "sizeBytes": 639,
+      "sha256": "440bb988b430fb1fd7cbe48652b85714a8150f8c621c15d801bce6e8952f29e1"
+    },
+    {
+      "path": "artifacts/releases/1.0.0-c31d24b-win-x64/Rug-1.0.0-win-x64.zip",
+      "sizeBytes": 174094475,
+      "sha256": "8bf52f80ea4552af971e0ae7ac23d6aae31271efe715f22d31322e57153c6396"
+    },
+    {
+      "path": "artifacts/releases/1.0.0-c80f515-win-x64/Rug-1.0.0-win-x64.zip",
+      "sizeBytes": 174145376,
+      "sha256": "4dba46386033652a436ce7a9d3cb4de5f2e736b937ec80ec3eaf36059a9546ba"
+    },
+    {
+      "path": "artifacts/releases/1.0.0-c80f515-win-x64/Rug-1.0.0-win-x64.zip.sha256",
+      "sizeBytes": 88,
+      "sha256": "a3dc6a4cb67c8ce000a5f68e2cc8c40cde44902977ee61abe9aed5d07f971502"
+    },
+    {
+      "path": "artifacts/releases/1.0.0-c80f515-win-x64/Rug-1.0.0-win-x64/release-manifest.json",
+      "sizeBytes": 178829,
+      "sha256": "093b131fc8d412283e0c6c030466653f101ecee440d64e5057fbf23e83753342"
+    },
+    {
+      "path": "artifacts/releases/1.0.0-c80f515-win-x64/publish-report.json",
+      "sizeBytes": 3008,
+      "sha256": "bbb98f7becbc25b0b993d3a46e75772e2e72890d1845a76fbe92d2f450c731fb"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/env-toolchain.log",
+      "sizeBytes": 2793,
+      "sha256": "836aeab340e594bba1ed47650893fcd19080553de77ab8709e368e87af113a7f"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/build-summary.json",
+      "sizeBytes": 6483,
+      "sha256": "00b196434afb95c7dd6a78046598d41ec7407b367051d9d1a43beb3b617c0ba5"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/regression-summary.json",
+      "sizeBytes": 10408,
+      "sha256": "18106e91569d81517bbbb2960e3e5fd0e33042728776362896af656b180bb066"
+    },
+    {
+      "path": "artifacts/5ac04-evidence/rc-docs-verify.log",
+      "sizeBytes": 1849,
+      "sha256": "706ad2177199fb7b5336868d08430bbb309c7fde5865ac6d81c36d3ad00ce1b7"
+    },
+    {
+      "path": "artifacts/5ac02a-evidence/runs/run-live-20261226-101753-332d94/summary.json",
+      "sizeBytes": 6550,
+      "sha256": "d9279634744ee0c804182edc1cd892d1d3f6543cad03546b114f1bb91a0a5f2e"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261226-102047-0fd548/run-meta.json",
+      "sizeBytes": 1091,
+      "sha256": "756e8c977ad238a1f5cf3ae417c67d7881f513dfffafc849cd3c501808276ce4"
+    },
+    {
+      "path": "artifacts/5ac02b-evidence/runs/run-live-20261226-102047-0fd548/scenarioL-trace-viewer.json",
+      "sizeBytes": 4642,
+      "sha256": "ec0d7d5763df351e04e91e94b70ae831917a7b19b4b0602d72be03292ef8fe1b"
+    }
+  ]
+}
